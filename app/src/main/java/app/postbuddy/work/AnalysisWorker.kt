@@ -19,9 +19,10 @@ import app.postbuddy.analysis.UnsupportedImageException
 import kotlinx.coroutines.CancellationException
 
 /**
- * Schwerer Hintergrund-Job in zwei Phasen:
+ * Schwerer Hintergrund-Job in drei Phasen:
  *  1. technische Analyse aller wartenden Fotos (neueste zuerst)
  *  2. KI-Bewertung der Kandidaten mit dem lokalen Bild-Sprachmodell
+ *  3. Post-Vorschläge der fertigen Ereignisse bauen und ihre Texte schreiben
  *
  * - Fortschritt wird pro Foto gespeichert. Wird der Job unterbrochen (Ladekabel
  *   ab, System beendet ihn), macht der nächste Lauf einfach weiter.
@@ -42,7 +43,55 @@ class AnalysisWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val techResult = runTechnicalPhase()
         if (techResult != null) return techResult
         if (isStopped) return Result.success()
-        return runAiPhase()
+        val aiResult = runAiPhase()
+        if (aiResult != null || isStopped) return aiResult ?: Result.success()
+        return runPostPhase()
+    }
+
+    /**
+     * Phase 3: Vorschläge bauen (schnell) und fehlende Post-Texte mit dem
+     * Sprachmodell schreiben (je Post einige Sekunden).
+     */
+    private suspend fun runPostPhase(): Result {
+        val planner = container.postPlanner
+        planner.planAll()
+        val ai = container.aiService
+        val settings = container.settingsRepository.current()
+        if (!settings.aiEnabled || !ai.store.isInstalled()) return Result.success()
+
+        var posts = planner.postsWithoutCaptions()
+        if (posts.isEmpty()) return Result.success()
+        var done = 0
+        if (!isForeground) tryStartForeground(PHASE_POSTS, 0, posts.size)
+        report(PHASE_POSTS, 0, posts.size)
+        ai.gate.lock()
+        try {
+            ai.Session().use { session ->
+                while (!isStopped && posts.isNotEmpty()) {
+                    for (post in posts) {
+                        if (isStopped) break
+                        try {
+                            planner.writeCaptions(session, post)
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: ModelLoadException) {
+                            Log.e(TAG, "KI-Modell nicht ladbar", e)
+                            return Result.failure(workDataOf(KEY_ERROR to "KI-Modell: ${e.message}"))
+                        } catch (e: Throwable) {
+                            Log.e(TAG, "Post-Texte fehlgeschlagen: ${post.id}", e)
+                            planner.markCaptionFailed(post, e)
+                        }
+                        done++
+                        report(PHASE_POSTS, done, done + posts.size - posts.indexOf(post) - 1)
+                    }
+                    posts = planner.postsWithoutCaptions()
+                }
+            }
+        } finally {
+            ai.gate.unlock()
+        }
+        Log.i(TAG, "Post-Texte geschrieben: $done")
+        return Result.success()
     }
 
     /** Phase 1: technische Analyse. Liefert ein Ergebnis nur bei Abbruch/Fehler. */
@@ -105,14 +154,14 @@ class AnalysisWorker(context: Context, params: WorkerParameters) : CoroutineWork
      * Phase 2: KI-Bewertung mit dem lokalen Bild-Sprachmodell (Etappe 3).
      * Läuft nur, wenn das Modell installiert und die KI eingeschaltet ist.
      */
-    private suspend fun runAiPhase(): Result {
+    private suspend fun runAiPhase(): Result? {
         val repo = container.analysisRepository
         val ai = container.aiService
         val settings = container.settingsRepository.current()
-        if (!settings.aiEnabled || !ai.store.isInstalled()) return Result.success()
+        if (!settings.aiEnabled || !ai.store.isInstalled()) return null
 
         var pending = repo.aiSelection().pending
-        if (pending.isEmpty()) return Result.success()
+        if (pending.isEmpty()) return null
         var total = pending.size
         var done = 0
         var sinceRegroup = 0
@@ -158,7 +207,7 @@ class AnalysisWorker(context: Context, params: WorkerParameters) : CoroutineWork
         }
         repo.regroup()
         Log.i(TAG, "KI-Bewertung beendet: $done Fotos")
-        return Result.success()
+        return null
     }
 
     private suspend fun report(phase: Int, done: Int, total: Int) {
@@ -212,7 +261,11 @@ class AnalysisWorker(context: Context, params: WorkerParameters) : CoroutineWork
             .setSmallIcon(R.drawable.ic_auto_awesome)
             .setContentTitle(
                 ctx.getString(
-                    if (phase == PHASE_AI) R.string.ai_notification_title else R.string.analysis_notification_title,
+                    when (phase) {
+                        PHASE_AI -> R.string.ai_notification_title
+                        PHASE_POSTS -> R.string.posts_notification_title
+                        else -> R.string.analysis_notification_title
+                    },
                 ),
             )
             .setContentText(ctx.getString(R.string.analysis_notification_progress, done, total))
@@ -235,6 +288,7 @@ class AnalysisWorker(context: Context, params: WorkerParameters) : CoroutineWork
         const val KEY_PHASE = "phase"
         const val PHASE_TECH = 0
         const val PHASE_AI = 1
+        const val PHASE_POSTS = 2
         private const val TAG = "AnalysisWorker"
         private const val BATCH = 20
         // Serien zwischendurch neu berechnen, damit die Galerie schon während

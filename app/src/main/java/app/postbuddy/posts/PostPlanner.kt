@@ -1,0 +1,188 @@
+package app.postbuddy.posts
+
+import android.util.Log
+import androidx.room.withTransaction
+import app.postbuddy.ai.AiScoring
+import app.postbuddy.ai.AiService
+import app.postbuddy.analysis.AnalysisRepository
+import app.postbuddy.analysis.EmbeddingCodec
+import app.postbuddy.analysis.PhotoAnalyzer
+import app.postbuddy.data.db.EventEntity
+import app.postbuddy.data.db.FaceBoxRow
+import app.postbuddy.data.db.Platform
+import app.postbuddy.data.db.PlanRow
+import app.postbuddy.data.db.PostEntity
+import app.postbuddy.data.db.PostPhotoEntity
+import app.postbuddy.data.db.PostBuddyDatabase
+import app.postbuddy.data.settings.SettingsRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlin.math.max
+import kotlin.math.roundToInt
+
+/**
+ * Baut die Post-Vorschläge der Ereignisse und lässt ihre Texte schreiben.
+ *
+ * - Vorschläge entstehen erst, wenn ein Ereignis fertig analysiert ist
+ *   (sonst würden sie sich mit jedem bewerteten Foto ändern).
+ * - Neu gebaut wird nur, wenn sich die Grundlage geändert hat (neue Fotos,
+ *   neue Bewertungen, "Das bin ich", "Neue Vorschläge"). Captions bleiben
+ *   erhalten, wenn ein Post gleich bleibt.
+ * - Gepostete Posts bleiben unangetastet; ihre Fotos werden nicht erneut
+ *   vorgeschlagen.
+ */
+class PostPlanner(
+    private val database: PostBuddyDatabase,
+    private val settings: SettingsRepository,
+    private val analysis: AnalysisRepository,
+    private val ai: AiService,
+) {
+    private val postDao get() = database.postDao()
+    private val eventDao get() = database.eventDao()
+    /** Worker und Oberfläche können gleichzeitig planen wollen. */
+    private val lock = Mutex()
+
+    /** Alle fertig analysierten Ereignisse planen. @return Anzahl neu geplanter Ereignisse */
+    suspend fun planAll(platform: Platform = Platform.INSTAGRAM): Int = lock.withLock {
+        withContext(Dispatchers.Default) { planAllLocked(platform) }
+    }
+
+    private suspend fun planAllLocked(platform: Platform): Int {
+        val s = settings.current()
+        val aiActive = s.aiEnabled && ai.store.isInstalled()
+        val aiPending = if (aiActive) analysis.aiSelection().pending.toSet() else emptySet()
+        // Sprache geändert → Texte der offenen Vorschläge neu schreiben lassen.
+        postDao.clearCaptionsNotIn(s.captionLanguage.code)
+        var planned = 0
+        for (event in eventDao.all()) {
+            if (analysis.countPendingForEvent(event.id) > 0) continue
+            val rows = postDao.planRows(event.id, platform)
+            if (rows.any { it.photoId in aiPending }) continue
+            if (plan(event, rows, platform)) planned++
+        }
+        return planned
+    }
+
+    private suspend fun plan(event: EventEntity, rows: List<PlanRow>, platform: Platform): Boolean {
+        val pool = rows.filter { it.isGroupBest && !it.posted }
+        val signature = signature(event, pool)
+        if (signature == event.planSignature) return false
+
+        val candidates = pool.map { it.toCandidate() }
+        val planned = PostBuilder.plan(candidates, event.planSeed)
+        val faces = postDao.faceBoxes(planned.flatMap { it.photoIds }.distinct()).groupBy { it.photoId }
+        val rowById = pool.associateBy { it.photoId }
+        val now = System.currentTimeMillis()
+
+        database.withTransaction {
+            // Fertige Captions gleich gebliebener Posts weiterverwenden.
+            val oldTexts = postDao.suggested(event.id, platform).filter { it.hasCaptions }.associateBy { it.signature }
+            postDao.deleteSuggested(event.id, platform)
+            for (p in planned) {
+                val sig = p.photoIds.joinToString(",")
+                val old = oldTexts[sig]
+                val id = postDao.insertPost(
+                    PostEntity(
+                        eventId = event.id,
+                        platform = platform,
+                        slot = p.slot,
+                        variant = p.variant,
+                        createdAt = now,
+                        signature = sig,
+                        captionShort = old?.captionShort,
+                        captionStory = old?.captionStory,
+                        captionFunny = old?.captionFunny,
+                        hashtags = old?.hashtags,
+                        music = old?.music,
+                        captionLanguage = old?.captionLanguage,
+                        chosenCaption = old?.chosenCaption ?: 0,
+                    ),
+                )
+                postDao.insertPhotos(
+                    p.photoIds.mapIndexed { i, photoId ->
+                        val row = rowById.getValue(photoId)
+                        val crop = SmartCrop.crop(row.width, row.height, PostRules.ASPECT, faceRects(row, faces[photoId].orEmpty()))
+                        PostPhotoEntity(id, i, photoId, crop.left, crop.top, crop.right, crop.bottom)
+                    },
+                )
+            }
+            eventDao.setPlanSignature(event.id, signature)
+        }
+        Log.i(TAG, "Ereignis ${event.id}: ${planned.size} Vorschläge")
+        return true
+    }
+
+    /**
+     * Schreibt die Texte eines Posts mit dem Sprachmodell (muss in einer
+     * offenen [AiService.Session] laufen, die der Aufrufer hält).
+     */
+    suspend fun writeCaptions(session: AiService.Session, post: PostEntity) {
+        val language = settings.current().captionLanguage
+        val photos = postDao.photosOf(post.id)
+        val ai = analysis.aiFor(photos.map { it.photo.id }).associateBy { it.photoId }
+        val infos = photos.map { p ->
+            val a = ai[p.photo.id]?.takeIf { it.ok }
+            PostPhotoInfo(
+                subject = a?.subject.orEmpty(),
+                tags = a?.tags?.split(',')?.filter { it.isNotBlank() }.orEmpty(),
+                note = a?.caption.orEmpty(),
+            )
+        }
+        val eventName = eventDao.get(post.eventId)?.name.orEmpty()
+        val raw = session.generateText(PostPrompt.SYSTEM, PostPrompt.user(eventName, infos, language), PostPrompt.SCHEMA)
+        val texts = PostPrompt.parse(raw)
+        postDao.setCaptions(
+            post.id, texts.short, texts.story, texts.funny, texts.hashtags.joinToString(" "), texts.music, language.code,
+        )
+    }
+
+    suspend fun postsWithoutCaptions(): List<PostEntity> = postDao.withoutCaptions()
+
+    suspend fun markCaptionFailed(post: PostEntity, error: Throwable) =
+        postDao.setCaptionError(post.id, "${error::class.simpleName}: ${error.message}".take(300))
+
+    // --- Hilfen -----------------------------------------------------------------
+
+    /** Ändert sich etwas davon, werden die Vorschläge neu gebaut. */
+    private fun signature(event: EventEntity, pool: List<PlanRow>): String {
+        val parts = pool.sortedBy { it.photoId }.joinToString(";") {
+            "${it.photoId}:${(it.finalScore * 100).roundToInt()}:${it.hook?.roundToInt() ?: -1}:${if (it.hasMe) 1 else 0}"
+        }
+        return "v${PostRules.VERSION}|${event.planSeed}|${event.name}|${parts.hashCode()}|${pool.size}"
+    }
+
+    private fun PlanRow.toCandidate(): PostBuilder.Candidate {
+        val rank = AiScoring.rankScore(finalScore, hasMe)
+        return PostBuilder.Candidate(
+            photoId = photoId,
+            score = rank,
+            hook = hook?.let { it / 10f } ?: rank,
+            aesthetic = aesthetic?.let { it / 10f } ?: rank,
+            hasFaces = faceCount > 0,
+            embedding = EmbeddingCodec.decode(embedding),
+            color = floatArrayOf(meanR / 255f, meanG / 255f, meanB / 255f, meanSaturation),
+        )
+    }
+
+    /** Gesichter vom Analysebild (lange Seite ≈1024 px) auf 0..1 umrechnen. */
+    private fun faceRects(row: PlanRow, boxes: List<FaceBoxRow>): List<SmartCrop.Rect> {
+        if (row.width <= 0 || row.height <= 0) return emptyList()
+        val scale = minOf(1f, PhotoAnalyzer.ANALYSIS_SIDE.toFloat() / max(row.width, row.height))
+        val w = (row.width * scale).roundToInt().coerceAtLeast(1).toFloat()
+        val h = (row.height * scale).roundToInt().coerceAtLeast(1).toFloat()
+        return boxes.map { b ->
+            SmartCrop.Rect(
+                (b.left / w).coerceIn(0f, 1f),
+                (b.top / h).coerceIn(0f, 1f),
+                (b.right / w).coerceIn(0f, 1f),
+                (b.bottom / h).coerceIn(0f, 1f),
+            )
+        }
+    }
+
+    private companion object {
+        const val TAG = "PostPlanner"
+    }
+}

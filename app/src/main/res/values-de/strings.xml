@@ -6,24 +6,13 @@
     <string name="nav_settings">Einstellungen</string>
 
     <!-- Ordner -->
-    <string name="folder_choose">Ordner wählen</string>
-    <string name="folder_change">Ordner ändern</string>
-    <string name="folder_onboarding_title">Wo speicherst du deine Fotos?</string>
-    <string name="folder_onboarding_body">Wähle den Ordner, in dem deine neuen Fotos landen. PostBuddy liest ihn nur: Deine Originale werden nie verändert oder gelöscht, und alles bleibt auf diesem Handy.</string>
     <string name="folder_access_lost_title">Zugriff auf Ordner verloren</string>
-    <string name="folder_access_lost_body">Android gewährt keinen Zugriff mehr auf „%1$s“. Bitte wähle den Ordner erneut.</string>
-    <string name="folder_unknown">Unbekannter Ordner</string>
-    <string name="folder_none">Kein Ordner gewählt</string>
 
     <!-- Start -->
-    <string name="home_status_title">Fotoordner</string>
     <plurals name="home_photo_count">
         <item quantity="one">%d Foto erkannt</item>
         <item quantity="other">%d Fotos erkannt</item>
     </plurals>
-    <string name="home_kind_breakdown">%1$d JPEG · %2$d HEIC · %3$d RAW</string>
-    <string name="home_last_scan">Zuletzt geprüft: %1$s</string>
-    <string name="home_never_scanned">Noch nicht geprüft</string>
     <string name="home_scan_now">Jetzt prüfen</string>
     <string name="home_scanning">Ordner wird geprüft …</string>
     <plurals name="home_scanning_progress">
@@ -32,7 +21,6 @@
     </plurals>
     <string name="home_scan_failed">Die letzte Prüfung ist fehlgeschlagen. Bitte prüfe den Ordnerzugriff.</string>
     <string name="home_suggestions_title">Post-Vorschläge</string>
-    <string name="home_suggestions_empty">Sobald deine Fotos analysiert sind, erscheinen hier fertige Posts für Instagram und TikTok.</string>
 
     <!-- Galerie -->
     <string name="gallery_title">Galerie</string>
@@ -41,7 +29,6 @@
 
     <!-- Einstellungen -->
     <string name="settings_title">Einstellungen</string>
-    <string name="settings_section_folder">Fotoordner</string>
     <string name="settings_include_subfolders">Unterordner einbeziehen</string>
     <string name="settings_include_subfolders_desc">Auch Ordner innerhalb des gewählten Ordners prüfen.</string>
     <string name="settings_section_battery">Akku</string>
@@ -207,4 +194,85 @@
     <string name="detail_ai_none_no_model">Keine KI-Bewertung: Das KI-Modell ist noch nicht installiert (Einstellungen → KI-Bewertung).</string>
     <string name="detail_ai_none_disabled">Keine KI-Bewertung: Die KI-Bewertung ist in den Einstellungen ausgeschaltet.</string>
     <string name="detail_series_technical">Technik %1$s</string>
+    <string name="posts_notification_title">PostBuddy schreibt Post-Texte</string>
+    <string name="posts_running">Post-Texte werden geschrieben … %1$d von %2$d</string>
+
+    <!-- Ereignisse (Etappe 4) -->
+    <string name="events_title">Ereignisse</string>
+    <string name="event_new">Neues Ereignis</string>
+    <string name="event_onboarding_title">Dein erstes Ereignis</string>
+    <string name="event_onboarding_body">Lege für jedes Ereignis (Geburtstag, Ausflug, Urlaub …) einen Ordner mit allen Fotos an und wähle ihn hier aus. PostBuddy analysiert die Fotos und stellt daraus mehrere fertige Posts zusammen. Der Ordner wird nur gelesen: Deine Originale werden nie verändert, und alles bleibt auf diesem Handy.</string>
+    <string name="event_choose_folder">Ordner wählen</string>
+    <string name="event_access_lost_short">Kein Zugriff auf den Ordner</string>
+    <string name="event_access_lost_body">Android gewährt keinen Zugriff mehr auf den Ordner von „%1$s“. Bitte wähle denselben Ordner erneut.</string>
+    <string name="event_status_scanning">Ordner wird geprüft …</string>
+    <string name="event_status_empty">Keine Fotos im Ordner</string>
+    <plurals name="event_status_analyzing">
+        <item quantity="one">Analyse läuft – noch %1$d Foto</item>
+        <item quantity="other">Analyse läuft – noch %1$d Fotos</item>
+    </plurals>
+    <plurals name="event_status_posts">
+        <item quantity="one">%1$d Post bereit</item>
+        <item quantity="other">%1$d Posts bereit</item>
+    </plurals>
+    <plurals name="event_status_posted">
+        <item quantity="one">%1$d gepostet</item>
+        <item quantity="other">%1$d gepostet</item>
+    </plurals>
+    <string name="event_status_planning">Vorschläge werden erstellt …</string>
+    <string name="more">Mehr</string>
+    <string name="save">Speichern</string>
+    <string name="event_rename">Umbenennen</string>
+    <string name="event_rename_hint">Ein guter Name (z. B. „Lisas Geburtstag“ oder „Lissabon“) hilft beim Schreiben der Captions.</string>
+    <string name="event_remove">Ereignis entfernen</string>
+    <string name="event_remove_title">„%1$s“ entfernen?</string>
+    <string name="event_remove_body">PostBuddy vergisst die Analyse und die Vorschläge dieses Ereignisses. Deine Fotos im Ordner bleiben unverändert.</string>
+    <string name="event_new_suggestions">Neue Vorschläge</string>
+    <string name="event_posted_title">Gepostet</string>
+    <string name="event_empty_no_photos">In diesem Ordner sind (noch) keine Fotos.</string>
+    <string name="event_empty_analyzing">Die Vorschläge erscheinen, sobald alle Fotos dieses Ereignisses analysiert sind.</string>
+    <string name="event_empty_planning">Die Vorschläge werden gerade zusammengestellt.</string>
+
+    <!-- Posts -->
+    <string name="post_title">Post %1$d</string>
+    <string name="post_title_posted">Geposteter Post</string>
+    <plurals name="post_photo_count">
+        <item quantity="one">%1$d Foto</item>
+        <item quantity="other">%1$d Fotos</item>
+    </plurals>
+    <string name="post_variant_main">Vorschlag</string>
+    <string name="post_variant_alt">Alternative %1$d</string>
+    <string name="post_open">Ansehen &amp; teilen</string>
+    <string name="post_order_hint">Reihenfolge: stärkstes Bild zuerst, ruhiger Abschluss am Ende. Zuschnitt 4:5 wie im Instagram-Feed.</string>
+    <string name="post_caption_title">Caption</string>
+    <string name="post_caption_short">Kurz</string>
+    <string name="post_caption_story">Erzählend</string>
+    <string name="post_caption_funny">Witzig</string>
+    <string name="post_caption_pending">Die KI schreibt gerade die Texte …</string>
+    <string name="post_caption_failed">Die Texte konnten nicht geschrieben werden.</string>
+    <string name="post_caption_retry">Erneut versuchen</string>
+    <string name="post_caption_rewrite">Neue Texte schreiben</string>
+    <string name="post_caption_no_ai">Für Captions und Hashtags braucht PostBuddy das KI-Modell (Einstellungen → KI).</string>
+    <string name="post_hashtags_title">Hashtags</string>
+    <string name="post_music_tip">Tipp: Musik hinzufügen</string>
+    <string name="post_music_tip_body">Musik im Karussell bringt oft mehr Reichweite.</string>
+    <string name="post_music_mood">Passende Stimmung: %1$s</string>
+    <string name="post_share_instagram">Auf Instagram teilen</string>
+    <string name="post_share">Teilen</string>
+    <string name="post_preparing">Bilder werden vorbereitet …</string>
+    <string name="post_share_hint">Die Caption samt Hashtags wird kopiert – in Instagram einfach einfügen.</string>
+    <string name="post_caption_copied">Caption kopiert – in Instagram einfügen</string>
+    <string name="post_share_no_app">Keine App zum Teilen gefunden.</string>
+    <string name="post_export_failed">Die Bilder konnten nicht vorbereitet werden.</string>
+    <string name="post_mark_posted">Als gepostet markieren</string>
+    <string name="post_marked_posted">Als gepostet markiert</string>
+    <string name="post_undo">Rückgängig</string>
+    <string name="post_unmark">Doch nicht gepostet</string>
+    <string name="post_posted_at">Gepostet %1$s</string>
+    <string name="post_ask_posted_title">Gepostet?</string>
+    <string name="post_ask_posted_body">Hast du den Post veröffentlicht? Dann schlägt PostBuddy diese Fotos nicht noch einmal vor.</string>
+    <string name="post_not_yet">Noch nicht</string>
+
+    <string name="settings_section_events">Ereignisse</string>
+    <string name="settings_events_body">Ereignisse fügst du auf der Startseite hinzu („Neues Ereignis“). Jedes Ereignis ist ein Ordner mit allen Fotos eines Anlasses.</string>
 </resources>

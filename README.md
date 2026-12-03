@@ -1,6 +1,6 @@
 # PostBuddy
 
-Android-App, die neue Fotos aus einem Ordner beobachtet, die besten Bilder auswählt und daraus
+Android-App, die die Fotos eines Ereignisses (ein Ordner pro Ereignis) analysiert, die besten Bilder auswählt und daraus
 fertige Posts für Instagram und TikTok zusammenstellt: Bildauswahl, Reihenfolge, Zuschnitt,
 Caption und Hashtags. Komplett offline mit lokaler KI. Mit der Zeit lernt PostBuddy deinen
 Geschmack und deinen Caption-Stil.
@@ -21,7 +21,8 @@ Beim ersten Mal fragt Android, ob der Browser Apps installieren darf. Das musst 
 | 1 | Grundgerüst, Ordner-Auswahl, APK-Build per GitHub Actions | ✅ |
 | 2 | Technische Bewertung (Schärfe, Belichtung, Rauschen, Augen) und Duplikat-Erkennung | ✅ |
 | 3 | Lokales Vision-Modell, Scores inkl. Hook-Stärke, Captions | ✅ |
-| 4 | Post-Regeln, Post-Vorschlag, Editor mit Post-Check, Teilen an Instagram | ⏳ |
+| 4a | Ereignisse, mehrere Post-Vorschläge mit Alternativen, 4:5-Zuschnitt, Captions, Teilen an Instagram | 🧪 |
+| 4b | Editor (Zuschnitt, Reihenfolge, Fotos tauschen), Post-Check, anpassbare Post-Regeln | ⏳ |
 | 5 | TikTok-Version (9:16, Titel und Beschreibung) und Teilen an TikTok | ⏳ |
 | 6 | Lernen aus Entscheidungen und Caption-Stil pro Plattform | ⏳ |
 
@@ -36,10 +37,11 @@ app/src/main/java/app/postbuddy/
 ├── ai/              Lokales Bild-Sprachmodell: Prompt, Auswertung, Gesamtwert, Modell-Ablage
 ├── analysis/        Bildanalyse: Messwerte, Scoring, Gesichter, Embeddings, Serien
 ├── data/
-│   ├── db/          Room: Fotos, Analyse (später Entscheidungen, Post-Historie)
+│   ├── db/          Room: Ereignisse, Fotos, Analyse, Gesichter, Posts
 │   ├── folder/      Ordnerzugriff per Storage Access Framework (nur lesend) und Scan
 │   └── settings/    DataStore-Einstellungen
-├── domain/          Abläufe über mehrere Repositories (z. B. Ordner gewählt → Scan)
+├── domain/          Abläufe über mehrere Repositories (z. B. Ereignis-Ordner gewählt → Scan)
+├── posts/           Post-Regeln, Zusammenstellung, Zuschnitt, Post-Texte, Export
 ├── work/            Hintergrund-Jobs: Medien-Trigger, Scan, Bildanalyse, Modell-Download
 └── ui/              Compose-Screens (Vorschläge, Galerie, Detail, Einstellungen) und Theme
 ```
@@ -94,6 +96,37 @@ Gruppen an, die du bist; der Mittelwert dieser Gesichter ist dein Profil. Fotos 
 mit Kosinus ≥ 0,33 zu deinem Profil gelten als „mit dir“ und bekommen beim Sortieren +1,5 Punkte
 (`AiScoring.ME_BONUS`). Der angezeigte Wert bleibt die reine Bildqualität. Gesichter und Profil
 verlassen nie das Gerät.
+
+
+**Ereignisse und Posts (Etappe 4a):** Für jedes Ereignis legst du einen Ordner mit allen Fotos an
+und fügst ihn auf der Startseite hinzu („Neues Ereignis“). Alle Fotos eines Ereignisses werden
+analysiert (kein Zeitraum). Ist ein Ereignis fertig analysiert, baut `PostBuilder` daraus die Posts:
+
+- **Wie viele Posts:** aus den Serienbesten mit Gesamtwert ≥ 4,5 (sonst die besten 3); bis 8 Fotos
+  ein Post, bis 14 zwei, darüber drei. Kein Foto steht in zwei Posts. Post 1 sind die Highlights,
+  weitere Posts bauen sich um ein eigenes starkes Startbild und bevorzugen dazu ähnliche Motive.
+- **Auswahl im Post (3–7 Bilder):** Startbild = starker Hook, der farblich zum Ereignis passt. Dann
+  kommt jeweils das Foto mit dem größten Beitrag dazu: Gesamtwert, minus Strafe für fast gleiche
+  Bilder (Embedding-Kosinus über 0,75) und für abweichende Farbstimmung. Weitere Bilder nur, solange
+  sie genug beitragen.
+- **Alternativen:** zu jedem Post bis zu zwei Versionen mit anderem Startbild und teils anderen Fotos.
+- **Reihenfolge:** stärkster Hook zuerst, als Bild 2 der zweitstärkste Hook, der anders aussieht, am
+  Ende ein ruhiger Abschluss (schön, wenig Hook), dazwischen abwechselnd mit und ohne Menschen.
+- **Zuschnitt 4:5 (1080 × 1350):** größtmöglicher Ausschnitt ohne Zoom (`SmartCrop`). Gesichter
+  bleiben vollständig im Bild, ohne Gesichter wird mittig geschnitten.
+- **Texte:** Das Sprachmodell bekommt die Beschreibungen der Bilder (nicht die Bilder selbst) und den
+  Ereignisnamen und schreibt drei Captions (kurz, erzählend, witzig), 3–5 gezielte Hashtags ohne
+  Riesen-Tags und eine Musik-Stimmung. Regeln: erste Zeile trägt allein, höchstens eine lockere
+  Frage, keine Engagement-Floskeln.
+- **Teilen:** Die Bilder werden als JPEG exportiert und per `ACTION_SEND_MULTIPLE` direkt an
+  Instagram übergeben (ohne Instagram: normale Teilen-Auswahl). Die Caption samt Hashtags landet in
+  der Zwischenablage. Als „gepostet“ markierte Posts bleiben erhalten; ihre Fotos werden nicht noch
+  einmal vorgeschlagen.
+- **Neu gebaut** wird nur, wenn sich die Grundlage ändert (neue Fotos, Bewertungen, „Das bin ich“,
+  Umbenennen, „Neue Vorschläge“). Captions unveränderter Posts bleiben erhalten.
+
+Der frühere einzelne Fotoordner wird beim Update automatisch zum ersten Ereignis; nur für ihn gilt
+weiter der Analyse-Zeitraum für ältere Fotos.
 
 ## Selbst bauen
 

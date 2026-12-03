@@ -27,7 +27,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         // Bei jedem Öffnen kurz nach neuen Fotos sehen (sehr günstig, nur Metadaten).
-        val coordinator = (application as PostBuddyApp).container.folderCoordinator
+        val coordinator = (application as PostBuddyApp).container.eventCoordinator
         lifecycleScope.launch { coordinator.onAppForeground() }
     }
 }

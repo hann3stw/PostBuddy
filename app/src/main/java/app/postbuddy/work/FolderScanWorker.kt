@@ -18,7 +18,7 @@ class FolderScanWorker(context: Context, params: WorkerParameters) : CoroutineWo
     override suspend fun doWork(): Result {
         val container = (applicationContext as PostBuddyApp).container
         return try {
-            val result = container.folderRepository.scan { found ->
+            val result = container.folderRepository.scanAll { found ->
                 setProgress(workDataOf(KEY_FOUND to found))
             }
             Log.i(TAG, "Scan fertig: $result")

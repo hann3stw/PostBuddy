@@ -19,7 +19,10 @@ private val Context.settingsDataStore: DataStore<Preferences> by preferencesData
 
 /** Unveränderlicher Schnappschuss aller App-Einstellungen. */
 data class AppSettings(
-    /** Tree-URI des per SAF gewählten Fotoordners, oder null. */
+    /**
+     * Früherer einzelner Fotoordner (bis 0.1.13). Wird beim Start in ein
+     * Ereignis umgewandelt und danach gelöscht.
+     */
     val folderUri: Uri? = null,
     /** Anzeigename des Ordners (zum Zeitpunkt der Auswahl gemerkt). */
     val folderName: String? = null,
@@ -112,6 +115,13 @@ class SettingsRepository(private val context: Context) {
     suspend fun setFolder(uri: Uri, name: String?) = context.settingsDataStore.edit {
         it[Keys.FOLDER_URI] = uri.toString()
         if (name != null) it[Keys.FOLDER_NAME] = name else it.remove(Keys.FOLDER_NAME)
+        it.remove(Keys.LAST_SCAN_AT)
+    }
+
+    /** Früheren einzelnen Fotoordner vergessen (ist jetzt ein Ereignis). */
+    suspend fun clearLegacyFolder() = context.settingsDataStore.edit {
+        it.remove(Keys.FOLDER_URI)
+        it.remove(Keys.FOLDER_NAME)
         it.remove(Keys.LAST_SCAN_AT)
     }
 

@@ -1,7 +1,9 @@
 package app.postbuddy.ui.home
 
-import android.text.format.DateUtils
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -12,40 +14,50 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.postbuddy.R
 import app.postbuddy.ui.common.PbCard
-import app.postbuddy.ui.model.ModelCard
-import app.postbuddy.ui.me.MeCard
 import app.postbuddy.ui.common.SectionLabel
 import app.postbuddy.ui.common.appViewModel
+import app.postbuddy.ui.common.imageModel
 import app.postbuddy.ui.common.rememberFolderPicker
+import app.postbuddy.ui.me.MeCard
+import app.postbuddy.ui.model.ModelCard
 import app.postbuddy.work.ScanState
+import coil3.compose.AsyncImage
 
 @Composable
-fun HomeScreen(onOpenMe: () -> Unit, modifier: Modifier = Modifier) {
+fun HomeScreen(onOpenMe: () -> Unit, onOpenEvent: (Long) -> Unit, modifier: Modifier = Modifier) {
     val vm = appViewModel { HomeViewModel(it) }
     val state by vm.uiState.collectAsStateWithLifecycle()
-    val pickFolder = rememberFolderPicker(vm::onFolderPicked)
+    val pickFolder = rememberFolderPicker { uri -> vm.onFolderPicked(uri, onOpenEvent) }
 
     LifecycleResumeEffect(Unit) {
         vm.onResume()
@@ -59,43 +71,54 @@ fun HomeScreen(onOpenMe: () -> Unit, modifier: Modifier = Modifier) {
             .padding(horizontal = 20.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(
-            text = stringResource(R.string.app_name),
-            style = MaterialTheme.typography.headlineMedium,
-        )
+        Text(text = stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
 
-        when (val folder = state.folder) {
-            FolderStatus.Loading -> Unit
-            FolderStatus.NotSelected -> OnboardingCard(onChoose = pickFolder)
-            is FolderStatus.AccessLost -> AccessLostCard(folder.name, onChoose = pickFolder)
-            is FolderStatus.Ready -> {
-                FolderStatusCard(folder.name, state, onScan = vm::scanNow)
-                AnalysisCard(state.analysisCounts, state.analysis, state.ai, onAnalyzeNow = vm::analyzeNow)
-                if (!state.modelInstalled) ModelCard(full = false)
-                MeCard(full = false, onOpen = onOpenMe)
-            }
+        val events = state.events ?: return@Column
+        if (events.isEmpty()) {
+            OnboardingCard(onChoose = pickFolder)
+            return@Column
         }
 
-        if (state.folder is FolderStatus.Ready) {
-            Spacer(Modifier.height(8.dp))
-            SectionLabel(stringResource(R.string.home_suggestions_title))
-            PbCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_auto_awesome),
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Text(
-                        text = stringResource(R.string.home_suggestions_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+        // --- Ereignisse -------------------------------------------------------
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            SectionLabel(stringResource(R.string.events_title), Modifier.weight(1f))
+            IconButton(onClick = vm::scanNow, enabled = state.scan !is ScanState.Running) {
+                Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.home_scan_now))
+            }
+            FilledTonalButton(onClick = pickFolder) {
+                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(stringResource(R.string.event_new))
             }
         }
+        when (val scan = state.scan) {
+            is ScanState.Running -> Column {
+                Text(
+                    text = if (scan.found > 0) {
+                        pluralStringResource(R.plurals.home_scanning_progress, scan.found, scan.found)
+                    } else {
+                        stringResource(R.string.home_scanning)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(6.dp))
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            }
+            ScanState.Failed -> Text(
+                text = stringResource(R.string.home_scan_failed),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+            ScanState.Idle -> Unit
+        }
+        events.forEach { EventRow(it, scanning = state.scan is ScanState.Running, onClick = { onOpenEvent(it.summary.id) }) }
+
+        // --- Analyse & Einrichtung --------------------------------------------
+        Spacer(Modifier.height(4.dp))
+        AnalysisCard(state.analysisCounts, state.analysis, state.ai, onAnalyzeNow = vm::analyzeNow)
+        if (!state.modelInstalled) ModelCard(full = false)
+        MeCard(full = false, onOpen = onOpenMe)
     }
 }
 
@@ -108,104 +131,96 @@ private fun OnboardingCard(onChoose: () -> Unit) {
             tint = MaterialTheme.colorScheme.secondary,
         )
         Spacer(Modifier.height(16.dp))
-        Text(stringResource(R.string.folder_onboarding_title), style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.event_onboarding_title), style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(8.dp))
         Text(
-            stringResource(R.string.folder_onboarding_body),
+            stringResource(R.string.event_onboarding_body),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(20.dp))
-        Button(onClick = onChoose) { Text(stringResource(R.string.folder_choose)) }
+        Button(onClick = onChoose) { Text(stringResource(R.string.event_choose_folder)) }
     }
 }
 
 @Composable
-private fun AccessLostCard(name: String?, onChoose: () -> Unit) {
-    PbCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Filled.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-            Spacer(Modifier.width(12.dp))
-            Text(stringResource(R.string.folder_access_lost_title), style = MaterialTheme.typography.titleMedium)
-        }
-        Spacer(Modifier.height(8.dp))
-        Text(
-            stringResource(R.string.folder_access_lost_body, name ?: stringResource(R.string.folder_unknown)),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(16.dp))
-        Button(onClick = onChoose) { Text(stringResource(R.string.folder_choose)) }
-    }
-}
-
-@Composable
-private fun FolderStatusCard(name: String?, state: HomeUiState, onScan: () -> Unit) {
-    PbCard {
-        SectionLabel(stringResource(R.string.home_status_title))
-        Spacer(Modifier.height(10.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                painter = painterResource(R.drawable.ic_folder),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
-            )
-            Spacer(Modifier.width(10.dp))
-            Text(
-                text = name ?: stringResource(R.string.folder_unknown),
-                style = MaterialTheme.typography.titleMedium,
-            )
-        }
-        Spacer(Modifier.height(16.dp))
-        Text(
-            text = pluralStringResource(R.plurals.home_photo_count, state.photoCount, state.photoCount),
-            style = MaterialTheme.typography.headlineSmall,
-        )
-        Text(
-            text = stringResource(R.string.home_kind_breakdown, state.jpegCount, state.heicCount, state.rawCount),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(16.dp))
-
-        when (val scan = state.scan) {
-            is ScanState.Running -> {
+private fun EventRow(item: EventItem, scanning: Boolean, onClick: () -> Unit) {
+    val e = item.summary
+    val context = LocalContext.current
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = MaterialTheme.shapes.large,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .clickable(onClick = onClick),
+    ) {
+        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier
+                    .size(64.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (item.cover != null) {
+                    AsyncImage(
+                        model = imageModel(context, item.cover),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                } else {
+                    Icon(
+                        painterResource(R.drawable.ic_folder),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(e.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(2.dp))
                 Text(
-                    text = if (scan.found > 0) {
-                        pluralStringResource(R.plurals.home_scanning_progress, scan.found, scan.found)
-                    } else {
-                        stringResource(R.string.home_scanning)
-                    },
+                    pluralStringResource(R.plurals.home_photo_count, e.photoCount, e.photoCount),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Spacer(Modifier.height(8.dp))
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(4.dp))
+                EventStatus(item, scanning)
             }
-            ScanState.Failed -> Text(
-                text = stringResource(R.string.home_scan_failed),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-            )
-            ScanState.Idle -> Text(
-                text = state.lastScanAt?.let {
-                    stringResource(
-                        R.string.home_last_scan,
-                        DateUtils.getRelativeTimeSpanString(it, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
-                            .toString(),
-                    )
-                } ?: stringResource(R.string.home_never_scanned),
-                style = MaterialTheme.typography.bodySmall,
+        }
+    }
+}
+
+@Composable
+fun EventStatus(item: EventItem, scanning: Boolean) {
+    val e = item.summary
+    val (text, warn) = when {
+        item.accessLost -> stringResource(R.string.event_access_lost_short) to true
+        e.photoCount == 0 && (scanning || e.lastScanAt == null) -> stringResource(R.string.event_status_scanning) to false
+        e.photoCount == 0 -> stringResource(R.string.event_status_empty) to false
+        e.pendingCount > 0 -> pluralStringResource(R.plurals.event_status_analyzing, e.pendingCount, e.pendingCount) to false
+        e.postCount > 0 -> pluralStringResource(R.plurals.event_status_posts, e.postCount, e.postCount) to false
+        else -> stringResource(R.string.event_status_planning) to false
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (warn) {
+            Icon(Icons.Filled.Warning, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(14.dp))
+            Spacer(Modifier.width(4.dp))
+        }
+        Text(
+            text,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (warn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary,
+        )
+        if (e.postedCount > 0) {
+            Text(
+                " · " + pluralStringResource(R.plurals.event_status_posted, e.postedCount, e.postedCount),
+                style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-        }
-
-        Spacer(Modifier.height(4.dp))
-        TextButton(onClick = onScan, enabled = state.scan !is ScanState.Running) {
-            Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.home_scan_now))
         }
     }
 }

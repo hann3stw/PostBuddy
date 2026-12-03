@@ -32,10 +32,17 @@ class AnalysisRepository(
 
     suspend fun countPending(): Int = dao.countPending(cutoff())
 
+    /** Noch nicht technisch analysierte Fotos eines Ereignisses. */
+    suspend fun countPendingForEvent(eventId: Long): Int = dao.countPendingForEvent(eventId, cutoff())
+
+    suspend fun aiFor(photoIds: List<Long>): List<PhotoAiEntity> =
+        if (photoIds.isEmpty()) emptyList() else dao.aiFor(photoIds)
+
     /** Gibt es technische Analyse oder (mit installiertem Modell) KI-Bewertung zu tun? */
     suspend fun hasWork(ai: AiService): Boolean {
         if (countPending() > 0) return true
-        return settings.current().aiEnabled && ai.store.isInstalled() && aiSelection().pending.isNotEmpty()
+        if (!settings.current().aiEnabled || !ai.store.isInstalled()) return false
+        return aiSelection().pending.isNotEmpty() || database.postDao().countWithoutCaptions() > 0
     }
 
     /** Zähler für die Startseite; reagiert auch auf Änderungen des Analyse-Zeitraums. */

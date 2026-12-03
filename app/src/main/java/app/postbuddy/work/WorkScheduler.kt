@@ -31,7 +31,7 @@ sealed interface AnalysisRunState {
     /** Eingeplant, wartet aber aufs Ladegerät (Akku-Einstellung). */
     data object WaitingForCharging : AnalysisRunState
     /** total = 0, solange der Job gerade startet. [ai] = Phase 2 (KI-Bewertung). */
-    data class Running(val done: Int, val total: Int, val ai: Boolean = false) : AnalysisRunState
+    data class Running(val done: Int, val total: Int, val ai: Boolean = false, val posts: Boolean = false) : AnalysisRunState
     /** Letzter Lauf ist mit einem Fehler abgebrochen (Meldung zur Diagnose). */
     data class Failed(val message: String) : AnalysisRunState
 }
@@ -82,6 +82,7 @@ class WorkScheduler(context: Context, private val settings: SettingsRepository) 
                 running.progress.getInt(AnalysisWorker.KEY_DONE, 0),
                 running.progress.getInt(AnalysisWorker.KEY_TOTAL, 0),
                 running.progress.getInt(AnalysisWorker.KEY_PHASE, 0) == AnalysisWorker.PHASE_AI,
+                running.progress.getInt(AnalysisWorker.KEY_PHASE, 0) == AnalysisWorker.PHASE_POSTS,
             )
             waiting.any { !it.constraints.requiresCharging() } -> AnalysisRunState.Running(0, 0)
             waiting.isNotEmpty() -> AnalysisRunState.WaitingForCharging

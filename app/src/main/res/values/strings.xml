@@ -8,24 +8,13 @@
     <string name="nav_settings">Settings</string>
 
     <!-- Folder -->
-    <string name="folder_choose">Choose folder</string>
-    <string name="folder_change">Change folder</string>
-    <string name="folder_onboarding_title">Where do you save your photos?</string>
-    <string name="folder_onboarding_body">Pick the folder where your new photos end up. PostBuddy only reads it: your originals are never changed or deleted, and everything stays on this phone.</string>
     <string name="folder_access_lost_title">Folder access lost</string>
-    <string name="folder_access_lost_body">Android no longer grants access to \"%1$s\". Please choose the folder again.</string>
-    <string name="folder_unknown">Unknown folder</string>
-    <string name="folder_none">No folder selected</string>
 
     <!-- Home -->
-    <string name="home_status_title">Photo folder</string>
     <plurals name="home_photo_count">
         <item quantity="one">%d photo detected</item>
         <item quantity="other">%d photos detected</item>
     </plurals>
-    <string name="home_kind_breakdown">%1$d JPEG · %2$d HEIC · %3$d RAW</string>
-    <string name="home_last_scan">Last checked: %1$s</string>
-    <string name="home_never_scanned">Not checked yet</string>
     <string name="home_scan_now">Check now</string>
     <string name="home_scanning">Checking folder…</string>
     <plurals name="home_scanning_progress">
@@ -34,7 +23,6 @@
     </plurals>
     <string name="home_scan_failed">Last check failed. Please check the folder access.</string>
     <string name="home_suggestions_title">Post suggestions</string>
-    <string name="home_suggestions_empty">As soon as your photos have been analysed, ready-made posts for Instagram and TikTok will appear here.</string>
 
     <!-- Gallery -->
     <string name="gallery_title">Gallery</string>
@@ -43,7 +31,6 @@
 
     <!-- Settings -->
     <string name="settings_title">Settings</string>
-    <string name="settings_section_folder">Photo folder</string>
     <string name="settings_include_subfolders">Include subfolders</string>
     <string name="settings_include_subfolders_desc">Also check folders inside the selected folder.</string>
     <string name="settings_section_battery">Battery</string>
@@ -209,4 +196,85 @@
     <string name="detail_ai_none_no_model">No AI rating: the AI model is not installed yet (Settings → AI rating).</string>
     <string name="detail_ai_none_disabled">No AI rating: AI rating is switched off in Settings.</string>
     <string name="detail_series_technical">Technical %1$s</string>
+    <string name="posts_notification_title">PostBuddy is writing post captions</string>
+    <string name="posts_running">Writing post captions … %1$d of %2$d</string>
+
+    <!-- Events (stage 4) -->
+    <string name="events_title">Events</string>
+    <string name="event_new">New event</string>
+    <string name="event_onboarding_title">Your first event</string>
+    <string name="event_onboarding_body">Create a folder with all photos of an event (birthday, day trip, holiday …) and pick it here. PostBuddy analyses the photos and builds several ready-made posts from them. The folder is only read: your originals are never changed, and everything stays on this phone.</string>
+    <string name="event_choose_folder">Choose folder</string>
+    <string name="event_access_lost_short">No access to the folder</string>
+    <string name="event_access_lost_body">Android no longer grants access to the folder of “%1$s”. Please pick the same folder again.</string>
+    <string name="event_status_scanning">Checking folder …</string>
+    <string name="event_status_empty">No photos in the folder</string>
+    <plurals name="event_status_analyzing">
+        <item quantity="one">Analysing – %1$d photo left</item>
+        <item quantity="other">Analysing – %1$d photos left</item>
+    </plurals>
+    <plurals name="event_status_posts">
+        <item quantity="one">%1$d post ready</item>
+        <item quantity="other">%1$d posts ready</item>
+    </plurals>
+    <plurals name="event_status_posted">
+        <item quantity="one">%1$d posted</item>
+        <item quantity="other">%1$d posted</item>
+    </plurals>
+    <string name="event_status_planning">Building suggestions …</string>
+    <string name="more">More</string>
+    <string name="save">Save</string>
+    <string name="event_rename">Rename</string>
+    <string name="event_rename_hint">A good name (e.g. “Lisa’s birthday” or “Lisbon”) helps when writing the captions.</string>
+    <string name="event_remove">Remove event</string>
+    <string name="event_remove_title">Remove “%1$s”?</string>
+    <string name="event_remove_body">PostBuddy forgets the analysis and suggestions of this event. Your photos in the folder stay untouched.</string>
+    <string name="event_new_suggestions">New suggestions</string>
+    <string name="event_posted_title">Posted</string>
+    <string name="event_empty_no_photos">There are no photos in this folder (yet).</string>
+    <string name="event_empty_analyzing">Suggestions appear as soon as all photos of this event have been analysed.</string>
+    <string name="event_empty_planning">The suggestions are being put together.</string>
+
+    <!-- Posts -->
+    <string name="post_title">Post %1$d</string>
+    <string name="post_title_posted">Posted post</string>
+    <plurals name="post_photo_count">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
+    <string name="post_variant_main">Suggestion</string>
+    <string name="post_variant_alt">Alternative %1$d</string>
+    <string name="post_open">View &amp; share</string>
+    <string name="post_order_hint">Order: strongest image first, calm ending last. Cropped to 4:5 like the Instagram feed.</string>
+    <string name="post_caption_title">Caption</string>
+    <string name="post_caption_short">Short</string>
+    <string name="post_caption_story">Story</string>
+    <string name="post_caption_funny">Funny</string>
+    <string name="post_caption_pending">The AI is writing the texts …</string>
+    <string name="post_caption_failed">The texts could not be written.</string>
+    <string name="post_caption_retry">Try again</string>
+    <string name="post_caption_rewrite">Write new texts</string>
+    <string name="post_caption_no_ai">PostBuddy needs the AI model for captions and hashtags (Settings → AI).</string>
+    <string name="post_hashtags_title">Hashtags</string>
+    <string name="post_music_tip">Tip: add music</string>
+    <string name="post_music_tip_body">Music on a carousel often brings more reach.</string>
+    <string name="post_music_mood">Matching mood: %1$s</string>
+    <string name="post_share_instagram">Share to Instagram</string>
+    <string name="post_share">Share</string>
+    <string name="post_preparing">Preparing images …</string>
+    <string name="post_share_hint">The caption and hashtags are copied – just paste them in Instagram.</string>
+    <string name="post_caption_copied">Caption copied – paste it in Instagram</string>
+    <string name="post_share_no_app">No app found to share with.</string>
+    <string name="post_export_failed">The images could not be prepared.</string>
+    <string name="post_mark_posted">Mark as posted</string>
+    <string name="post_marked_posted">Marked as posted</string>
+    <string name="post_undo">Undo</string>
+    <string name="post_unmark">Not posted after all</string>
+    <string name="post_posted_at">Posted %1$s</string>
+    <string name="post_ask_posted_title">Posted?</string>
+    <string name="post_ask_posted_body">Did you publish the post? Then PostBuddy won’t suggest these photos again.</string>
+    <string name="post_not_yet">Not yet</string>
+
+    <string name="settings_section_events">Events</string>
+    <string name="settings_events_body">Add events on the home screen (“New event”). Each event is a folder with all photos of one occasion.</string>
 </resources>

@@ -215,4 +215,12 @@ interface AnalysisDao {
 
     @Query("SELECT COUNT(*) FROM photo_analysis a JOIN photos p ON p.id = a.photo_id WHERE a.has_me = 1 AND p.missing = 0")
     fun observeMeCount(): Flow<Int>
+
+    // --- Ereignisse --------------------------------------------------------------
+
+    @Query(
+        "SELECT COUNT(*) FROM photos p WHERE p.event_id = :eventId AND p.missing = 0 " +
+            "AND p.analysis_state = 'PENDING' AND $ELIGIBLE",
+    )
+    suspend fun countPendingForEvent(eventId: Long, cutoff: Long): Int
 }

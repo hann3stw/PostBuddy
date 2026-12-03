@@ -76,7 +76,11 @@ fun AnalysisCard(
                 if (run.total > 0) {
                     Text(
                         text = stringResource(
-                            if (run.ai) R.string.ai_running else R.string.analysis_running,
+                            when {
+                                run.posts -> R.string.posts_running
+                                run.ai -> R.string.ai_running
+                                else -> R.string.analysis_running
+                            },
                             run.done,
                             run.total,
                         ),

@@ -28,6 +28,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import app.postbuddy.R
 import app.postbuddy.ui.detail.PhotoDetailScreen
+import app.postbuddy.ui.events.EventScreen
+import app.postbuddy.ui.events.PostScreen
 import app.postbuddy.ui.gallery.GalleryScreen
 import app.postbuddy.ui.home.HomeScreen
 import app.postbuddy.ui.me.MeScreen
@@ -35,7 +37,11 @@ import app.postbuddy.ui.settings.SettingsScreen
 
 private const val PHOTO_ROUTE = "photo/{photoId}"
 private const val ME_ROUTE = "me"
+private const val EVENT_ROUTE = "event/{eventId}"
+private const val POST_ROUTE = "post/{postId}"
 private fun photoRoute(id: Long) = "photo/$id"
+private fun eventRoute(id: Long) = "event/$id"
+private fun postRoute(id: Long) = "post/$id"
 
 /** Die Hauptbereiche der App (untere Navigationsleiste). */
 private enum class TopLevel(val route: String, @StringRes val label: Int) {
@@ -87,7 +93,31 @@ fun PostBuddyRoot() {
             startDestination = TopLevel.Home.route,
             modifier = Modifier.padding(padding),
         ) {
-            composable(TopLevel.Home.route) { HomeScreen(onOpenMe = { navController.navigate(ME_ROUTE) }) }
+            composable(TopLevel.Home.route) {
+                HomeScreen(
+                    onOpenMe = { navController.navigate(ME_ROUTE) },
+                    onOpenEvent = { id -> navController.navigate(eventRoute(id)) },
+                )
+            }
+            composable(
+                route = EVENT_ROUTE,
+                arguments = listOf(navArgument("eventId") { type = NavType.LongType }),
+            ) { entry ->
+                EventScreen(
+                    eventId = entry.arguments?.getLong("eventId") ?: return@composable,
+                    onBack = { navController.popBackStack(EVENT_ROUTE, inclusive = true) },
+                    onOpenPost = { id -> navController.navigate(postRoute(id)) },
+                )
+            }
+            composable(
+                route = POST_ROUTE,
+                arguments = listOf(navArgument("postId") { type = NavType.LongType }),
+            ) { entry ->
+                PostScreen(
+                    postId = entry.arguments?.getLong("postId") ?: return@composable,
+                    onBack = { navController.popBackStack(POST_ROUTE, inclusive = true) },
+                )
+            }
             composable(TopLevel.Gallery.route) {
                 GalleryScreen(onOpenPhoto = { id -> navController.navigate(photoRoute(id)) })
             }

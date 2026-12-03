@@ -1,6 +1,5 @@
 package app.postbuddy.ui.settings
 
-import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.postbuddy.AppContainer
@@ -19,16 +18,16 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         .map<AppSettings, AppSettings?> { it }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun onFolderPicked(uri: Uri) = viewModelScope.launch {
-        container.folderCoordinator.onFolderPicked(uri)
-    }
+    /** Gibt es noch den früheren allgemeinen Fotoordner? Nur dann zählt der Analyse-Zeitraum. */
+    val hasLegacyFolder: StateFlow<Boolean> = container.database.eventDao().observeHasLegacy()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     fun setIncludeSubfolders(value: Boolean) = viewModelScope.launch {
-        container.folderCoordinator.setIncludeSubfolders(value)
+        container.eventCoordinator.setIncludeSubfolders(value)
     }
 
     fun setHeavyWorkOnlyWhileCharging(value: Boolean) = viewModelScope.launch {
-        container.folderCoordinator.setHeavyWorkOnlyWhileCharging(value)
+        container.eventCoordinator.setHeavyWorkOnlyWhileCharging(value)
     }
 
     val analysisCounts: StateFlow<AnalysisCounts?> = container.analysisRepository.observeCounts()
@@ -36,7 +35,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun setAnalysisWindowDays(days: Int) = viewModelScope.launch {
-        container.folderCoordinator.setAnalysisWindowDays(days)
+        container.eventCoordinator.setAnalysisWindowDays(days)
     }
 
     /** Fehlgeschlagene Fotos zurück in die Warteschlange und Analyse anstoßen. */

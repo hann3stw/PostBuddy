@@ -7,7 +7,9 @@ import app.postbuddy.analysis.AnalysisRepository
 import app.postbuddy.data.db.PostBuddyDatabase
 import app.postbuddy.data.folder.PhotoFolderRepository
 import app.postbuddy.data.settings.SettingsRepository
-import app.postbuddy.domain.FolderCoordinator
+import app.postbuddy.domain.EventCoordinator
+import app.postbuddy.posts.PostExporter
+import app.postbuddy.posts.PostPlanner
 import app.postbuddy.work.WorkScheduler
 
 /**
@@ -27,7 +29,9 @@ class AppContainer(context: Context) {
     val analysisRepository: AnalysisRepository by lazy { AnalysisRepository(database, settingsRepository) }
     val modelStore: ModelStore by lazy { ModelStore(appContext) }
     val aiService: AiService by lazy { AiService(appContext, settingsRepository, modelStore) }
-    val folderCoordinator: FolderCoordinator by lazy {
-        FolderCoordinator(settingsRepository, folderRepository, workScheduler, analysisRepository)
+    val postPlanner: PostPlanner by lazy { PostPlanner(database, settingsRepository, analysisRepository, aiService) }
+    val postExporter: PostExporter by lazy { PostExporter(appContext) }
+    val eventCoordinator: EventCoordinator by lazy {
+        EventCoordinator(settingsRepository, folderRepository, workScheduler, analysisRepository, database, postPlanner)
     }
 }

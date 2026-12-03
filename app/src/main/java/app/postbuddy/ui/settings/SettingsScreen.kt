@@ -35,7 +35,6 @@ import app.postbuddy.data.settings.AppSettings
 import app.postbuddy.ui.common.PbCard
 import app.postbuddy.ui.common.SectionLabel
 import app.postbuddy.ui.common.appViewModel
-import app.postbuddy.ui.common.rememberFolderPicker
 import app.postbuddy.ui.model.ModelCard
 import app.postbuddy.ui.me.MeCard
 
@@ -44,7 +43,7 @@ fun SettingsScreen(onOpenMe: () -> Unit, modifier: Modifier = Modifier) {
     val vm = appViewModel { SettingsViewModel(it) }
     val settings by vm.settings.collectAsStateWithLifecycle()
     val counts by vm.analysisCounts.collectAsStateWithLifecycle()
-    val pickFolder = rememberFolderPicker(vm::onFolderPicked)
+    val hasLegacy by vm.hasLegacyFolder.collectAsStateWithLifecycle()
     val s = settings ?: return
 
     Column(
@@ -57,34 +56,14 @@ fun SettingsScreen(onOpenMe: () -> Unit, modifier: Modifier = Modifier) {
         Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(4.dp))
 
-        // --- Fotoordner -----------------------------------------------------
-        SectionLabel(stringResource(R.string.settings_section_folder))
+        // --- Ereignisse -------------------------------------------------------
+        SectionLabel(stringResource(R.string.settings_section_events))
         PbCard {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_folder),
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-                Spacer(Modifier.width(10.dp))
-                Text(
-                    text = when {
-                        s.folderUri == null -> stringResource(R.string.folder_none)
-                        else -> s.folderName ?: stringResource(R.string.folder_unknown)
-                    },
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-            OutlinedButton(onClick = pickFolder) {
-                Text(
-                    stringResource(if (s.folderUri == null) R.string.folder_choose else R.string.folder_change),
-                )
-            }
-            Spacer(Modifier.height(12.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+            Text(
+                stringResource(R.string.settings_events_body),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             SwitchRow(
                 title = stringResource(R.string.settings_include_subfolders),
                 description = stringResource(R.string.settings_include_subfolders_desc),
@@ -96,38 +75,40 @@ fun SettingsScreen(onOpenMe: () -> Unit, modifier: Modifier = Modifier) {
         // --- Analyse --------------------------------------------------------
         SectionLabel(stringResource(R.string.settings_section_analysis), Modifier.padding(top = 8.dp))
         PbCard {
-            Text(stringResource(R.string.settings_analysis_window), style = MaterialTheme.typography.titleMedium)
-            Spacer(Modifier.height(2.dp))
-            Text(
-                stringResource(R.string.settings_analysis_window_desc),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(12.dp))
-            val options = AppSettings.ANALYSIS_WINDOW_OPTIONS
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                options.forEachIndexed { index, days ->
-                    SegmentedButton(
-                        selected = s.analysisWindowDays == days,
-                        onClick = { vm.setAnalysisWindowDays(days) },
-                        shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                        icon = {},
-                    ) {
-                        Text(
-                            if (days == 0) {
-                                stringResource(R.string.settings_window_all)
-                            } else {
-                                stringResource(R.string.settings_window_days, days)
-                            },
-                            maxLines = 1,
-                        )
+            if (hasLegacy) {
+                Text(stringResource(R.string.settings_analysis_window), style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    stringResource(R.string.settings_analysis_window_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(12.dp))
+                val options = AppSettings.ANALYSIS_WINDOW_OPTIONS
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    options.forEachIndexed { index, days ->
+                        SegmentedButton(
+                            selected = s.analysisWindowDays == days,
+                            onClick = { vm.setAnalysisWindowDays(days) },
+                            shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                            icon = {},
+                        ) {
+                            Text(
+                                if (days == 0) {
+                                    stringResource(R.string.settings_window_all)
+                                } else {
+                                    stringResource(R.string.settings_window_days, days)
+                                },
+                                maxLines = 1,
+                            )
+                        }
                     }
                 }
-            }
-            counts?.let { c ->
                 Spacer(Modifier.height(16.dp))
                 HorizontalDivider(color = MaterialTheme.colorScheme.outline)
                 Spacer(Modifier.height(12.dp))
+            }
+            counts?.let { c ->
                 Text(
                     stringResource(R.string.settings_analysis_stats, c.analyzed, c.skipped, c.failed),
                     style = MaterialTheme.typography.bodySmall,

@@ -16,7 +16,8 @@ interface PhotoDao {
     @Query("SELECT kind, COUNT(*) AS count FROM photos WHERE missing = 0 GROUP BY kind")
     fun observeKindCounts(): Flow<List<KindCount>>
 
-    @Query("SELECT id, document_uri, size_bytes, last_modified, missing FROM photos")
+    /** Alle bekannten Dateien (ordnerübergreifend: eine Datei gehört nur zu einem Ereignis). */
+    @Query("SELECT id, document_uri, size_bytes, last_modified, missing, event_id FROM photos")
     suspend fun loadIndex(): List<PhotoIndexRow>
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)

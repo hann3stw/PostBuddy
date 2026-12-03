@@ -7,6 +7,7 @@ import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import androidx.documentfile.provider.DocumentFile
 import androidx.room.withTransaction
+import app.postbuddy.data.db.EventEntity
 import app.postbuddy.data.db.PhotoEntity
 import app.postbuddy.data.db.PostBuddyDatabase
 import app.postbuddy.data.settings.SettingsRepository
@@ -20,8 +21,8 @@ data class ScanResult(val found: Int, val added: Int, val changed: Int, val miss
 class FolderAccessException(message: String) : Exception(message)
 
 /**
- * Kapselt den gesamten Zugriff auf den Fotoordner über das Storage Access
- * Framework (SAF).
+ * Kapselt den gesamten Zugriff auf die Ereignis-Ordner über das Storage
+ * Access Framework (SAF).
  *
  * Wichtig: PostBuddy fordert ausschließlich LESE-Rechte an. Damit ist
  * technisch ausgeschlossen, dass Originale verändert oder gelöscht werden.
@@ -34,21 +35,57 @@ class PhotoFolderRepository(
     private val resolver get() = context.contentResolver
     private val photoDao get() = database.photoDao()
 
-    /**
-     * Übernimmt einen frisch über ACTION_OPEN_DOCUMENT_TREE gewählten Ordner:
-     * sichert die Berechtigung dauerhaft (über Neustarts hinweg), gibt die
-     * Berechtigung des vorherigen Ordners frei und speichert die Auswahl.
-     */
-    suspend fun selectFolder(treeUri: Uri) = withContext(Dispatchers.IO) {
-        resolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    private val eventDao get() = database.eventDao()
 
-        val previous = settings.current().folderUri
-        if (previous != null && previous != treeUri) {
-            runCatching {
-                resolver.releasePersistableUriPermission(previous, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            }
+    /**
+     * Neues Ereignis aus einem über ACTION_OPEN_DOCUMENT_TREE gewählten
+     * Ordner: sichert die Leseberechtigung dauerhaft (über Neustarts hinweg)
+     * und legt das Ereignis an. War der Ordner schon ein Ereignis, wird
+     * dieses zurückgegeben.
+     * @return ID des Ereignisses
+     */
+    suspend fun addEvent(treeUri: Uri): Long = withContext(Dispatchers.IO) {
+        resolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        eventDao.byUri(treeUri.toString())?.let { return@withContext it.id }
+        eventDao.insert(
+            EventEntity(
+                treeUri = treeUri.toString(),
+                name = displayNameOf(treeUri) ?: "Ereignis",
+                createdAt = System.currentTimeMillis(),
+            ),
+        )
+    }
+
+    /** Ereignis entfernen (Fotos im Ordner bleiben natürlich unangetastet). */
+    suspend fun removeEvent(eventId: Long) = withContext(Dispatchers.IO) {
+        val event = eventDao.get(eventId) ?: return@withContext
+        eventDao.delete(eventId)
+        runCatching {
+            resolver.releasePersistableUriPermission(Uri.parse(event.treeUri), Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        settings.setFolder(treeUri, displayNameOf(treeUri))
+    }
+
+    /**
+     * Bis Version 0.1.13 gab es einen einzigen Fotoordner (in den
+     * Einstellungen). Er wird zum ersten Ereignis; seine Fotos und Analysen
+     * bleiben erhalten. Altbestand dort weiterhin nur im eingestellten Zeitraum.
+     */
+    suspend fun migrateLegacyFolder() = withContext(Dispatchers.IO) {
+        val current = settings.current()
+        val uri = current.folderUri ?: return@withContext
+        database.withTransaction {
+            val id = eventDao.byUri(uri.toString())?.id ?: eventDao.insert(
+                EventEntity(
+                    treeUri = uri.toString(),
+                    name = current.folderName ?: displayNameOf(uri) ?: "Fotos",
+                    createdAt = current.lastScanAt ?: System.currentTimeMillis(),
+                    lastScanAt = current.lastScanAt,
+                    analyzeAll = false,
+                ),
+            )
+            eventDao.adoptOrphanPhotos(id)
+        }
+        settings.clearLegacyFolder()
     }
 
     /** Prüft, ob Android uns noch Lesezugriff auf den Ordner gewährt. */
@@ -59,67 +96,83 @@ class PhotoFolderRepository(
         runCatching { DocumentFile.fromTreeUri(context, treeUri)?.name }.getOrNull()
 
     /**
-     * Durchsucht den Ordner nach Bildern und gleicht das Ergebnis mit der
-     * Datenbank ab:
+     * Scannt alle Ereignis-Ordner, auf die wir (noch) Zugriff haben.
+     * @throws FolderAccessException wenn es kein einziges erreichbares Ereignis gibt
+     */
+    suspend fun scanAll(onProgress: suspend (found: Int) -> Unit = {}): ScanResult {
+        val events = eventDao.all().filter { hasAccess(Uri.parse(it.treeUri)) }
+        if (events.isEmpty()) throw FolderAccessException("Kein erreichbarer Ereignis-Ordner")
+        var total = ScanResult(0, 0, 0, 0)
+        for (e in events) {
+            val base = total.found
+            val r = scan(e) { onProgress(base + it) }
+            total = ScanResult(total.found + r.found, total.added + r.added, total.changed + r.changed, total.missing + r.missing)
+        }
+        return total
+    }
+
+    /**
+     * Durchsucht den Ordner eines Ereignisses nach Bildern und gleicht das
+     * Ergebnis mit der Datenbank ab:
      *  - neue Dateien → einfügen (Analyse-Status PENDING)
      *  - geänderte Dateien (Größe/Datum) → erneut analysieren lassen
      *  - verschwundene Dateien → als "missing" markieren (nicht löschen)
-     *
-     * @param onProgress wird regelmäßig mit der Zahl bisher gefundener Bilder aufgerufen.
+     * Eine Datei gehört immer nur zu einem Ereignis (dem ersten, das sie fand).
      */
-    suspend fun scan(onProgress: suspend (found: Int) -> Unit = {}): ScanResult = withContext(Dispatchers.IO) {
-        val current = settings.current()
-        val treeUri = current.folderUri ?: throw FolderAccessException("Kein Ordner gewählt")
-        if (!hasAccess(treeUri)) throw FolderAccessException("Keine Berechtigung für $treeUri")
+    private suspend fun scan(event: EventEntity, onProgress: suspend (found: Int) -> Unit): ScanResult =
+        withContext(Dispatchers.IO) {
+            val treeUri = Uri.parse(event.treeUri)
+            val files = listImages(treeUri, settings.current().includeSubfolders, onProgress)
+            val now = System.currentTimeMillis()
+            // Nur beim früheren allgemeinen Fotoordner: erster Scan = Altbestand.
+            val isInitialImport = !event.analyzeAll && event.lastScanAt == null
 
-        val files = listImages(treeUri, current.includeSubfolders, onProgress)
-        val now = System.currentTimeMillis()
-        // Erster Scan nach der Ordnerwahl = Altbestand (wird nur im
-        // eingestellten Zeitraum analysiert). Alles danach ist "neu".
-        val isInitialImport = current.lastScanAt == null
+            var added = 0
+            var changed = 0
+            var missing = 0
+            database.withTransaction {
+                val index = photoDao.loadIndex().associateBy { it.documentUri }
+                val seen = HashSet<String>(files.size)
+                val toInsert = ArrayList<PhotoEntity>()
+                val reappeared = ArrayList<Long>()
 
-        var added = 0
-        var changed = 0
-        var missing = 0
-        database.withTransaction {
-            val index = photoDao.loadIndex().associateBy { it.documentUri }
-            val seen = HashSet<String>(files.size)
-            val toInsert = ArrayList<PhotoEntity>()
-            val reappeared = ArrayList<Long>()
-
-            for (f in files) {
-                seen += f.documentUri
-                val row = index[f.documentUri]
-                when {
-                    row == null -> toInsert += PhotoEntity(
-                        documentUri = f.documentUri,
-                        displayName = f.displayName,
-                        mimeType = f.mimeType,
-                        kind = f.kind,
-                        sizeBytes = f.sizeBytes,
-                        lastModified = f.lastModified,
-                        discoveredAt = now,
-                        initialImport = isInitialImport,
-                    )
-                    row.sizeBytes != f.sizeBytes || row.lastModified != f.lastModified -> {
-                        // Bearbeitet (z. B. in der Galerie-App) → neu analysieren.
-                        photoDao.markChanged(row.id, f.sizeBytes, f.lastModified)
-                        changed++
+                for (f in files) {
+                    seen += f.documentUri
+                    val row = index[f.documentUri]
+                    when {
+                        row == null -> toInsert += PhotoEntity(
+                            documentUri = f.documentUri,
+                            displayName = f.displayName,
+                            mimeType = f.mimeType,
+                            kind = f.kind,
+                            sizeBytes = f.sizeBytes,
+                            lastModified = f.lastModified,
+                            discoveredAt = now,
+                            initialImport = isInitialImport,
+                            eventId = event.id,
+                        )
+                        row.eventId != event.id -> Unit // gehört zu einem anderen Ereignis
+                        row.sizeBytes != f.sizeBytes || row.lastModified != f.lastModified -> {
+                            // Bearbeitet (z. B. in der Galerie-App) → neu analysieren.
+                            photoDao.markChanged(row.id, f.sizeBytes, f.lastModified)
+                            changed++
+                        }
+                        row.missing -> reappeared += row.id
                     }
-                    row.missing -> reappeared += row.id
                 }
-            }
-            if (toInsert.isNotEmpty()) photoDao.insertAll(toInsert)
-            added = toInsert.size
-            if (reappeared.isNotEmpty()) photoDao.setMissing(reappeared, missing = false)
+                if (toInsert.isNotEmpty()) photoDao.insertAll(toInsert)
+                added = toInsert.size
+                if (reappeared.isNotEmpty()) photoDao.setMissing(reappeared, missing = false)
 
-            val gone = index.values.filter { !it.missing && it.documentUri !in seen }.map { it.id }
-            gone.chunked(500).forEach { photoDao.setMissing(it, missing = true) }
-            missing = gone.size
+                val gone = index.values
+                    .filter { it.eventId == event.id && !it.missing && it.documentUri !in seen }
+                    .map { it.id }
+                gone.chunked(500).forEach { photoDao.setMissing(it, missing = true) }
+                missing = gone.size
+            }
+            eventDao.setLastScanAt(event.id, now)
+            ScanResult(found = files.size, added = added, changed = changed, missing = missing)
         }
-        settings.setLastScanAt(now)
-        ScanResult(found = files.size, added = added, changed = changed, missing = missing)
-    }
 
     private data class FoundFile(
         val documentUri: String,

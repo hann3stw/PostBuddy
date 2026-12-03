@@ -70,10 +70,45 @@ class VisionModel private constructor(
         }
     }
 
+    /**
+     * Reine Textanfrage (ohne Bild), z. B. Post-Captions aus den
+     * Bildbeschreibungen. Etwas höhere Temperatur: Texte sollen lebendig sein.
+     */
+    fun generateText(system: String, prompt: String, schema: String): Pair<String, Long> {
+        val start = System.currentTimeMillis()
+        fun run(withSchema: Boolean): String {
+            val config = ConversationConfig(
+                systemInstruction = Contents.of(system),
+                samplerConfig = SamplerConfig(topK = 40, topP = 0.95, temperature = 0.8, seed = 7),
+                maxOutputToken = MAX_TEXT_OUTPUT_TOKENS,
+                thinkingConfig = ThinkingConfig(false),
+                enableResponseFormat = withSchema,
+            )
+            engine.createConversation(config).use { conversation ->
+                val contents = Contents.of(Content.Text(prompt))
+                val reply = if (withSchema) {
+                    conversation.sendMessage(contents, responseFormat = ResponseFormat.json(schema))
+                } else {
+                    conversation.sendMessage(contents)
+                }
+                return reply.text()
+            }
+        }
+        val raw = try {
+            run(useResponseFormat)
+        } catch (e: Exception) {
+            if (!useResponseFormat) throw e
+            useResponseFormat = false
+            run(false)
+        }
+        return raw to System.currentTimeMillis() - start
+    }
+
     override fun close() = engine.close()
 
     companion object {
         const val MAX_OUTPUT_TOKENS = 600
+        const val MAX_TEXT_OUTPUT_TOKENS = 700
         private const val MAX_TOKENS = 2048
 
         /** Lädt das Modell auf dem gewünschten Rechenwerk (wirft bei Fehlern). */

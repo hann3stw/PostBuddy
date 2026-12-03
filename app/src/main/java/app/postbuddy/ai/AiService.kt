@@ -92,6 +92,35 @@ class AiService(
             )
         }
 
+        /**
+         * Reine Textanfrage (Post-Captions). Gleiches GPU→CPU-Verhalten wie
+         * bei der Bildbewertung.
+         * @return Rohantwort des Modells
+         */
+        suspend fun generateText(system: String, prompt: String, schema: String): String {
+            val m = model ?: try {
+                open().also { model = it }
+            } catch (e: Throwable) {
+                throw ModelLoadException(e)
+            }
+            val raw = try {
+                withContext(Dispatchers.Default) { m.generateText(system, prompt, schema).first }
+            } catch (e: Exception) {
+                if (m.backend != AiBackend.GPU) throw e
+                Log.w(TAG, "GPU-Text fehlgeschlagen, wechsle auf CPU", e)
+                settings.setAiAvoidGpu(true)
+                settings.setAiGpuAttemptPending(false)
+                close()
+                val cpu = open().also { model = it }
+                withContext(Dispatchers.Default) { cpu.generateText(system, prompt, schema).first }
+            }
+            if (model?.backend == AiBackend.GPU && !gpuConfirmed) {
+                gpuConfirmed = true
+                settings.setAiGpuAttemptPending(false)
+            }
+            return raw
+        }
+
         override fun close() {
             model?.close()
             model = null
