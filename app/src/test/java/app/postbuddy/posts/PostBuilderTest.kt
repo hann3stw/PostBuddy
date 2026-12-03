@@ -37,7 +37,7 @@ class PostBuilderTest {
         assertEquals(3, mains.size)
         val all = mains.flatMap { it.photoIds }
         assertEquals("kein Foto in zwei Posts", all.size, all.toSet().size)
-        for (p in mains) assertTrue(p.photoIds.size in PostRules.MIN_PHOTOS..PostRules.MAX_PHOTOS)
+        for (p in mains) assertTrue(p.photoIds.size in PostRulesConfig().minPhotos..PostRulesConfig().maxPhotos)
     }
 
     @Test
@@ -107,4 +107,21 @@ class PostBuilderTest {
         val b = PostBuilder.plan(photos, seed = 1).filter { it.variant == 0 }.map { it.photoIds }
         assertNotEquals(a, b)
     }
+
+    @Test
+    fun `rules limit photos per post and alternatives`() {
+        val photos = (1L..30L).map { cand(it, score = 0.5f + it / 100f) }
+        val rules = PostRulesConfig(minPhotos = 2, maxPhotos = 4, maxPosts = 2, alternatives = 0)
+        val plan = PostBuilder.plan(photos, rules = rules)
+        assertEquals(2, plan.size)
+        assertTrue(plan.all { it.variant == 0 && it.photoIds.size in 2..4 })
+    }
+
+    @Test
+    fun `without hook first the best photo leads`() {
+        val photos = listOf(cand(1, score = 0.9f, hook = 0.2f), cand(2, score = 0.5f, hook = 0.95f), cand(3, score = 0.6f))
+        val ordered = PostBuilder.order(photos, PostRulesConfig(hookFirst = false)).map { it.photoId }
+        assertEquals(1L, ordered[0])
+    }
 }
+

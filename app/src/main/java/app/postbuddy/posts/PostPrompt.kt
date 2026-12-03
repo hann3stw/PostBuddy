@@ -36,7 +36,13 @@ object PostPrompt {
         "followme", "tbt", "happy", "beautiful", "nofilter",
     )
 
-    fun user(eventName: String, photos: List<PostPhotoInfo>, language: CaptionLanguage): String {
+    fun user(
+        eventName: String,
+        photos: List<PostPhotoInfo>,
+        language: CaptionLanguage,
+        rules: PostRulesConfig = PostRulesConfig(),
+    ): String {
+        val tags = if (rules.minHashtags == rules.maxHashtags) "${rules.maxHashtags}" else "${rules.minHashtags} to ${rules.maxHashtags}"
         val lang = language.promptName
         val list = photos.mapIndexed { i, p ->
             buildString {
@@ -54,7 +60,7 @@ object PostPrompt {
             "caption_short": one line, at most 12 words, that works on its own (hook, curiosity, place or moment)
             "caption_story": a first line that works on its own, then 1 to 2 short sentences of context; weave in place, subject or occasion naturally
             "caption_funny": a light, witty version in 1 to 2 lines
-            "hashtags": 3 to 5 specific hashtags without the # sign, a mix of place, subject or niche, and theme; no generic giant tags like photooftheday, instagood, fyp or love
+            "hashtags": $tags specific hashtags without the # sign, a mix of place, subject or niche, and theme; no generic giant tags like photooftheday, instagood, fyp or love
             "music": a music mood for the post in $lang, 2 to 5 words (for example "calm, lo-fi" or "upbeat summer pop")
             Rules for all captions: no hashtags inside the captions, at most one emoji each, at most one casual question to invite comments, no engagement bait such as "like if" or "tag a friend".
         """.trimIndent()
@@ -71,7 +77,7 @@ object PostPrompt {
     """.trimIndent().replace("\n", "")
 
     /** Liest die Antwort tolerant; fehlt eine Variante, springt eine andere ein. */
-    fun parse(response: String): PostTexts {
+    fun parse(response: String, maxHashtags: Int = PostRules.INSTAGRAM_MAX_HASHTAGS): PostTexts {
         val start = response.indexOf('{')
         val end = response.lastIndexOf('}')
         if (start < 0 || end <= start) throw AiParseException("Kein JSON in der Antwort")
@@ -89,18 +95,18 @@ object PostPrompt {
             short = short.ifBlank { any }.take(300),
             story = story.ifBlank { any }.take(1000),
             funny = funny.ifBlank { any }.take(500),
-            hashtags = cleanHashtags(obj.list("hashtags")),
+            hashtags = cleanHashtags(obj.list("hashtags"), maxHashtags),
             music = obj.text("music").take(80),
         )
     }
 
     /** Ohne #, ohne Leerzeichen, ohne Riesen-Tags, ohne Doppelte, höchstens 5. */
-    fun cleanHashtags(raw: List<String>): List<String> = raw
+    fun cleanHashtags(raw: List<String>, max: Int = PostRules.INSTAGRAM_MAX_HASHTAGS): List<String> = raw
         .flatMap { it.split(' ', ',') }
         .map { it.trim().removePrefix("#").filter { c -> c.isLetterOrDigit() || c == '_' } }
         .filter { it.length >= 2 && it.lowercase() !in GENERIC_TAGS }
         .distinctBy { it.lowercase() }
-        .take(PostRules.MAX_HASHTAGS)
+        .take(max.coerceAtMost(PostRules.INSTAGRAM_MAX_HASHTAGS))
 
     private fun JsonObject.text(key: String): String {
         val e = get(key) ?: return ""

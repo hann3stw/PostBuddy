@@ -275,4 +275,105 @@
 
     <string name="settings_section_events">Ereignisse</string>
     <string name="settings_events_body">Ereignisse fügst du auf der Startseite hinzu („Neues Ereignis“). Jedes Ereignis ist ein Ordner mit allen Fotos eines Anlasses.</string>
+
+    <!-- Etappe 4b: Editor, Post-Check, Post-Regeln -->
+    <string name="post_title_edited">Bearbeiteter Post</string>
+    <string name="post_edit">Bearbeiten</string>
+    <string name="post_discard_edits">Bearbeitung verwerfen</string>
+    <string name="post_discard_title">Bearbeitung verwerfen?</string>
+    <string name="post_discard_body">Der Post wird wieder ein normaler Vorschlag und von PostBuddy neu zusammengestellt. Deine Änderungen gehen verloren.</string>
+    <string name="event_edited_title">Bearbeitet</string>
+
+    <string name="check_title">Post-Check</string>
+    <string name="check_all_good">Alles gut</string>
+    <plurals name="check_hints">
+        <item quantity="one">%1$d Hinweis</item>
+        <item quantity="other">%1$d Hinweise</item>
+    </plurals>
+    <string name="check_expand">Alle Punkte zeigen</string>
+    <string name="check_collapse">Nur Hinweise zeigen</string>
+    <string name="check_photo_one">Bild %1$d</string>
+    <string name="check_photo_many">Bilder %1$s</string>
+    <string name="check_count_ok">%1$d Bilder</string>
+    <string name="check_count_rule">%1$d Bilder – deine Regel: %2$d bis %3$d</string>
+    <string name="check_count_max">%1$d Bilder – Instagram erlaubt höchstens 20</string>
+    <string name="check_hook_ok">Bild 1 ist der stärkste Hingucker</string>
+    <string name="check_hook_warn">%1$s hat einen deutlich stärkeren Hook – lieber an den Anfang?</string>
+    <string name="check_second_ok">Bild 2 bringt etwas Neues</string>
+    <string name="check_second_warn">Bild 2 sieht fast aus wie Bild 1</string>
+    <string name="check_similar_ok">Keine fast gleichen Bilder nebeneinander</string>
+    <string name="check_similar_warn">%1$s fast gleich wie das Bild davor</string>
+    <string name="check_colors_ok">Einheitliche Farbstimmung</string>
+    <string name="check_colors_hint">%1$s fällt farblich heraus</string>
+    <string name="check_faces_ok">Keine Gesichter angeschnitten</string>
+    <string name="check_faces_warn">Gesicht angeschnitten: %1$s</string>
+    <string name="check_grid_ok">Gesichter auf Bild 1 bleiben im Profilraster (3:4) sichtbar</string>
+    <string name="check_grid_hint">Im Profilraster (3:4) wird ein Gesicht auf Bild 1 angeschnitten</string>
+    <string name="check_resolution_ok">Alle Ausschnitte groß genug für 1080 px</string>
+    <string name="check_resolution_hint">%1$s wird hochskaliert (Ausschnitt kleiner als 1080 px)</string>
+    <string name="check_first_line_ok">Erste Caption-Zeile passt in die Feed-Vorschau</string>
+    <string name="check_first_line_hint">Erste Zeile hat %1$d Zeichen – Instagram kürzt nach etwa 125</string>
+    <string name="check_hashtags_ok">%1$d Hashtags</string>
+    <string name="check_hashtags_rule">%1$d Hashtags – deine Regel: %2$d bis %3$d</string>
+    <string name="check_hashtags_max">%1$d Hashtags – Instagram erlaubt höchstens 5</string>
+    <string name="check_bait_ok">Keine Engagement-Floskeln</string>
+    <string name="check_bait_warn">Caption enthält eine Engagement-Floskel (z. B. „Markiere einen Freund“)</string>
+    <string name="check_questions_ok">Höchstens eine Frage</string>
+    <string name="check_questions_hint">%1$d Fragen – eine reicht</string>
+
+    <string name="editor_title">Post bearbeiten</string>
+    <string name="editor_hint">Lange drücken und ziehen ändert die Reihenfolge. Tippe aufs Bild, um den Ausschnitt zu verschieben.</string>
+    <string name="editor_add">Foto hinzufügen</string>
+    <string name="editor_drag">Ziehen zum Verschieben</string>
+    <string name="editor_crop">Ausschnitt</string>
+    <string name="editor_swap">Foto tauschen</string>
+    <string name="editor_remove">Entfernen</string>
+
+    <string name="crop_hint">Rahmen mit einem Finger verschieben, mit zwei Fingern größer oder kleiner ziehen. Zwischen den gelben Linien liegt, was im Profilraster (3:4) zu sehen ist.</string>
+    <string name="crop_auto">Automatisch</string>
+    <string name="crop_full">Maximal</string>
+    <string name="crop_apply">Übernehmen</string>
+
+    <string name="picker_add_title">Foto hinzufügen</string>
+    <string name="picker_swap_title">Foto tauschen</string>
+    <string name="picker_similar">Passend</string>
+    <string name="picker_all">Alle Fotos des Ereignisses</string>
+    <string name="picker_in_post">In diesem Post</string>
+    <string name="picker_posted">Gepostet</string>
+    <string name="picker_other_edited">Anderer Post</string>
+
+    <string name="rules_title">Post-Regeln</string>
+    <string name="rules_open">Regeln anpassen</string>
+    <string name="rules_summary">%1$d–%2$d Bilder pro Post, bis %3$d Posts pro Ereignis, %4$d Alternativen</string>
+    <string name="rules_intro">Nach diesen Regeln stellt PostBuddy die Vorschläge zusammen. Änderungen gelten sofort; bearbeitete und gepostete Posts bleiben unverändert.</string>
+    <string name="rules_section_selection">Auswahl</string>
+    <string name="rules_photos">Bilder pro Post</string>
+    <string name="rules_photos_value">%1$d–%2$d</string>
+    <string name="rules_max_posts">Posts pro Ereignis</string>
+    <string name="rules_max_posts_desc">Höchstens so viele eigenständige Posts ohne gemeinsame Fotos.</string>
+    <string name="rules_alternatives">Alternativen</string>
+    <string name="rules_alternatives_desc">Weitere Versionen zu jedem Post.</string>
+    <string name="rules_min_score">Mindestwert</string>
+    <string name="rules_min_score_desc">Schwächere Fotos kommen nur in einen Post, wenn es sonst zu wenige gibt.</string>
+    <string name="rules_section_order">Aufbau</string>
+    <string name="rules_hook_first">Stärkstes Bild zuerst</string>
+    <string name="rules_hook_first_desc">Bild 1 ist das Foto mit dem stärksten Hook (stoppt beim Scrollen).</string>
+    <string name="rules_calm_ending">Ruhiger Abschluss</string>
+    <string name="rules_calm_ending_desc">Das letzte Bild ist schön, aber ruhig.</string>
+    <string name="rules_avoid_similar">Keine fast gleichen Bilder</string>
+    <string name="rules_avoid_similar_desc">Sehr ähnliche Fotos kommen nicht in denselben Post.</string>
+    <string name="rules_colors">Einheitliche Farbstimmung</string>
+    <string name="rules_colors_desc">Fotos mit ähnlichen Farben bevorzugen.</string>
+    <string name="rules_section_texts">Texte</string>
+    <string name="rules_hashtags">Hashtags</string>
+    <string name="rules_hashtags_value">%1$d–%2$d</string>
+    <string name="rules_hashtags_desc">Gilt für neu geschriebene Texte. Instagram erlaubt höchstens 5.</string>
+    <string name="rules_section_file">Datei</string>
+    <string name="rules_file_desc">Die Regeln liegen als post_rules.json in der App. Du kannst sie sichern, auf ein anderes Handy übertragen oder bearbeitet wieder einlesen.</string>
+    <string name="rules_export">Exportieren</string>
+    <string name="rules_import">Importieren</string>
+    <string name="rules_reset">Standard wiederherstellen</string>
+    <string name="rules_exported">Regeln gespeichert</string>
+    <string name="rules_imported">Regeln übernommen</string>
+    <string name="rules_file_failed">Datei konnte nicht gelesen oder geschrieben werden</string>
 </resources>

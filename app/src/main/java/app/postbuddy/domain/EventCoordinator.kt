@@ -72,7 +72,7 @@ class EventCoordinator(
     }
 
     /** Vorschläge sofort neu bauen (schnell), Texte schreibt der Hintergrund-Job. */
-    private suspend fun replan() {
+    suspend fun replan() {
         planner.planAll()
         scheduler.requestAnalysis(manual = true)
     }

@@ -17,7 +17,7 @@ class PostPromptTest {
         val t = PostPrompt.parse(raw)
         assertEquals("Sommer am See 🌊", t.short)
         assertEquals(listOf("Starnberg", "sommer", "am", "see", "seeblick"), t.hashtags)
-        assertTrue(t.hashtags.size <= PostRules.MAX_HASHTAGS)
+        assertTrue(t.hashtags.size <= PostRules.INSTAGRAM_MAX_HASHTAGS)
         assertEquals("ruhig, Lo-Fi", t.music)
     }
 

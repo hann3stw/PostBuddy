@@ -49,6 +49,11 @@ data class PostEntity(
     @ColumnInfo(name = "caption_error") val captionError: String? = null,
     /** Gewählte Caption: 0 kurz, 1 erzählend, 2 witzig. */
     @ColumnInfo(name = "chosen_caption", defaultValue = "0") val chosenCaption: Int = 0,
+    /**
+     * Im Editor geändert: wird beim Neubau der Vorschläge nicht überschrieben,
+     * seine Fotos werden nicht anderweitig vorgeschlagen.
+     */
+    @ColumnInfo(defaultValue = "0") val edited: Boolean = false,
 ) {
     val hasCaptions get() = captionShort != null
 }
@@ -87,6 +92,7 @@ data class PostPhotoWithPhoto(
 /** Grundlage der Post-Planung: alle analysierten Fotos eines Ereignisses. */
 data class PlanRow(
     @ColumnInfo(name = "photo_id") val photoId: Long,
+    @ColumnInfo(name = "group_id") val groupId: Long,
     @ColumnInfo(name = "captured_at") val capturedAt: Long,
     val width: Int,
     val height: Int,
@@ -106,9 +112,33 @@ data class PlanRow(
     val subject: String?,
     val caption: String?,
     val tags: String?,
-    /** Schon auf Instagram gepostet. */
+    /** Schon auf Instagram gepostet oder in einem bearbeiteten Post verwendet. */
     val posted: Boolean,
 )
+
+/** Ein analysiertes Foto eines Ereignisses für Editor, Foto-Auswahl und Post-Check. */
+data class EventPhotoRow(
+    @androidx.room.Embedded(prefix = "p_") val photo: PhotoEntity,
+    @ColumnInfo(name = "group_id") val groupId: Long,
+    @ColumnInfo(name = "group_size") val groupSize: Int,
+    @ColumnInfo(name = "is_group_best") val isGroupBest: Boolean,
+    val width: Int,
+    val height: Int,
+    @ColumnInfo(name = "final_score") val finalScore: Float,
+    @ColumnInfo(name = "has_me") val hasMe: Boolean,
+    @ColumnInfo(name = "face_count") val faceCount: Int,
+    @ColumnInfo(name = "mean_r") val meanR: Float,
+    @ColumnInfo(name = "mean_g") val meanG: Float,
+    @ColumnInfo(name = "mean_b") val meanB: Float,
+    @ColumnInfo(name = "mean_saturation") val meanSaturation: Float,
+    val embedding: ByteArray,
+    /** KI-Noten 1..10 (null ohne gültiges Urteil). */
+    val hook: Float?,
+    val aesthetic: Float?,
+)
+
+/** Bildgröße (nach EXIF-Drehung). */
+data class PhotoSize(val width: Int, val height: Int)
 
 /** Gesichtsrechteck (Analysebild-Pixel) für den Zuschnitt. */
 data class FaceBoxRow(
@@ -130,7 +160,7 @@ interface PostDao {
     @Query("SELECT * FROM posts WHERE event_id = :eventId AND platform = :platform AND status = 'SUGGESTED'")
     suspend fun suggested(eventId: Long, platform: Platform): List<PostEntity>
 
-    @Query("DELETE FROM posts WHERE event_id = :eventId AND platform = :platform AND status = 'SUGGESTED'")
+    @Query("DELETE FROM posts WHERE event_id = :eventId AND platform = :platform AND status = 'SUGGESTED' AND edited = 0")
     suspend fun deleteSuggested(eventId: Long, platform: Platform)
 
     @Query("SELECT * FROM posts WHERE event_id = :eventId ORDER BY status DESC, slot, variant")
@@ -208,20 +238,57 @@ interface PostDao {
     @Query("UPDATE posts SET status = :status, posted_at = :at WHERE id = :id")
     suspend fun setStatus(id: Long, status: PostStatus, at: Long?)
 
+    @Query("UPDATE posts SET edited = :edited WHERE id = :id")
+    suspend fun setEdited(id: Long, edited: Boolean)
+
+    @Query("UPDATE posts SET signature = :signature WHERE id = :id")
+    suspend fun setSignature(id: Long, signature: String)
+
+    @Query("DELETE FROM post_photos WHERE post_id = :postId")
+    suspend fun deletePhotos(postId: Long)
+
+    /** Bilder eines Posts komplett ersetzen (Reihenfolge, Tausch, Zuschnitt). */
+    @androidx.room.Transaction
+    suspend fun replacePhotos(postId: Long, photos: List<PostPhotoEntity>) {
+        deletePhotos(postId)
+        insertPhotos(photos)
+    }
+
+    @Query("SELECT * FROM post_photos WHERE post_id = :postId ORDER BY position")
+    suspend fun rawPhotos(postId: Long): List<PostPhotoEntity>
+
     // --- Planung -----------------------------------------------------------------
 
     @Query(
-        "SELECT a.photo_id, a.captured_at, a.width, a.height, a.final_score, a.has_me, a.is_group_best, " +
+        "SELECT a.photo_id, a.group_id, a.captured_at, a.width, a.height, a.final_score, a.has_me, a.is_group_best, " +
             "a.face_count, a.largest_face_area, a.mean_r, a.mean_g, a.mean_b, a.mean_saturation, a.embedding, " +
             "CASE WHEN ai.ok = 1 THEN ai.hook END AS hook, CASE WHEN ai.ok = 1 THEN ai.aesthetic END AS aesthetic, " +
             "CASE WHEN ai.ok = 1 THEN ai.subject END AS subject, CASE WHEN ai.ok = 1 THEN ai.caption END AS caption, " +
             "CASE WHEN ai.ok = 1 THEN ai.tags END AS tags, " +
             "EXISTS(SELECT 1 FROM post_photos pp JOIN posts s ON s.id = pp.post_id " +
-            " WHERE pp.photo_id = a.photo_id AND s.status = 'POSTED' AND s.platform = :platform) AS posted " +
+            " WHERE pp.photo_id = a.photo_id AND (s.status = 'POSTED' OR s.edited = 1) AND s.platform = :platform) AS posted " +
             "FROM photo_analysis a JOIN photos p ON p.id = a.photo_id LEFT JOIN photo_ai ai ON ai.photo_id = a.photo_id " +
             "WHERE p.event_id = :eventId AND p.missing = 0 AND p.analysis_state = 'DONE'",
     )
     suspend fun planRows(eventId: Long, platform: Platform): List<PlanRow>
+
+    @Query(
+        "SELECT p.id AS p_id, p.document_uri AS p_document_uri, p.display_name AS p_display_name, " +
+            "p.mime_type AS p_mime_type, p.kind AS p_kind, p.size_bytes AS p_size_bytes, " +
+            "p.last_modified AS p_last_modified, p.discovered_at AS p_discovered_at, " +
+            "p.analysis_state AS p_analysis_state, p.missing AS p_missing, " +
+            "p.initial_import AS p_initial_import, p.analysis_error AS p_analysis_error, p.event_id AS p_event_id, " +
+            "a.group_id, a.group_size, a.is_group_best, a.width, a.height, a.final_score, a.has_me, a.face_count, " +
+            "a.mean_r, a.mean_g, a.mean_b, a.mean_saturation, a.embedding, " +
+            "CASE WHEN ai.ok = 1 THEN ai.hook END AS hook, CASE WHEN ai.ok = 1 THEN ai.aesthetic END AS aesthetic " +
+            "FROM photos p JOIN photo_analysis a ON a.photo_id = p.id LEFT JOIN photo_ai ai ON ai.photo_id = p.id " +
+            "WHERE p.event_id = :eventId AND p.missing = 0 AND p.analysis_state = 'DONE' " +
+            "ORDER BY a.final_score + a.has_me * 0.15 DESC",
+    )
+    fun observeEventPhotos(eventId: Long): Flow<List<EventPhotoRow>>
+
+    @Query("SELECT width, height FROM photo_analysis WHERE photo_id = :photoId")
+    suspend fun photoSize(photoId: Long): PhotoSize?
 
     @Query("SELECT f.photo_id, f.box_left, f.box_top, f.box_right, f.box_bottom FROM photo_face f WHERE f.photo_id IN (:photoIds)")
     suspend fun faceBoxes(photoIds: List<Long>): List<FaceBoxRow>

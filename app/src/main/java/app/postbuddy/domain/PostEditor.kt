@@ -1,0 +1,89 @@
+package app.postbuddy.domain
+
+import androidx.room.withTransaction
+import app.postbuddy.data.db.PostBuddyDatabase
+import app.postbuddy.data.db.PostPhotoEntity
+import app.postbuddy.posts.PostPlanner
+import app.postbuddy.posts.SmartCrop
+import app.postbuddy.work.WorkScheduler
+
+/**
+ * Änderungen an einem Post im Editor: Reihenfolge, Fotos tauschen,
+ * hinzufügen, entfernen, Zuschnitt. Ein geänderter Post wird als
+ * "bearbeitet" markiert und beim Neubau der Vorschläge nicht überschrieben.
+ */
+class PostEditor(
+    private val database: PostBuddyDatabase,
+    private val planner: PostPlanner,
+    private val scheduler: WorkScheduler,
+) {
+    private val postDao get() = database.postDao()
+
+    /** Neue Reihenfolge (Foto-IDs); Zuschnitte wandern mit. */
+    suspend fun reorder(postId: Long, photoIds: List<Long>) = edit(postId) { photos ->
+        val byId = photos.associateBy { it.photoId }
+        val reordered = photoIds.mapNotNull(byId::get)
+        // Sicherheitsnetz: nichts verlieren, falls die Liste nicht passt.
+        reordered + photos.filter { it.photoId !in photoIds }
+    }
+
+    suspend fun swap(postId: Long, position: Int, newPhotoId: Long) {
+        val crop = planner.autoCrop(newPhotoId)
+        edit(postId) { photos ->
+            if (photos.any { it.photoId == newPhotoId }) return@edit photos
+            photos.map { if (it.position == position) it.copy(photoId = newPhotoId).withCrop(crop) else it }
+        }
+    }
+
+    suspend fun add(postId: Long, photoId: Long) {
+        val crop = planner.autoCrop(photoId)
+        edit(postId) { photos ->
+            if (photos.any { it.photoId == photoId }) photos else photos + PostPhotoEntity(postId, 0, photoId, 0f, 0f, 1f, 1f).withCrop(crop)
+        }
+    }
+
+    suspend fun remove(postId: Long, position: Int) = edit(postId) { photos ->
+        if (photos.size <= 1) photos else photos.filter { it.position != position }
+    }
+
+    suspend fun setCrop(postId: Long, position: Int, crop: SmartCrop.Rect) = edit(postId) { photos ->
+        photos.map { if (it.position == position) it.withCrop(crop) else it }
+    }
+
+    suspend fun autoCrop(photoId: Long): SmartCrop.Rect = planner.autoCrop(photoId)
+
+    /**
+     * Editor verlassen: Hat sich die Foto-Auswahl geändert, werden die Texte
+     * neu geschrieben. Die übrigen Vorschläge werden ohne die Fotos dieses
+     * Posts neu gebaut.
+     */
+    suspend fun finish(postId: Long, photosBefore: Set<Long>) {
+        val post = postDao.get(postId) ?: return
+        if (!post.edited) return
+        val now = postDao.rawPhotos(postId).map { it.photoId }
+        if (now.toSet() != photosBefore) postDao.clearCaptions(postId)
+        postDao.setSignature(postId, now.joinToString(","))
+        planner.planAll()
+        scheduler.requestAnalysis(manual = true)
+    }
+
+    /** Bearbeitung verwerfen: Der Post wird wieder ein normaler Vorschlag und neu gebaut. */
+    suspend fun discard(postId: Long) {
+        postDao.setEdited(postId, false)
+        planner.planAll()
+        scheduler.requestAnalysis(manual = true)
+    }
+
+    private suspend fun edit(postId: Long, change: (List<PostPhotoEntity>) -> List<PostPhotoEntity>) {
+        database.withTransaction {
+            val photos = postDao.rawPhotos(postId)
+            val changed = change(photos).mapIndexed { i, p -> p.copy(postId = postId, position = i) }
+            if (changed == photos) return@withTransaction
+            postDao.replacePhotos(postId, changed)
+            postDao.setEdited(postId, true)
+        }
+    }
+
+    private fun PostPhotoEntity.withCrop(r: SmartCrop.Rect) =
+        copy(cropLeft = r.left, cropTop = r.top, cropRight = r.right, cropBottom = r.bottom)
+}

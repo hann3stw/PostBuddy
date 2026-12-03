@@ -30,6 +30,8 @@ import app.postbuddy.R
 import app.postbuddy.ui.detail.PhotoDetailScreen
 import app.postbuddy.ui.events.EventScreen
 import app.postbuddy.ui.events.PostScreen
+import app.postbuddy.ui.editor.PostEditorScreen
+import app.postbuddy.ui.rules.PostRulesScreen
 import app.postbuddy.ui.gallery.GalleryScreen
 import app.postbuddy.ui.home.HomeScreen
 import app.postbuddy.ui.me.MeScreen
@@ -39,6 +41,9 @@ private const val PHOTO_ROUTE = "photo/{photoId}"
 private const val ME_ROUTE = "me"
 private const val EVENT_ROUTE = "event/{eventId}"
 private const val POST_ROUTE = "post/{postId}"
+private const val EDITOR_ROUTE = "post/{postId}/edit"
+private const val RULES_ROUTE = "rules"
+private fun editorRoute(id: Long) = "post/$id/edit"
 private fun photoRoute(id: Long) = "photo/$id"
 private fun eventRoute(id: Long) = "event/$id"
 private fun postRoute(id: Long) = "post/$id"
@@ -113,15 +118,32 @@ fun PostBuddyRoot() {
                 route = POST_ROUTE,
                 arguments = listOf(navArgument("postId") { type = NavType.LongType }),
             ) { entry ->
+                val postId = entry.arguments?.getLong("postId") ?: return@composable
                 PostScreen(
-                    postId = entry.arguments?.getLong("postId") ?: return@composable,
+                    postId = postId,
                     onBack = { navController.popBackStack(POST_ROUTE, inclusive = true) },
+                    onEdit = { navController.navigate(editorRoute(postId)) },
                 )
             }
+            composable(
+                route = EDITOR_ROUTE,
+                arguments = listOf(navArgument("postId") { type = NavType.LongType }),
+            ) { entry ->
+                PostEditorScreen(
+                    postId = entry.arguments?.getLong("postId") ?: return@composable,
+                    onBack = { navController.popBackStack(EDITOR_ROUTE, inclusive = true) },
+                )
+            }
+            composable(RULES_ROUTE) { PostRulesScreen(onBack = { navController.popBackStack() }) }
             composable(TopLevel.Gallery.route) {
                 GalleryScreen(onOpenPhoto = { id -> navController.navigate(photoRoute(id)) })
             }
-            composable(TopLevel.Settings.route) { SettingsScreen(onOpenMe = { navController.navigate(ME_ROUTE) }) }
+            composable(TopLevel.Settings.route) {
+                SettingsScreen(
+                    onOpenMe = { navController.navigate(ME_ROUTE) },
+                    onOpenRules = { navController.navigate(RULES_ROUTE) },
+                )
+            }
             composable(ME_ROUTE) { MeScreen(onBack = { navController.popBackStack() }) }
             composable(
                 route = PHOTO_ROUTE,

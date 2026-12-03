@@ -39,11 +39,12 @@ import app.postbuddy.ui.model.ModelCard
 import app.postbuddy.ui.me.MeCard
 
 @Composable
-fun SettingsScreen(onOpenMe: () -> Unit, modifier: Modifier = Modifier) {
+fun SettingsScreen(onOpenMe: () -> Unit, onOpenRules: () -> Unit, modifier: Modifier = Modifier) {
     val vm = appViewModel { SettingsViewModel(it) }
     val settings by vm.settings.collectAsStateWithLifecycle()
     val counts by vm.analysisCounts.collectAsStateWithLifecycle()
     val hasLegacy by vm.hasLegacyFolder.collectAsStateWithLifecycle()
+    val rules by vm.rules.collectAsStateWithLifecycle()
     val s = settings ?: return
 
     Column(
@@ -70,6 +71,28 @@ fun SettingsScreen(onOpenMe: () -> Unit, modifier: Modifier = Modifier) {
                 checked = s.includeSubfolders,
                 onCheckedChange = vm::setIncludeSubfolders,
             )
+        }
+
+        // --- Post-Regeln --------------------------------------------------------
+        SectionLabel(stringResource(R.string.rules_title), Modifier.padding(top = 8.dp))
+        PbCard {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_tune),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.secondary,
+                    modifier = Modifier.size(20.dp),
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    stringResource(R.string.rules_summary, rules.minPhotos, rules.maxPhotos, rules.maxPosts, rules.alternatives),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(onClick = onOpenRules) { Text(stringResource(R.string.rules_open)) }
         }
 
         // --- Analyse --------------------------------------------------------

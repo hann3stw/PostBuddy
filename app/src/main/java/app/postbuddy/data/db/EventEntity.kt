@@ -74,7 +74,8 @@ interface EventDao {
             "(SELECT COUNT(*) FROM photos p WHERE p.event_id = e.id AND p.missing = 0) AS photo_count, " +
             "(SELECT COUNT(*) FROM photos p WHERE p.event_id = e.id AND p.missing = 0 " +
             " AND p.analysis_state = 'PENDING' AND (p.initial_import = 0 OR e.analyze_all = 1)) AS pending_count, " +
-            "(SELECT COUNT(DISTINCT slot) FROM posts s WHERE s.event_id = e.id AND s.status = 'SUGGESTED') AS post_count, " +
+            "((SELECT COUNT(DISTINCT slot) FROM posts s WHERE s.event_id = e.id AND s.status = 'SUGGESTED' AND s.edited = 0) + " +
+            " (SELECT COUNT(*) FROM posts s WHERE s.event_id = e.id AND s.status = 'SUGGESTED' AND s.edited = 1)) AS post_count, " +
             "(SELECT COUNT(*) FROM posts s WHERE s.event_id = e.id AND s.status = 'POSTED') AS posted_count, " +
             "(SELECT a.photo_id FROM photo_analysis a JOIN photos p ON p.id = a.photo_id " +
             " WHERE p.event_id = e.id AND p.missing = 0 ORDER BY a.final_score + a.has_me * 0.15 DESC LIMIT 1) AS cover_id " +

@@ -164,7 +164,14 @@ fun EventScreen(eventId: Long, onBack: () -> Unit, onOpenPost: (Long) -> Unit) {
                 }
             }
 
-            if (state.slots.isEmpty()) {
+            if (state.edited.isNotEmpty()) {
+                item { SectionLabel(stringResource(R.string.event_edited_title)) }
+                items(state.edited, key = { "edited_${it.post.id}" }) { p ->
+                    EditedCard(p, onOpen = { onOpenPost(p.post.id) })
+                }
+            }
+
+            if (state.slots.isEmpty() && state.edited.isEmpty()) {
                 item { EmptySuggestions(event.summary.pendingCount, event.summary.photoCount, state.analysis, vm::analyzeNow) }
             } else {
                 item {
@@ -280,6 +287,34 @@ private fun SlotCard(slot: SlotUi, onOpenPost: (Long) -> Unit) {
         CaptionPreview(current)
         Spacer(Modifier.height(12.dp))
         Button(onClick = { onOpenPost(current.post.id) }) { Text(stringResource(R.string.post_open)) }
+    }
+}
+
+@Composable
+private fun EditedCard(p: PostUi, onOpen: () -> Unit) {
+    PbCard {
+        Text(stringResource(R.string.post_title_edited), style = MaterialTheme.typography.titleMedium)
+        Text(
+            pluralStringResource(R.plurals.post_photo_count, p.photos.size, p.photos.size),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(12.dp))
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(p.photos, key = { "${it.postId}_${it.position}" }) { photo ->
+                CroppedPhoto(
+                    photo,
+                    Modifier
+                        .width(if (photo.position == 0) 120.dp else 88.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onOpen),
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        CaptionPreview(p)
+        Spacer(Modifier.height(12.dp))
+        Button(onClick = onOpen) { Text(stringResource(R.string.post_open)) }
     }
 }
 

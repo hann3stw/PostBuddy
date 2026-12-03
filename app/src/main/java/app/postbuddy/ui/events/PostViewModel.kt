@@ -6,7 +6,14 @@ import androidx.lifecycle.viewModelScope
 import app.postbuddy.AppContainer
 import app.postbuddy.data.db.PostEntity
 import app.postbuddy.data.db.PostPhotoWithPhoto
+import app.postbuddy.posts.PostCheck
+import app.postbuddy.posts.PostRulesConfig
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -23,6 +30,8 @@ data class PostScreenState(
     val exporting: Boolean = false,
     val exportFailed: Boolean = false,
     val loaded: Boolean = false,
+    val checks: List<PostCheck.Item> = emptyList(),
+    val rules: PostRulesConfig = PostRulesConfig(),
 ) {
     val captions: List<String>
         get() = post?.let { listOfNotNull(it.captionShort, it.captionStory, it.captionFunny) }.orEmpty()
@@ -44,13 +53,27 @@ class PostViewModel(private val container: AppContainer, private val postId: Lon
     private val busy = MutableStateFlow(false to false) // exporting, failed
     private val postDao get() = container.database.postDao()
 
+    /** Post-Check, neu berechnet bei jeder Änderung am Post oder an den Regeln. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val checks = postDao.observe(postId).filterNotNull().map { it.eventId }.distinctUntilChanged()
+        .flatMapLatest { eventId ->
+            combine(
+                postDao.observe(postId),
+                postDao.observePhotosOf(postId),
+                postDao.observeEventPhotos(eventId),
+                container.postRules.rules,
+            ) { post, photos, rows, _ ->
+                if (post == null) emptyList() else container.postPlanner.check(post, photos, rows.associateBy { it.photo.id })
+            }
+        }
+
     val uiState: StateFlow<PostScreenState> = combine(
-        postDao.observe(postId),
-        postDao.observePhotosOf(postId),
+        combine(postDao.observe(postId), postDao.observePhotosOf(postId), ::Pair),
         container.settingsRepository.settings,
         container.modelStore.installed,
         busy,
-    ) { post, photos, settings, installed, (exporting, failed) ->
+        combine(checks, container.postRules.rules, ::Pair),
+    ) { (post, photos), settings, installed, (exporting, failed), (checks, rules) ->
         PostScreenState(
             post = post,
             photos = photos,
@@ -58,12 +81,17 @@ class PostViewModel(private val container: AppContainer, private val postId: Lon
             exporting = exporting,
             exportFailed = failed,
             loaded = true,
+            checks = checks,
+            rules = rules,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PostScreenState())
 
     fun chooseCaption(index: Int) = viewModelScope.launch { container.eventCoordinator.chooseCaption(postId, index) }
 
     fun rewriteCaptions() = viewModelScope.launch { container.eventCoordinator.rewriteCaptions(postId) }
+
+    /** Bearbeitung verwerfen → wieder ein normaler Vorschlag (wird neu gebaut). */
+    fun discardEdits() = viewModelScope.launch { container.postEditor.discard(postId) }
 
     fun setPosted(posted: Boolean) = viewModelScope.launch { container.eventCoordinator.setPosted(postId, posted) }
 

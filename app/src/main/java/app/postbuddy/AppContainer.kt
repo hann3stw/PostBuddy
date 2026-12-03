@@ -8,8 +8,13 @@ import app.postbuddy.data.db.PostBuddyDatabase
 import app.postbuddy.data.folder.PhotoFolderRepository
 import app.postbuddy.data.settings.SettingsRepository
 import app.postbuddy.domain.EventCoordinator
+import app.postbuddy.domain.PostEditor
 import app.postbuddy.posts.PostExporter
 import app.postbuddy.posts.PostPlanner
+import app.postbuddy.posts.PostRulesStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import app.postbuddy.work.WorkScheduler
 
 /**
@@ -18,7 +23,7 @@ import app.postbuddy.work.WorkScheduler
  * ohne Framework-Wissen nachvollziehbar bleibt.
  */
 class AppContainer(context: Context) {
-    private val appContext = context.applicationContext
+    val appContext: android.content.Context = context.applicationContext
 
     val database: PostBuddyDatabase by lazy { PostBuddyDatabase.create(appContext) }
     val settingsRepository: SettingsRepository by lazy { SettingsRepository(appContext) }
@@ -29,8 +34,14 @@ class AppContainer(context: Context) {
     val analysisRepository: AnalysisRepository by lazy { AnalysisRepository(database, settingsRepository) }
     val modelStore: ModelStore by lazy { ModelStore(appContext) }
     val aiService: AiService by lazy { AiService(appContext, settingsRepository, modelStore) }
-    val postPlanner: PostPlanner by lazy { PostPlanner(database, settingsRepository, analysisRepository, aiService) }
+    val postRules: PostRulesStore by lazy { PostRulesStore(appContext) }
+    val postPlanner: PostPlanner by lazy {
+        PostPlanner(database, settingsRepository, analysisRepository, aiService, postRules)
+    }
+    /** Für kurze Arbeiten, die einen Screen überdauern sollen (z. B. nach dem Editor neu planen). */
+    val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val postExporter: PostExporter by lazy { PostExporter(appContext) }
+    val postEditor: PostEditor by lazy { PostEditor(database, postPlanner, workScheduler) }
     val eventCoordinator: EventCoordinator by lazy {
         EventCoordinator(settingsRepository, folderRepository, workScheduler, analysisRepository, database, postPlanner)
     }

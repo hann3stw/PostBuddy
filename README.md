@@ -21,8 +21,8 @@ Beim ersten Mal fragt Android, ob der Browser Apps installieren darf. Das musst 
 | 1 | Grundgerüst, Ordner-Auswahl, APK-Build per GitHub Actions | ✅ |
 | 2 | Technische Bewertung (Schärfe, Belichtung, Rauschen, Augen) und Duplikat-Erkennung | ✅ |
 | 3 | Lokales Vision-Modell, Scores inkl. Hook-Stärke, Captions | ✅ |
-| 4a | Ereignisse, mehrere Post-Vorschläge mit Alternativen, 4:5-Zuschnitt, Captions, Teilen an Instagram | 🧪 |
-| 4b | Editor (Zuschnitt, Reihenfolge, Fotos tauschen), Post-Check, anpassbare Post-Regeln | ⏳ |
+| 4a | Ereignisse, mehrere Post-Vorschläge mit Alternativen, 4:5-Zuschnitt, Captions, Teilen an Instagram | ✅ |
+| 4b | Editor (Zuschnitt, Reihenfolge, Fotos tauschen), Post-Check, anpassbare Post-Regeln | 🧪 |
 | 5 | TikTok-Version (9:16, Titel und Beschreibung) und Teilen an TikTok | ⏳ |
 | 6 | Lernen aus Entscheidungen und Caption-Stil pro Plattform | ⏳ |
 
@@ -127,6 +127,22 @@ analysiert (kein Zeitraum). Ist ein Ereignis fertig analysiert, baut `PostBuilde
 
 Der frühere einzelne Fotoordner wird beim Update automatisch zum ersten Ereignis; nur für ihn gilt
 weiter der Analyse-Zeitraum für ältere Fotos.
+
+**Editor, Post-Check und Post-Regeln (Etappe 4b):**
+
+- **Editor:** Reihenfolge per Ziehen (lange drücken), Foto tauschen, hinzufügen oder entfernen und
+  den 4:5-Ausschnitt verschieben oder vergrößern/verkleinern. Beim Tauschen stehen passende
+  Alternativen oben (gleiche Serie oder ähnliches Motiv); Fotos aus anderen Posts sind markiert.
+  Ein bearbeiteter Post wird beim Neubau der Vorschläge nicht überschrieben, seine Fotos werden
+  nicht anderweitig vorgeschlagen. Ändert sich die Foto-Auswahl, schreibt die KI die Texte neu.
+- **Post-Check** (`PostCheck`): Anzahl Bilder, Bild 1 = stärkster Hook, Bild 2 anders als Bild 1,
+  keine fast gleichen Nachbarn, Farbstimmung, angeschnittene Gesichter, Gesichter auf Bild 1 im
+  3:4-Profilraster, Auflösung des Ausschnitts (≥ 1080 px), Länge der ersten Caption-Zeile
+  (Feed-Vorschau ≈ 125 Zeichen), Anzahl Hashtags, Engagement-Floskeln, höchstens eine Frage.
+- **Post-Regeln** (Einstellungen → Post-Regeln, gespeichert als `post_rules.json`, export- und
+  importierbar): Bilder pro Post, Posts pro Ereignis, Alternativen, Mindestwert, Hashtags sowie
+  Schalter für „stärkstes Bild zuerst“, „ruhiger Abschluss“, „keine fast gleichen Bilder“ und
+  „einheitliche Farbstimmung“. Bearbeitete und gepostete Posts bleiben bei Änderungen erhalten.
 
 ## Selbst bauen
 

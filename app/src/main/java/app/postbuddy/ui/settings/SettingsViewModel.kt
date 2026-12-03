@@ -18,6 +18,8 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         .map<AppSettings, AppSettings?> { it }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    val rules = container.postRules.rules
+
     /** Gibt es noch den früheren allgemeinen Fotoordner? Nur dann zählt der Analyse-Zeitraum. */
     val hasLegacyFolder: StateFlow<Boolean> = container.database.eventDao().observeHasLegacy()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)

@@ -9,6 +9,8 @@ import app.postbuddy.analysis.AnalysisRepository
 import app.postbuddy.analysis.EmbeddingCodec
 import app.postbuddy.analysis.PhotoAnalyzer
 import app.postbuddy.data.db.EventEntity
+import app.postbuddy.data.db.EventPhotoRow
+import app.postbuddy.data.db.PostPhotoWithPhoto
 import app.postbuddy.data.db.FaceBoxRow
 import app.postbuddy.data.db.Platform
 import app.postbuddy.data.db.PlanRow
@@ -39,6 +41,7 @@ class PostPlanner(
     private val settings: SettingsRepository,
     private val analysis: AnalysisRepository,
     private val ai: AiService,
+    private val rules: PostRulesStore,
 ) {
     private val postDao get() = database.postDao()
     private val eventDao get() = database.eventDao()
@@ -72,7 +75,7 @@ class PostPlanner(
         if (signature == event.planSignature) return false
 
         val candidates = pool.map { it.toCandidate() }
-        val planned = PostBuilder.plan(candidates, event.planSeed)
+        val planned = PostBuilder.plan(candidates, event.planSeed, rules.current())
         val faces = postDao.faceBoxes(planned.flatMap { it.photoIds }.distinct()).groupBy { it.photoId }
         val rowById = pool.associateBy { it.photoId }
         val now = System.currentTimeMillis()
@@ -104,7 +107,7 @@ class PostPlanner(
                 postDao.insertPhotos(
                     p.photoIds.mapIndexed { i, photoId ->
                         val row = rowById.getValue(photoId)
-                        val crop = SmartCrop.crop(row.width, row.height, PostRules.ASPECT, faceRects(row, faces[photoId].orEmpty()))
+                        val crop = SmartCrop.crop(row.width, row.height, PostRules.ASPECT, faceRects(row.width, row.height, faces[photoId].orEmpty()))
                         PostPhotoEntity(id, i, photoId, crop.left, crop.top, crop.right, crop.bottom)
                     },
                 )
@@ -132,13 +135,14 @@ class PostPlanner(
             )
         }
         val eventName = eventDao.get(post.eventId)?.name.orEmpty()
-        val prompt = PostPrompt.user(eventName, infos, language)
+        val r = rules.current()
+        val prompt = PostPrompt.user(eventName, infos, language, r)
         val texts = try {
-            PostPrompt.parse(session.generateText(PostPrompt.SYSTEM, prompt, PostPrompt.SCHEMA))
+            PostPrompt.parse(session.generateText(PostPrompt.SYSTEM, prompt, PostPrompt.SCHEMA), r.maxHashtags)
         } catch (e: AiParseException) {
             // Wie bei der Bildbewertung: ohne erzwungenes Schema noch einmal.
             Log.w(TAG, "Post-Texte unlesbar, zweiter Versuch ohne Schema: ${e.message}")
-            PostPrompt.parse(session.generateText(PostPrompt.SYSTEM, prompt, PostPrompt.SCHEMA, noSchema = true))
+            PostPrompt.parse(session.generateText(PostPrompt.SYSTEM, prompt, PostPrompt.SCHEMA, noSchema = true), r.maxHashtags)
         }
         postDao.setCaptions(
             post.id, texts.short, texts.story, texts.funny, texts.hashtags.joinToString(" "), texts.music, language.code,
@@ -157,7 +161,7 @@ class PostPlanner(
         val parts = pool.sortedBy { it.photoId }.joinToString(";") {
             "${it.photoId}:${(it.finalScore * 100).roundToInt()}:${it.hook?.roundToInt() ?: -1}:${if (it.hasMe) 1 else 0}"
         }
-        return "v${PostRules.VERSION}|${event.planSeed}|${event.name}|${parts.hashCode()}|${pool.size}"
+        return "v${PostRules.VERSION}|${rules.current().hashCode()}|${event.planSeed}|${event.name}|${parts.hashCode()}|${pool.size}"
     }
 
     private fun PlanRow.toCandidate(): PostBuilder.Candidate {
@@ -173,12 +177,48 @@ class PostPlanner(
         )
     }
 
+    /**
+     * Post-Check für einen Post: [rows] sind die analysierten Fotos des
+     * Ereignisses (für Hook, Embedding, Farbe und Größe).
+     */
+    suspend fun check(
+        post: PostEntity,
+        photos: List<PostPhotoWithPhoto>,
+        rows: Map<Long, EventPhotoRow>,
+    ): List<PostCheck.Item> {
+        val faces = postDao.faceBoxes(photos.map { it.photo.id }).groupBy { it.photoId }
+        val checkPhotos = photos.sortedBy { it.position }.mapNotNull { p ->
+            val row = rows[p.photo.id] ?: return@mapNotNull null
+            PostCheck.Photo(
+                hook = row.hook,
+                embedding = EmbeddingCodec.decode(row.embedding),
+                color = floatArrayOf(row.meanR / 255f, row.meanG / 255f, row.meanB / 255f, row.meanSaturation),
+                crop = SmartCrop.Rect(p.cropLeft, p.cropTop, p.cropRight, p.cropBottom),
+                faces = faceRects(row.width, row.height, faces[p.photo.id].orEmpty()),
+                widthPx = row.width,
+            )
+        }
+        val caption = listOf(post.captionShort, post.captionStory, post.captionFunny).getOrNull(post.chosenCaption)
+        val tags = post.hashtags?.split(' ')?.filter { it.isNotBlank() }?.takeIf { post.hasCaptions }
+        return PostCheck.check(checkPhotos, caption, tags, rules.current())
+    }
+
+    /** Automatischer 4:5-Zuschnitt eines Fotos (wie bei den Vorschlägen). */
+    suspend fun autoCrop(photoId: Long): SmartCrop.Rect {
+        val size = postDao.photoSize(photoId) ?: return SmartCrop.Rect(0f, 0f, 1f, 1f)
+        return SmartCrop.crop(size.width, size.height, PostRules.ASPECT, faces(photoId, size.width, size.height))
+    }
+
+    /** Gesichter eines Fotos normiert 0..1 (für Zuschnitt und Post-Check). */
+    suspend fun faces(photoId: Long, width: Int, height: Int): List<SmartCrop.Rect> =
+        faceRects(width, height, postDao.faceBoxes(listOf(photoId)))
+
     /** Gesichter vom Analysebild (lange Seite ≈1024 px) auf 0..1 umrechnen. */
-    private fun faceRects(row: PlanRow, boxes: List<FaceBoxRow>): List<SmartCrop.Rect> {
-        if (row.width <= 0 || row.height <= 0) return emptyList()
-        val scale = minOf(1f, PhotoAnalyzer.ANALYSIS_SIDE.toFloat() / max(row.width, row.height))
-        val w = (row.width * scale).roundToInt().coerceAtLeast(1).toFloat()
-        val h = (row.height * scale).roundToInt().coerceAtLeast(1).toFloat()
+    fun faceRects(width: Int, height: Int, boxes: List<FaceBoxRow>): List<SmartCrop.Rect> {
+        if (width <= 0 || height <= 0) return emptyList()
+        val scale = minOf(1f, PhotoAnalyzer.ANALYSIS_SIDE.toFloat() / max(width, height))
+        val w = (width * scale).roundToInt().coerceAtLeast(1).toFloat()
+        val h = (height * scale).roundToInt().coerceAtLeast(1).toFloat()
         return boxes.map { b ->
             SmartCrop.Rect(
                 (b.left / w).coerceIn(0f, 1f),

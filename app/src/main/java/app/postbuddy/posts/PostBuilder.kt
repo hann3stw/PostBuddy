@@ -38,7 +38,7 @@ object PostBuilder {
     data class PlannedPost(val slot: Int, val variant: Int, val photoIds: List<Long>)
 
     /** Bilder darüber gelten als "fast gleich" und werden stark abgewertet. */
-    private const val REDUNDANT_SIM = 0.75f
+    private const val REDUNDANT_SIM = PostRules.SIMILAR
     private const val REDUNDANCY_WEIGHT = 1.5f
     private const val COLOR_WEIGHT = 0.5f
     private const val THEME_WEIGHT = 0.25f
@@ -47,27 +47,26 @@ object PostBuilder {
     /** Weitere Bilder nur, solange sie mindestens so viel beitragen. */
     private const val MIN_GAIN = 0.4f
 
-    fun plan(candidates: List<Candidate>, seed: Int = 0): List<PlannedPost> {
+    fun plan(candidates: List<Candidate>, seed: Int = 0, rules: PostRulesConfig = PostRulesConfig()): List<PlannedPost> {
         if (candidates.isEmpty()) return emptyList()
+        val r = rules.sanitized()
         val all = if (seed == 0) candidates else perturb(candidates, seed)
-        var good = all.filter { it.score >= PostRules.MIN_SCORE }
-        if (good.size < PostRules.MIN_PHOTOS) good = all.sortedByDescending { it.score }.take(PostRules.MIN_PHOTOS)
+        var good = all.filter { it.score >= r.minScore }
+        if (good.size < r.minPhotos) good = all.sortedByDescending { it.score }.take(r.minPhotos)
 
+        // Ein Post pro angefangene (maxPhotos + 1) Fotos: 7 Bilder → bis 8 Fotos ein Post,
+        // bis 16 zwei, darüber drei – höchstens maxPosts.
         val n = good.size
-        val postCount = when {
-            n <= 8 -> 1
-            n <= 14 -> 2
-            else -> PostRules.MAX_POSTS
-        }
+        val postCount = ((n + r.maxPhotos) / (r.maxPhotos + 1)).coerceIn(1, r.maxPosts)
 
         // --- Hauptvorschläge: nacheinander, ohne gemeinsame Fotos -------------
         val mains = ArrayList<List<Candidate>>()
         var remaining = good
         for (slot in 0 until postCount) {
             if (remaining.isEmpty()) break
-            val reserve = PostRules.MIN_PHOTOS * (postCount - slot - 1)
-            val maxSize = minOf(PostRules.MAX_PHOTOS, remaining.size - reserve).coerceAtLeast(1)
-            val post = build(remaining, maxSize, themed = slot > 0, avoidSeeds = emptySet(), reused = emptySet())
+            val reserve = r.minPhotos * (postCount - slot - 1)
+            val maxSize = minOf(r.maxPhotos, remaining.size - reserve).coerceAtLeast(1)
+            val post = build(remaining, maxSize, themed = slot > 0, avoidSeeds = emptySet(), reused = emptySet(), rules = r)
             if (post.isEmpty()) break
             mains += post
             val used = post.map { it.photoId }.toSet()
@@ -85,19 +84,22 @@ object PostBuilder {
         mains.forEachIndexed { slot, main ->
             val variants = mutableListOf(main)
             val pool = main + extras[slot]
-            repeat(PostRules.ALTERNATIVES) {
-                val seeds = variants.map { order(it).first().photoId }.toSet()
+            repeat(r.alternatives) {
+                val seeds = variants.map { order(it, r).first().photoId }.toSet()
                 val reused = variants.flatMap { v -> v.map { it.photoId } }.toSet()
-                val alt = build(pool, main.size.coerceAtLeast(minOf(PostRules.MIN_PHOTOS, pool.size)), themed = slot > 0, avoidSeeds = seeds, reused = reused)
+                val alt = build(
+                    pool, main.size.coerceAtLeast(minOf(r.minPhotos, pool.size)),
+                    themed = slot > 0, avoidSeeds = seeds, reused = reused, rules = r,
+                )
                 val altIds = alt.map { it.photoId }.toSet()
-                val altFirst = alt.firstOrNull()?.let { order(alt).first().photoId }
+                val altFirst = alt.firstOrNull()?.let { order(alt, r).first().photoId }
                 val isNew = alt.isNotEmpty() && variants.none { v ->
-                    v.map { it.photoId }.toSet() == altIds && order(v).first().photoId == altFirst
+                    v.map { it.photoId }.toSet() == altIds && order(v, r).first().photoId == altFirst
                 }
                 if (isNew) variants += alt
             }
             variants.forEachIndexed { variant, photos ->
-                result += PlannedPost(slot, variant, order(photos).map { it.photoId })
+                result += PlannedPost(slot, variant, order(photos, r).map { it.photoId })
             }
         }
         return result
@@ -113,13 +115,16 @@ object PostBuilder {
         themed: Boolean,
         avoidSeeds: Set<Long>,
         reused: Set<Long>,
+        rules: PostRulesConfig,
     ): List<Candidate> {
+        val colorWeight = if (rules.consistentColors) COLOR_WEIGHT else 0f
+        val hookWeight = if (rules.hookFirst) 0.6f else 0f
         // Startbild: starker Hook, das passt aber auch farblich zum Ereignis
         // (sonst bliebe ein Ausreißer allein mit unpassenden Bildern).
         val poolColor = mean(pool.map { it.color })
         val seed = pool.filter { it.photoId !in avoidSeeds }
             .maxByOrNull {
-                0.6f * it.hook + 0.4f * it.score - COLOR_WEIGHT * distance(it.color, poolColor) -
+                hookWeight * it.hook + (1f - hookWeight) * it.score - colorWeight * distance(it.color, poolColor) -
                     if (it.photoId in reused) REUSE_PENALTY else 0f
             }
             ?: return emptyList()
@@ -131,12 +136,12 @@ object PostBuilder {
                 val redundancy = chosen.maxOf { cosine(c.embedding, it.embedding) }
                 var g = c.score
                 if (themed) g += THEME_WEIGHT * cosine(c.embedding, seed.embedding)
-                g -= REDUNDANCY_WEIGHT * max(0f, redundancy - REDUNDANT_SIM)
-                g -= COLOR_WEIGHT * distance(c.color, meanColor)
+                if (rules.avoidSimilar) g -= REDUNDANCY_WEIGHT * max(0f, redundancy - REDUNDANT_SIM)
+                g -= colorWeight * distance(c.color, meanColor)
                 if (c.photoId in reused) g -= REUSE_PENALTY
                 c to g
             }.maxBy { it.second }
-            if (chosen.size >= PostRules.MIN_PHOTOS && gain < MIN_GAIN) break
+            if (chosen.size >= rules.minPhotos && gain < MIN_GAIN) break
             chosen += best
             rest -= best
         }
@@ -149,16 +154,20 @@ object PostBuilder {
      * aber wenig Hook), dazwischen abwechselnd mit/ohne Menschen und nie zwei
      * sehr ähnliche Bilder nebeneinander.
      */
-    fun order(photos: List<Candidate>): List<Candidate> {
+    fun order(photos: List<Candidate>, rules: PostRulesConfig = PostRulesConfig()): List<Candidate> {
         if (photos.size <= 1) return photos
         val rest = photos.toMutableList()
-        val first = rest.maxWith(compareBy<Candidate> { it.hook }.thenBy { it.score })
+        val first = if (rules.hookFirst) {
+            rest.maxWith(compareBy<Candidate> { it.hook }.thenBy { it.score })
+        } else {
+            rest.maxBy { it.score }
+        }
         rest -= first
         val second = rest.filter { cosine(it.embedding, first.embedding) < REDUNDANT_SIM }
             .maxByOrNull { it.hook }
             ?: rest.minBy { cosine(it.embedding, first.embedding) }
         rest -= second
-        val last = if (rest.size >= 2) rest.maxBy { it.aesthetic - 0.5f * it.hook }.also { rest -= it } else null
+        val last = if (rules.calmEnding && rest.size >= 2) rest.maxBy { it.aesthetic - 0.5f * it.hook }.also { rest -= it } else null
 
         val middle = ArrayList<Candidate>()
         var prev = second

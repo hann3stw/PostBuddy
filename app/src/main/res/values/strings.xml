@@ -277,4 +277,105 @@
 
     <string name="settings_section_events">Events</string>
     <string name="settings_events_body">Add events on the home screen (“New event”). Each event is a folder with all photos of one occasion.</string>
+
+    <!-- Stage 4b: editor, post check, post rules -->
+    <string name="post_title_edited">Edited post</string>
+    <string name="post_edit">Edit</string>
+    <string name="post_discard_edits">Discard edits</string>
+    <string name="post_discard_title">Discard edits?</string>
+    <string name="post_discard_body">The post becomes a normal suggestion again and PostBuddy rebuilds it. Your changes are lost.</string>
+    <string name="event_edited_title">Edited</string>
+
+    <string name="check_title">Post check</string>
+    <string name="check_all_good">All good</string>
+    <plurals name="check_hints">
+        <item quantity="one">%1$d hint</item>
+        <item quantity="other">%1$d hints</item>
+    </plurals>
+    <string name="check_expand">Show all items</string>
+    <string name="check_collapse">Show hints only</string>
+    <string name="check_photo_one">Image %1$d</string>
+    <string name="check_photo_many">Images %1$s</string>
+    <string name="check_count_ok">%1$d images</string>
+    <string name="check_count_rule">%1$d images – your rule: %2$d to %3$d</string>
+    <string name="check_count_max">%1$d images – Instagram allows at most 20</string>
+    <string name="check_hook_ok">Image 1 is the strongest eye-catcher</string>
+    <string name="check_hook_warn">%1$s has a much stronger hook – move it to the front?</string>
+    <string name="check_second_ok">Image 2 adds something new</string>
+    <string name="check_second_warn">Image 2 looks almost like image 1</string>
+    <string name="check_similar_ok">No near-identical images next to each other</string>
+    <string name="check_similar_warn">%1$s almost identical to the image before</string>
+    <string name="check_colors_ok">Consistent colour mood</string>
+    <string name="check_colors_hint">%1$s stands out in colour</string>
+    <string name="check_faces_ok">No faces cut off</string>
+    <string name="check_faces_warn">Face cut off: %1$s</string>
+    <string name="check_grid_ok">Faces on image 1 stay visible in the profile grid (3:4)</string>
+    <string name="check_grid_hint">The profile grid (3:4) cuts off a face on image 1</string>
+    <string name="check_resolution_ok">All crops large enough for 1080 px</string>
+    <string name="check_resolution_hint">%1$s will be upscaled (crop smaller than 1080 px)</string>
+    <string name="check_first_line_ok">First caption line fits the feed preview</string>
+    <string name="check_first_line_hint">First line has %1$d characters – Instagram cuts after about 125</string>
+    <string name="check_hashtags_ok">%1$d hashtags</string>
+    <string name="check_hashtags_rule">%1$d hashtags – your rule: %2$d to %3$d</string>
+    <string name="check_hashtags_max">%1$d hashtags – Instagram allows at most 5</string>
+    <string name="check_bait_ok">No engagement bait</string>
+    <string name="check_bait_warn">Caption contains engagement bait (e.g. “tag a friend”)</string>
+    <string name="check_questions_ok">At most one question</string>
+    <string name="check_questions_hint">%1$d questions – one is enough</string>
+
+    <string name="editor_title">Edit post</string>
+    <string name="editor_hint">Long-press and drag to change the order. Tap an image to move its crop.</string>
+    <string name="editor_add">Add photo</string>
+    <string name="editor_drag">Drag to move</string>
+    <string name="editor_crop">Crop</string>
+    <string name="editor_swap">Swap photo</string>
+    <string name="editor_remove">Remove</string>
+
+    <string name="crop_hint">Move the frame with one finger, pinch with two to make it larger or smaller. The yellow lines show what stays visible in the profile grid (3:4).</string>
+    <string name="crop_auto">Automatic</string>
+    <string name="crop_full">Maximum</string>
+    <string name="crop_apply">Apply</string>
+
+    <string name="picker_add_title">Add photo</string>
+    <string name="picker_swap_title">Swap photo</string>
+    <string name="picker_similar">Good matches</string>
+    <string name="picker_all">All photos of the event</string>
+    <string name="picker_in_post">In this post</string>
+    <string name="picker_posted">Posted</string>
+    <string name="picker_other_edited">Other post</string>
+
+    <string name="rules_title">Post rules</string>
+    <string name="rules_open">Adjust rules</string>
+    <string name="rules_summary">%1$d–%2$d images per post, up to %3$d posts per event, %4$d alternatives</string>
+    <string name="rules_intro">PostBuddy builds the suggestions with these rules. Changes apply right away; edited and posted posts stay untouched.</string>
+    <string name="rules_section_selection">Selection</string>
+    <string name="rules_photos">Images per post</string>
+    <string name="rules_photos_value">%1$d–%2$d</string>
+    <string name="rules_max_posts">Posts per event</string>
+    <string name="rules_max_posts_desc">At most this many separate posts without shared photos.</string>
+    <string name="rules_alternatives">Alternatives</string>
+    <string name="rules_alternatives_desc">Additional versions of every post.</string>
+    <string name="rules_min_score">Minimum score</string>
+    <string name="rules_min_score_desc">Weaker photos only go into a post if there are too few otherwise.</string>
+    <string name="rules_section_order">Structure</string>
+    <string name="rules_hook_first">Strongest image first</string>
+    <string name="rules_hook_first_desc">Image 1 is the photo with the strongest hook (stops the scroll).</string>
+    <string name="rules_calm_ending">Calm ending</string>
+    <string name="rules_calm_ending_desc">The last image is beautiful but calm.</string>
+    <string name="rules_avoid_similar">No near-identical images</string>
+    <string name="rules_avoid_similar_desc">Very similar photos don’t go into the same post.</string>
+    <string name="rules_colors">Consistent colour mood</string>
+    <string name="rules_colors_desc">Prefer photos with similar colours.</string>
+    <string name="rules_section_texts">Texts</string>
+    <string name="rules_hashtags">Hashtags</string>
+    <string name="rules_hashtags_value">%1$d–%2$d</string>
+    <string name="rules_hashtags_desc">Applies to newly written texts. Instagram allows at most 5.</string>
+    <string name="rules_section_file">File</string>
+    <string name="rules_file_desc">The rules are stored as post_rules.json in the app. You can back them up, move them to another phone or import an edited copy.</string>
+    <string name="rules_export">Export</string>
+    <string name="rules_import">Import</string>
+    <string name="rules_reset">Restore defaults</string>
+    <string name="rules_exported">Rules saved</string>
+    <string name="rules_imported">Rules applied</string>
+    <string name="rules_file_failed">The file could not be read or written</string>
 </resources>

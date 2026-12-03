@@ -26,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -68,13 +69,14 @@ import app.postbuddy.data.db.PostStatus
 import app.postbuddy.posts.PostExporter
 import app.postbuddy.ui.common.CroppedPhoto
 import app.postbuddy.ui.common.PbCard
+import app.postbuddy.ui.common.PostCheckCard
 import app.postbuddy.ui.common.SectionLabel
 import app.postbuddy.ui.common.appViewModel
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PostScreen(postId: Long, onBack: () -> Unit) {
+fun PostScreen(postId: Long, onBack: () -> Unit, onEdit: () -> Unit) {
     val vm = appViewModel(key = "post_$postId") { PostViewModel(it, postId) }
     val state by vm.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -83,6 +85,7 @@ fun PostScreen(postId: Long, onBack: () -> Unit) {
     /** Nach dem Teilen zurück in der App → fragen, ob gepostet wurde. */
     var sharedAwaitingAnswer by rememberSaveable { mutableStateOf(false) }
     var askPosted by rememberSaveable { mutableStateOf(false) }
+    var confirmDiscard by rememberSaveable { mutableStateOf(false) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         if (sharedAwaitingAnswer) {
@@ -133,6 +136,8 @@ fun PostScreen(postId: Long, onBack: () -> Unit) {
                     Text(
                         if (post?.status == PostStatus.POSTED) {
                             stringResource(R.string.post_title_posted)
+                        } else if (post?.edited == true) {
+                            stringResource(R.string.post_title_edited)
                         } else {
                             stringResource(R.string.post_title, (post?.slot ?: 0) + 1)
                         },
@@ -141,6 +146,13 @@ fun PostScreen(postId: Long, onBack: () -> Unit) {
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.detail_back))
+                    }
+                },
+                actions = {
+                    if (post?.status == PostStatus.SUGGESTED) {
+                        IconButton(onClick = onEdit) {
+                            Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.post_edit))
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
@@ -216,6 +228,20 @@ fun PostScreen(postId: Long, onBack: () -> Unit) {
                     onShare = { share() },
                     onMarkPosted = { markPosted() },
                 )
+                if (post.status == PostStatus.SUGGESTED) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f)) {
+                            Icon(Icons.Filled.Edit, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.post_edit))
+                        }
+                        if (post.edited) {
+                            Spacer(Modifier.width(8.dp))
+                            TextButton(onClick = { confirmDiscard = true }) { Text(stringResource(R.string.post_discard_edits)) }
+                        }
+                    }
+                }
+                PostCheckCard(state.checks, state.rules)
                 if (state.exportFailed) {
                     Text(
                         stringResource(R.string.post_export_failed),
@@ -261,6 +287,20 @@ fun PostScreen(postId: Long, onBack: () -> Unit) {
                 }
             }
         }
+    }
+
+    if (confirmDiscard) {
+        AlertDialog(
+            onDismissRequest = { confirmDiscard = false },
+            title = { Text(stringResource(R.string.post_discard_title)) },
+            text = { Text(stringResource(R.string.post_discard_body)) },
+            confirmButton = {
+                TextButton(onClick = { confirmDiscard = false; vm.discardEdits() }) {
+                    Text(stringResource(R.string.post_discard_edits))
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmDiscard = false }) { Text(stringResource(R.string.dialog_cancel)) } },
+        )
     }
 
     if (askPosted && post?.status == PostStatus.SUGGESTED) {
