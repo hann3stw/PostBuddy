@@ -51,6 +51,9 @@ class FaceIdentityTest {
         assertArrayEquals(floatArrayOf(40f, 50f, 70f, 50f, 42f, 90f, 68f, 90f), ordered, 0f)
         // Schon richtig sortiert → unverändert.
         assertArrayEquals(ordered, FaceIdentity.orderLandmarks(ordered), 0f)
+        // Augen und Mundwinkel unterschiedlich benannt → trotzdem nie gespiegelt.
+        val mixed = floatArrayOf(70f, 50f, 40f, 50f, 42f, 90f, 68f, 90f)
+        assertArrayEquals(ordered, FaceIdentity.orderLandmarks(mixed), 0f)
     }
 
     @Test

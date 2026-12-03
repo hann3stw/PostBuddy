@@ -40,7 +40,7 @@ class MeSummaryViewModel(container: AppContainer) : ViewModel() {
 data class FaceGroupUi(
     val faceIds: List<Long>,
     val photoCount: Int,
-    /** Bis zu drei Gesichter der Gruppe, größtes zuerst. */
+    /** Bis zu drei Gesichter der Gruppe, typischstes zuerst. */
     val thumbnails: List<ImageBitmap>,
 )
 
@@ -68,7 +68,9 @@ class MeViewModel(private val container: AppContainer) : ViewModel() {
         val me = container.settingsRepository.current().meVector()
         val groups = withContext(Dispatchers.Default) {
             val clusters = repo.faceClusters()
-            val shown = clusters.filter { it.photoCount >= 2 }.ifEmpty { clusters }.take(MAX_GROUPS)
+            // Häufige Personen zuerst, aber auch Einzelfotos zeigen: Wer selten
+            // fotografiert wird oder auf mehrere Gruppen verteilt ist, soll sich finden.
+            val shown = clusters.take(MAX_GROUPS)
             val thumbs = repo.faceThumbnails(shown.flatMap { it.faceIds.take(THUMBS_PER_GROUP) })
             shown.map { c ->
                 val images = c.faceIds.take(THUMBS_PER_GROUP).mapNotNull { id ->
@@ -116,7 +118,7 @@ class MeViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     private companion object {
-        const val MAX_GROUPS = 30
+        const val MAX_GROUPS = 60
         const val THUMBS_PER_GROUP = 3
     }
 }

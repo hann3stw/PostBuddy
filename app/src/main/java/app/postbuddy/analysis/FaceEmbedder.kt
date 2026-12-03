@@ -36,15 +36,12 @@ class FaceEmbedder(context: Context) : Closeable {
     private val pixels = IntArray(SIDE * SIDE)
     private val paint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
 
-    /** Ein ausgerichtetes Gesicht samt Vorschaubild (JPEG) und Embedding. */
+    /** Embedding eines Gesichts samt Vorschaubild (gerader Ausschnitt aus dem Foto, JPEG). */
     class Result(val embedding: FloatArray, val thumbnailJpeg: ByteArray)
 
-    /**
-     * @param landmarks pro Gesicht 8 Werte (Augen, Mundwinkel), siehe [FaceIdentity.orderLandmarks]
-     */
-    fun embed(source: Bitmap, landmarks: List<FloatArray>): List<Result> {
-        if (landmarks.isEmpty()) return emptyList()
-        val aligned = landmarks.map { align(source, FaceIdentity.orderLandmarks(it)) }
+    fun embed(source: Bitmap, faces: List<FaceAnalyzer.IdentityFace>): List<Result> {
+        if (faces.isEmpty()) return emptyList()
+        val aligned = faces.map { align(source, FaceIdentity.orderLandmarks(it.landmarks)) }
         try {
             val results = ArrayList<Result>(aligned.size)
             for (start in aligned.indices step 2) {
@@ -56,8 +53,10 @@ class FaceEmbedder(context: Context) : Closeable {
                     arrayOf<Any>(inputs[0], inputs[1]),
                     mapOf(0 to output),
                 )
-                results += Result(FaceIdentity.normalize(output[0]), jpeg(a))
-                if (start + 1 < aligned.size) results += Result(FaceIdentity.normalize(output[1]), jpeg(b))
+                results += Result(FaceIdentity.normalize(output[0]), thumbnail(source, faces[start].box))
+                if (start + 1 < aligned.size) {
+                    results += Result(FaceIdentity.normalize(output[1]), thumbnail(source, faces[start + 1].box))
+                }
             }
             return results
         } finally {
@@ -91,14 +90,39 @@ class FaceEmbedder(context: Context) : Closeable {
         buffer.rewind()
     }
 
-    private fun jpeg(face: Bitmap): ByteArray =
-        ByteArrayOutputStream(6_000).use { face.compress(Bitmap.CompressFormat.JPEG, 85, it); it.toByteArray() }
+    /**
+     * Vorschaubild für die Auswahl "Das bin ich": ein gerader, quadratischer
+     * Ausschnitt um das Gesicht mit etwas Haar und Hals – so erkennt man sich
+     * selbst viel leichter als im (gedrehten, gepolsterten) Modell-Eingabebild.
+     */
+    private fun thumbnail(source: Bitmap, box: Box): ByteArray {
+        val w = box.right - box.left
+        val h = box.bottom - box.top
+        val side = (maxOf(w, h) * THUMB_CONTEXT).toInt()
+            .coerceAtMost(minOf(source.width, source.height))
+            .coerceAtLeast(1)
+        val cx = (box.left + box.right) / 2
+        val cy = (box.top + box.bottom) / 2 - h / 10 // etwas nach oben: Haare statt Hals
+        val x = (cx - side / 2).coerceIn(0, source.width - side)
+        val y = (cy - side / 2).coerceIn(0, source.height - side)
+        val crop = Bitmap.createBitmap(source, x, y, side, side)
+        val scaled = if (side > THUMB_SIDE) Bitmap.createScaledBitmap(crop, THUMB_SIDE, THUMB_SIDE, true) else crop
+        try {
+            return ByteArrayOutputStream(8_000).use { scaled.compress(Bitmap.CompressFormat.JPEG, 85, it); it.toByteArray() }
+        } finally {
+            if (scaled !== crop) scaled.recycle()
+            if (crop !== source) crop.recycle()
+        }
+    }
 
     override fun close() = interpreter.close()
 
     companion object {
         const val MODEL_ASSET = "models/mobile_facenet.tflite"
         const val EMBEDDING_SIZE = 128
+        private const val THUMB_SIDE = 160
+        /** Ausschnitt = Gesichtsrechteck × diesem Faktor. */
+        private const val THUMB_CONTEXT = 1.6f
         private const val SIDE = FaceIdentity.ALIGNED_SIDE
 
         private fun loadModel(context: Context): ByteBuffer =

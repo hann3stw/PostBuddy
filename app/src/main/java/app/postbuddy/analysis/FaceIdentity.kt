@@ -79,7 +79,11 @@ object FaceIdentity {
      * Von Auge zu Auge und von den Augen zum Mund muss es wie bei der
      * Referenz "im Uhrzeigersinn" gehen, sonst werden links/rechts getauscht.
      *
-     * @param points eyeA, eyeB, mouthA, mouthB (je x,y), A und B jeweils dieselbe Seite
+     * Die Mundwinkel werden getrennt davon entlang der Augenachse sortiert,
+     * damit eine abweichende Benennung nie ein gespiegeltes (und damit
+     * verzerrtes) Gesicht ergibt.
+     *
+     * @param points Auge, Auge, Mundwinkel, Mundwinkel (je x,y), in beliebiger Seitenreihenfolge
      */
     fun orderLandmarks(points: FloatArray): FloatArray {
         require(points.size == 8)
@@ -87,11 +91,17 @@ object FaceIdentity {
         val mx = (points[4] + points[6]) / 2f - (points[0] + points[2]) / 2f
         val my = (points[5] + points[7]) / 2f - (points[1] + points[3]) / 2f
         val cross = ex * my - ey * mx
-        return if (cross >= 0f) {
-            points.copyOf()
-        } else {
-            floatArrayOf(points[2], points[3], points[0], points[1], points[6], points[7], points[4], points[5])
-        }
+        // Augen: so, dass es von Auge A über Auge B zum Mund "im Uhrzeigersinn" geht.
+        val (a, b) = if (cross >= 0f) 0 to 2 else 2 to 0
+        // Mundwinkel unabhängig davon nach ihrer Lage entlang der Augenachse.
+        val ax = points[b] - points[a]; val ay = points[b + 1] - points[a + 1]
+        val p4 = points[4] * ax + points[5] * ay
+        val p6 = points[6] * ax + points[7] * ay
+        val (c, d) = if (p4 <= p6) 4 to 6 else 6 to 4
+        return floatArrayOf(
+            points[a], points[a + 1], points[b], points[b + 1],
+            points[c], points[c + 1], points[d], points[d + 1],
+        )
     }
 
     fun normalize(v: FloatArray): FloatArray {
@@ -124,7 +134,7 @@ object FaceIdentity {
 
     /** Eine Gruppe vermutlich gleicher Gesichter. */
     data class Cluster(
-        /** Gesichter, größte (= verlässlichste) zuerst. */
+        /** Gesichter, typischste (= dem Gruppenmittel ähnlichste) zuerst. */
         val faceIds: List<Long>,
         /** Anzahl verschiedener Fotos. */
         val photoCount: Int,
@@ -161,7 +171,10 @@ object FaceIdentity {
             if (best != null) best.add(f) else groups += Acc(f)
         }
         return groups
-            .map { g -> Cluster(g.members.map { it.id }, g.members.map { it.photoId }.distinct().size, g.mean) }
+            .map { g ->
+                val typical = g.members.sortedByDescending { cosine(it.embedding, g.mean) }
+                Cluster(typical.map { it.id }, g.members.map { it.photoId }.distinct().size, g.mean)
+            }
             .sortedWith(compareByDescending<Cluster> { it.photoCount }.thenByDescending { it.faceIds.size })
     }
 }

@@ -40,7 +40,8 @@ class FaceAnalyzer : Closeable {
 
     /** Die größten Gesichter mit Augen und Mundwinkeln (höchstens [MAX_IDENTITY_FACES]). */
     private fun identityFaces(faces: List<Face>): List<IdentityFace> = faces
-        .filter { it.boundingBox.width() >= MIN_IDENTITY_FACE_PX }
+        // Starke Profile liefern unzuverlässige Embeddings → weglassen.
+        .filter { it.boundingBox.width() >= MIN_IDENTITY_FACE_PX && abs(it.headEulerAngleY) <= MAX_IDENTITY_YAW }
         .sortedByDescending { it.boundingBox.width() }
         .take(MAX_IDENTITY_FACES)
         .mapNotNull { f ->
@@ -110,5 +111,7 @@ class FaceAnalyzer : Closeable {
         /** Kleinere Gesichter (Pixel Breite im Analysebild) sind zum Wiedererkennen zu unscharf. */
         const val MIN_IDENTITY_FACE_PX = 48
         const val MAX_IDENTITY_FACES = 6
+        /** Kopf höchstens so weit seitlich gedreht (Grad) fürs Wiedererkennen. */
+        const val MAX_IDENTITY_YAW = 40f
     }
 }

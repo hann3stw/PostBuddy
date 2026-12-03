@@ -87,7 +87,7 @@ eine ausgewählte `.litertlm`-Datei.
   auf der CPU. In den Einstellungen lässt sich das zurücksetzen.
 
 **„Das bin ich“:** Bei der Analyse findet ML Kit Gesichter samt Augen und Mundwinkeln. Jedes
-Gesicht (ab 48 px, höchstens 6 pro Foto) wird daran auf 112 × 112 px ausgerichtet; MobileFaceNet
+Gesicht (ab 48 px, höchstens 6 pro Foto, nicht stärker als 40° seitlich gedreht) wird daran auf 112 × 112 px ausgerichtet; MobileFaceNet
 (LiteRT, 4 MB, in der APK) macht daraus einen 128-Zahlen-Vektor. In den Einstellungen zeigt die App
 die häufigsten Gesichter, nach Person gruppiert (Kosinus ≥ 0,38 zum Gruppenmittel). Du tippst die
 Gruppen an, die du bist; der Mittelwert dieser Gesichter ist dein Profil. Fotos mit einem Gesicht

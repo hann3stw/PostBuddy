@@ -33,7 +33,7 @@ data class PhotoFaceEntity(
     @ColumnInfo(name = "box_bottom") val boxBottom: Int,
     /** MobileFaceNet-Embedding (128 × float32, L2-normalisiert). */
     val embedding: ByteArray,
-    /** Ausgerichtetes Gesicht 112×112 als JPEG. */
+    /** Vorschaubild: gerader, quadratischer Ausschnitt um das Gesicht (JPEG, 160 px). */
     val thumbnail: ByteArray,
 ) {
     val sizePx: Int get() = boxRight - boxLeft

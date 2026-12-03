@@ -83,7 +83,7 @@ fun MeScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                 }
             }
             else -> LazyVerticalGrid(
-                columns = GridCells.Adaptive(104.dp),
+                columns = GridCells.Adaptive(100.dp),
                 modifier = Modifier.weight(1f),
                 contentPadding = PaddingValues(vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -162,22 +162,25 @@ private fun FaceGroupItem(group: FaceGroupUi, selected: Boolean, onClick: () -> 
             }
         }
         Spacer(Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            group.thumbnails.drop(1).forEach {
-                Image(
-                    it,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.size(28.dp).clip(CircleShape),
-                )
-                Spacer(Modifier.width(4.dp))
+        Text(
+            pluralStringResource(R.plurals.me_group_photos, group.photoCount, group.photoCount),
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
+        if (group.thumbnails.size > 1) {
+            Spacer(Modifier.height(4.dp))
+            Row {
+                group.thumbnails.drop(1).forEach {
+                    Image(
+                        it,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.size(32.dp).clip(CircleShape),
+                    )
+                    Spacer(Modifier.width(4.dp))
+                }
             }
-            Text(
-                pluralStringResource(R.plurals.me_group_photos, group.photoCount, group.photoCount),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-            )
         }
     }
 }

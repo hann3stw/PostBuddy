@@ -45,7 +45,7 @@ class PhotoAnalyzer(context: Context) : Closeable {
             if (image.fromRawPreview) rawPreviews.save(photo.id, bmp)
 
             val identityFaces = faceResult.identityFaces
-            val faceEmbeddings = faceEmbedder.embed(bmp, identityFaces.map { it.landmarks })
+            val faceEmbeddings = faceEmbedder.embed(bmp, identityFaces)
             val faceEntities = identityFaces.zip(faceEmbeddings) { f, e ->
                 PhotoFaceEntity(
                     photoId = photo.id,
@@ -113,8 +113,9 @@ class PhotoAnalyzer(context: Context) : Closeable {
          *  1 – Erstversion
          *  2 – Kantenschärfe, Gesichtsbelichtung, Augen-Diagnose
          *  3 – Gesichts-Embeddings für "Das bin ich"
+         *  4 – Gesichter: gerade Vorschaubilder, robustere Ausrichtung, ohne Profile
          */
-        const val ANALYZER_VERSION = 3
+        const val ANALYZER_VERSION = 4
         const val ANALYSIS_SIDE = 1024
     }
 }
