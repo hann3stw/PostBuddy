@@ -37,9 +37,10 @@ import app.postbuddy.ui.common.SectionLabel
 import app.postbuddy.ui.common.appViewModel
 import app.postbuddy.ui.common.rememberFolderPicker
 import app.postbuddy.ui.model.ModelCard
+import app.postbuddy.ui.me.MeCard
 
 @Composable
-fun SettingsScreen(modifier: Modifier = Modifier) {
+fun SettingsScreen(onOpenMe: () -> Unit, modifier: Modifier = Modifier) {
     val vm = appViewModel { SettingsViewModel(it) }
     val settings by vm.settings.collectAsStateWithLifecycle()
     val counts by vm.analysisCounts.collectAsStateWithLifecycle()
@@ -142,6 +143,10 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         // --- KI ---------------------------------------------------------------
         SectionLabel(stringResource(R.string.settings_section_ai), Modifier.padding(top = 8.dp))
         ModelCard(full = true)
+
+        // --- Das bin ich ------------------------------------------------------
+        SectionLabel(stringResource(R.string.settings_section_me), Modifier.padding(top = 8.dp))
+        MeCard(full = true, onOpen = onOpenMe)
 
         // --- Akku -----------------------------------------------------------
         SectionLabel(stringResource(R.string.settings_section_battery), Modifier.padding(top = 8.dp))

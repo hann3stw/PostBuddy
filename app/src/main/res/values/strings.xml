@@ -50,7 +50,7 @@
     <string name="settings_charging_only">Heavy analysis only while charging</string>
     <string name="settings_charging_only_desc">Image analysis and learning run in the background only while the phone is charging. You can always start them manually.</string>
     <string name="settings_section_privacy">Privacy</string>
-    <string name="settings_privacy_body">PostBuddy works offline. The only exception: at your request, the AI model is downloaded once from Hugging Face. Photos, analyses and everything it learns from your decisions stay on this device. Nothing is uploaded.</string>
+    <string name="settings_privacy_body">PostBuddy works offline. The only exception: at your request, the AI model is downloaded once from Hugging Face. Photos, analyses, face data (“That\'s me”) and everything it learns from your decisions stay on this device. Nothing is uploaded.</string>
     <string name="settings_section_about">About</string>
     <string name="settings_version">Version %1$s</string>
 
@@ -161,7 +161,6 @@
     <string name="model_test_no_photo">No analysed photo yet.</string>
     <string name="model_test_failed">Test failed: %1$s</string>
     <string name="model_test_done">%1$s\nBackend: %2$s · Time: %3$s s\nAesthetics %4$s · Hook %5$s\n“%6$s”</string>
-    <string name="detail_ai_none">No AI rating yet.</string>
     <string name="detail_ai_failed">AI rating failed: %1$s</string>
     <string name="detail_ai_title">AI rating</string>
     <string name="detail_overall">Overall</string>
@@ -174,4 +173,39 @@
     <string name="detail_ai_caption">Caption suggestion</string>
     <string name="detail_ai_copy">Copy caption + hashtags</string>
     <string name="detail_ai_copied">Copied to clipboard</string>
+
+    <!-- "Das bin ich" -->
+    <string name="settings_section_me">That\'s me</string>
+    <string name="me_title">That\'s me</string>
+    <string name="me_intro">Tap the faces that are you – often several groups (e.g. with and without glasses, mirror selfies). Photos with you will be ranked clearly higher. Face data never leaves this device.</string>
+    <string name="me_loading">Sorting faces…</string>
+    <string name="me_empty">No faces found yet. They are collected during analysis – start it on the home screen, then come back.</string>
+    <string name="me_save_none">Select your faces</string>
+    <plurals name="me_save">
+        <item quantity="one">Save (%d group)</item>
+        <item quantity="other">Save (%d groups)</item>
+    </plurals>
+    <plurals name="me_saved">
+        <item quantity="one">Saved – you were found in %d photo.</item>
+        <item quantity="other">Saved – you were found in %d photos.</item>
+    </plurals>
+    <string name="me_reset">Reset</string>
+    <string name="me_selected">Selected</string>
+    <plurals name="me_group_photos">
+        <item quantity="one">%d photo</item>
+        <item quantity="other">%d photos</item>
+    </plurals>
+    <plurals name="me_status_configured">
+        <item quantity="one">You were found in %d photo. Photos with you are ranked higher.</item>
+        <item quantity="other">You were found in %d photos. Photos with you are ranked higher.</item>
+    </plurals>
+    <string name="me_status_no_faces">Faces are collected during the next analysis. After that you can pick yours here.</string>
+    <string name="me_status_hint">Tell PostBuddy which face is yours – photos with you will then be ranked higher.</string>
+    <string name="me_choose">Pick my faces</string>
+    <string name="me_change">Change</string>
+    <string name="detail_me_badge">You\'re in this photo</string>
+    <string name="detail_ai_none_series">No AI rating: in a series the AI only rates the best photo.</string>
+    <string name="detail_ai_none_waiting">Waiting for AI rating – runs during the next analysis (while charging or via “Analyse now”).</string>
+    <string name="detail_ai_none_no_model">No AI rating: the AI model is not installed yet (Settings → AI rating).</string>
+    <string name="detail_ai_none_disabled">No AI rating: AI rating is switched off in Settings.</string>
 </resources>

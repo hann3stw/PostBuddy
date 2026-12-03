@@ -59,5 +59,6 @@ data class AiCandidateRow(
     @ColumnInfo(name = "group_id") val groupId: Long,
     @ColumnInfo(name = "technical_score") val technicalScore: Float,
     @ColumnInfo(name = "captured_at") val capturedAt: Long,
+    @ColumnInfo(name = "has_me") val hasMe: Boolean,
     val done: Boolean,
 )

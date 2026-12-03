@@ -24,9 +24,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -49,7 +51,7 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
-import app.postbuddy.data.db.PhotoAiEntity
+import app.postbuddy.ai.AiPrompt
 import app.postbuddy.data.db.PhotoAnalysisEntity
 import app.postbuddy.data.db.PhotoWithAnalysis
 import app.postbuddy.ui.common.PbCard
@@ -113,7 +115,8 @@ fun PhotoDetailScreen(photoId: Long, onBack: () -> Unit, onOpenPhoto: (Long) -> 
                     if (photo.analysisState == AnalysisState.PENDING) {
                         InfoText(stringResource(R.string.detail_reanalysis_pending))
                     }
-                    AiCard(analysis, state.ai)
+                    if (analysis.hasMe) MeBadge()
+                    AiCard(analysis, state)
                     ScoreCard(analysis)
                     if (state.series.size > 1) SeriesStrip(state.series, currentId = photo.id, onOpenPhoto = onOpenPhoto)
                     MeasurementsCard(analysis)
@@ -124,6 +127,30 @@ fun PhotoDetailScreen(photoId: Long, onBack: () -> Unit, onOpenPhoto: (Long) -> 
                     InfoText(stringResource(R.string.detail_failed, photo.analysisError.orEmpty()))
                 else -> InfoText(stringResource(R.string.detail_not_analyzed))
             }
+        }
+    }
+}
+
+/** "Du bist drauf" – Fotos mit dir rücken beim Sortieren nach vorn. */
+@Composable
+private fun MeBadge() {
+    Surface(
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        shape = MaterialTheme.shapes.small,
+    ) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                Icons.Filled.Person,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                modifier = Modifier.size(18.dp),
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                stringResource(R.string.detail_me_badge),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
         }
     }
 }
@@ -185,9 +212,20 @@ private fun ScoreCard(a: PhotoAnalysisEntity) {
 
 /** KI-Urteil: Gesamtwert, Einzelnoten, Beschreibung, Caption mit Kopieren. */
 @Composable
-private fun AiCard(a: PhotoAnalysisEntity, ai: PhotoAiEntity?) {
+private fun AiCard(a: PhotoAnalysisEntity, state: PhotoDetailState) {
+    val ai = state.ai
     if (ai == null) {
-        InfoText(stringResource(R.string.detail_ai_none))
+        // Erklären, warum (noch) kein Urteil da ist.
+        InfoText(
+            stringResource(
+                when {
+                    !a.isGroupBest -> R.string.detail_ai_none_series
+                    !state.modelInstalled -> R.string.detail_ai_none_no_model
+                    !state.aiAvailable -> R.string.detail_ai_none_disabled
+                    else -> R.string.detail_ai_none_waiting
+                },
+            ),
+        )
         return
     }
     if (!ai.ok) {
@@ -234,7 +272,8 @@ private fun AiCard(a: PhotoAnalysisEntity, ai: PhotoAiEntity?) {
             )
         }
 
-        val hashtags = ai.hashtags.split(' ').filter { it.isNotBlank() }.joinToString(" ") { "#$it" }
+        val hashtags = ai.hashtags.split(' ').filter { it.isNotBlank() }.take(AiPrompt.MAX_HASHTAGS)
+            .joinToString(" ") { "#$it" }
         if (ai.caption.isNotBlank() || hashtags.isNotBlank()) {
             Spacer(Modifier.height(16.dp))
             SectionLabel(stringResource(R.string.detail_ai_caption))

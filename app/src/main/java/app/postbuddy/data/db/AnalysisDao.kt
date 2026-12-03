@@ -4,14 +4,18 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import app.postbuddy.ai.AiScoring
 import kotlinx.coroutines.flow.Flow
 
 /** Bedingung "Foto soll analysiert werden" – an mehreren Stellen identisch. */
 private const val ELIGIBLE = "(p.initial_import = 0 OR p.last_modified >= :cutoff)"
 
+/** Rang zum Sortieren: Gesamtwert plus Bonus, wenn du drauf bist (siehe [AiScoring.rankScore]). */
+private const val RANK = "(a.final_score + a.has_me * ${AiScoring.ME_BONUS})"
+
 private const val SUMMARY_COLUMNS =
     "a.photo_id AS a_photo_id, a.captured_at AS a_captured_at, a.technical_score AS a_technical_score, " +
-        "a.final_score AS a_final_score, " +
+        "a.final_score AS a_final_score, a.has_me AS a_has_me, " +
         "a.flags AS a_flags, a.group_id AS a_group_id, a.is_group_best AS a_is_group_best, " +
         "a.group_size AS a_group_size"
 
@@ -88,8 +92,10 @@ interface AnalysisDao {
     // --- Serien -----------------------------------------------------------------
 
     @Query(
-        "SELECT a.photo_id, a.captured_at, a.final_score, a.embedding, a.group_id, a.is_group_best, " +
-            "a.group_size FROM photo_analysis a JOIN photos p ON p.id = a.photo_id WHERE p.missing = 0",
+        "SELECT a.photo_id, a.captured_at, a.final_score, a.has_me, a.embedding, a.group_id, a.is_group_best, " +
+            "a.group_size, (ai.photo_id IS NOT NULL AND ai.ok = 1) AS rated " +
+            "FROM photo_analysis a JOIN photos p ON p.id = a.photo_id " +
+            "LEFT JOIN photo_ai ai ON ai.photo_id = a.photo_id WHERE p.missing = 0",
     )
     suspend fun groupingRows(): List<GroupingRow>
 
@@ -108,7 +114,7 @@ interface AnalysisDao {
     @Query(
         "SELECT p.*, $SUMMARY_COLUMNS FROM photos p LEFT JOIN photo_analysis a ON a.photo_id = p.id " +
             "WHERE p.missing = 0 AND (a.photo_id IS NULL OR a.is_group_best = 1) " +
-            "ORDER BY CASE WHEN :sortByScore THEN COALESCE(a.final_score, -1) END DESC, " +
+            "ORDER BY CASE WHEN :sortByScore THEN COALESCE($RANK, -1) END DESC, " +
             "COALESCE(a.captured_at, p.last_modified) DESC",
     )
     fun observeGallery(sortByScore: Boolean): Flow<List<PhotoWithAnalysis>>
@@ -122,7 +128,7 @@ interface AnalysisDao {
     /** Alle Bilder einer Serie, bestes zuerst. */
     @Query(
         "SELECT p.*, $SUMMARY_COLUMNS FROM photo_analysis a JOIN photos p ON p.id = a.photo_id " +
-            "WHERE a.group_id = :groupId AND p.missing = 0 ORDER BY a.is_group_best DESC, a.final_score DESC",
+            "WHERE a.group_id = :groupId AND p.missing = 0 ORDER BY a.is_group_best DESC, $RANK DESC",
     )
     fun observeSeries(groupId: Long): Flow<List<PhotoWithAnalysis>>
 
@@ -133,7 +139,7 @@ interface AnalysisDao {
      * Analyse-Zeitraum, mit Kennzeichen, ob sie schon bewertet sind.
      */
     @Query(
-        "SELECT a.photo_id, a.group_id, a.technical_score, a.captured_at, " +
+        "SELECT a.photo_id, a.group_id, a.technical_score, a.captured_at, a.has_me, " +
             "(ai.photo_id IS NOT NULL AND ai.ai_version >= :aiVersion) AS done " +
             "FROM photo_analysis a JOIN photos p ON p.id = a.photo_id " +
             "LEFT JOIN photo_ai ai ON ai.photo_id = a.photo_id " +
@@ -142,7 +148,7 @@ interface AnalysisDao {
     suspend fun aiCandidateRows(cutoff: Long, aiVersion: Int): List<AiCandidateRow>
 
     @Query(
-        "SELECT a.photo_id, a.group_id, a.technical_score, a.captured_at, " +
+        "SELECT a.photo_id, a.group_id, a.technical_score, a.captured_at, a.has_me, " +
             "(ai.photo_id IS NOT NULL AND ai.ai_version >= :aiVersion) AS done " +
             "FROM photo_analysis a JOIN photos p ON p.id = a.photo_id " +
             "LEFT JOIN photo_ai ai ON ai.photo_id = a.photo_id " +
@@ -155,7 +161,7 @@ interface AnalysisDao {
 
     @Query(
         "SELECT p.* FROM photos p JOIN photo_analysis a ON a.photo_id = p.id " +
-            "WHERE p.missing = 0 ORDER BY a.final_score DESC LIMIT 1",
+            "WHERE p.missing = 0 ORDER BY $RANK DESC LIMIT 1",
     )
     suspend fun bestPhoto(): PhotoEntity?
 
@@ -177,4 +183,33 @@ interface AnalysisDao {
 
     @Query("SELECT COUNT(*) FROM photo_ai WHERE ok = 0")
     fun observeFailedAiCount(): Flow<Int>
+
+    // --- Gesichter ("Das bin ich") ---------------------------------------------
+
+    @Insert
+    suspend fun insertFaces(faces: List<PhotoFaceEntity>)
+
+    @Query("DELETE FROM photo_face WHERE photo_id = :photoId")
+    suspend fun deleteFaces(photoId: Long)
+
+    @Query(
+        "SELECT f.id, f.photo_id, (f.box_right - f.box_left) AS size_px, f.embedding " +
+            "FROM photo_face f JOIN photos p ON p.id = f.photo_id WHERE p.missing = 0",
+    )
+    suspend fun faceEmbeddings(): List<FaceEmbeddingRow>
+
+    @Query("SELECT id, thumbnail FROM photo_face WHERE id IN (:ids)")
+    suspend fun faceThumbnails(ids: List<Long>): List<FaceThumbnailRow>
+
+    @Query("SELECT COUNT(*) FROM photo_face")
+    fun observeFaceCount(): Flow<Int>
+
+    @Query("UPDATE photo_analysis SET has_me = :hasMe WHERE photo_id = :photoId")
+    suspend fun setHasMe(photoId: Long, hasMe: Boolean)
+
+    @Query("UPDATE photo_analysis SET has_me = 0 WHERE has_me = 1")
+    suspend fun clearHasMe(): Int
+
+    @Query("SELECT COUNT(*) FROM photo_analysis a JOIN photos p ON p.id = a.photo_id WHERE a.has_me = 1 AND p.missing = 0")
+    fun observeMeCount(): Flow<Int>
 }

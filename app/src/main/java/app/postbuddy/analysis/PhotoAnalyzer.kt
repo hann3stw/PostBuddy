@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import app.postbuddy.data.db.PhotoAnalysisEntity
 import app.postbuddy.data.db.PhotoEntity
+import app.postbuddy.data.db.PhotoFaceEntity
 import java.io.Closeable
 import java.io.File
 
@@ -14,6 +15,7 @@ import java.io.File
  *  2. technische Messwerte (Schärfe, Belichtung, Rauschen, Farbe)
  *  3. Gesichter und geschlossene Augen (ML Kit)
  *  4. Bild-Embedding (MediaPipe) für Serien/Duplikate
+ *  5. Gesichts-Embeddings (MobileFaceNet) für "Das bin ich"
  *
  * Hält die ML-Modelle geladen; pro Analyse-Lauf einmal erzeugen und am Ende schließen.
  */
@@ -22,22 +24,41 @@ class PhotoAnalyzer(context: Context) : Closeable {
     private val loader = ImageLoader(context.contentResolver)
     private val faces = FaceAnalyzer()
     private val embedder = EmbeddingExtractor(context)
+    private val faceEmbedder = FaceEmbedder(context)
     private val rawPreviews = RawPreviewStore(context)
 
-    suspend fun analyze(photo: PhotoEntity): PhotoAnalysisEntity {
+    /** Analyse eines Fotos samt erkannter Gesichter. */
+    class Result(val analysis: PhotoAnalysisEntity, val faces: List<PhotoFaceEntity>)
+
+    suspend fun analyze(photo: PhotoEntity): Result {
         val image = loader.load(Uri.parse(photo.documentUri), photo.kind, ANALYSIS_SIDE)
         val bmp = image.bitmap
         try {
             val pixels = IntArray(bmp.width * bmp.height)
             bmp.getPixels(pixels, 0, bmp.width, 0, 0, bmp.width, bmp.height)
             // Gesichter zuerst: ihre Position fließt in die Belichtungsmessung ein.
-            val faceStats = faces.analyze(bmp)
+            val faceResult = faces.analyze(bmp)
+            val faceStats = faceResult.stats
             val metrics = TechnicalMetrics.compute(pixels, bmp.width, bmp.height, faceStats.boxes)
             val embedding = embedder.embed(bmp)
             val score = TechnicalScoring.score(metrics, faceStats, image.fromRawPreview)
             if (image.fromRawPreview) rawPreviews.save(photo.id, bmp)
 
-            return PhotoAnalysisEntity(
+            val identityFaces = faceResult.identityFaces
+            val faceEmbeddings = faceEmbedder.embed(bmp, identityFaces.map { it.landmarks })
+            val faceEntities = identityFaces.zip(faceEmbeddings) { f, e ->
+                PhotoFaceEntity(
+                    photoId = photo.id,
+                    boxLeft = f.box.left,
+                    boxTop = f.box.top,
+                    boxRight = f.box.right,
+                    boxBottom = f.box.bottom,
+                    embedding = EmbeddingCodec.encode(e.embedding),
+                    thumbnail = e.thumbnailJpeg,
+                )
+            }
+
+            val analysis = PhotoAnalysisEntity(
                 photoId = photo.id,
                 analyzedAt = System.currentTimeMillis(),
                 analyzerVersion = ANALYZER_VERSION,
@@ -73,6 +94,7 @@ class PhotoAnalyzer(context: Context) : Closeable {
                 embedding = EmbeddingCodec.encode(embedding),
                 groupId = photo.id,
             )
+            return Result(analysis, faceEntities)
         } finally {
             bmp.recycle()
         }
@@ -81,6 +103,7 @@ class PhotoAnalyzer(context: Context) : Closeable {
     override fun close() {
         faces.close()
         embedder.close()
+        faceEmbedder.close()
     }
 
     companion object {
@@ -89,8 +112,9 @@ class PhotoAnalyzer(context: Context) : Closeable {
          * ändern → bereits analysierte Fotos werden neu analysiert.
          *  1 – Erstversion
          *  2 – Kantenschärfe, Gesichtsbelichtung, Augen-Diagnose
+         *  3 – Gesichts-Embeddings für "Das bin ich"
          */
-        const val ANALYZER_VERSION = 2
+        const val ANALYZER_VERSION = 3
         const val ANALYSIS_SIDE = 1024
     }
 }

@@ -2,8 +2,10 @@ package app.postbuddy.analysis
 
 import android.graphics.Bitmap
 import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.face.Face
 import com.google.mlkit.vision.face.FaceDetection
 import com.google.mlkit.vision.face.FaceDetectorOptions
+import com.google.mlkit.vision.face.FaceLandmark
 import kotlinx.coroutines.tasks.await
 import java.io.Closeable
 import kotlin.math.abs
@@ -11,7 +13,8 @@ import kotlin.math.max
 
 /**
  * Gesichtserkennung mit ML Kit (gebündeltes Modell, läuft komplett offline).
- * Erkennt pro Gesicht, wie wahrscheinlich die Augen offen sind.
+ * Erkennt pro Gesicht, wie wahrscheinlich die Augen offen sind, und liefert
+ * Augen und Mundwinkel, um Gesichter für "Das bin ich" auszurichten.
  */
 class FaceAnalyzer : Closeable {
 
@@ -19,12 +22,39 @@ class FaceAnalyzer : Closeable {
         FaceDetectorOptions.Builder()
             .setPerformanceMode(FaceDetectorOptions.PERFORMANCE_MODE_ACCURATE)
             .setClassificationMode(FaceDetectorOptions.CLASSIFICATION_MODE_ALL)
+            .setLandmarkMode(FaceDetectorOptions.LANDMARK_MODE_ALL)
             .setMinFaceSize(MIN_FACE_SIZE)
             .build(),
     )
 
-    suspend fun analyze(bitmap: Bitmap): FaceStats {
+    /** Ergebnis: Kennzahlen für die Bewertung + Gesichter zum Wiedererkennen. */
+    class Result(val stats: FaceStats, val identityFaces: List<IdentityFace>)
+
+    /** Ein Gesicht, groß genug zum Wiedererkennen; [landmarks] siehe [FaceIdentity.orderLandmarks]. */
+    class IdentityFace(val box: Box, val landmarks: FloatArray)
+
+    suspend fun analyze(bitmap: Bitmap): Result {
         val faces = detector.process(InputImage.fromBitmap(bitmap, 0)).await()
+        return Result(stats(bitmap, faces), identityFaces(faces))
+    }
+
+    /** Die größten Gesichter mit Augen und Mundwinkeln (höchstens [MAX_IDENTITY_FACES]). */
+    private fun identityFaces(faces: List<Face>): List<IdentityFace> = faces
+        .filter { it.boundingBox.width() >= MIN_IDENTITY_FACE_PX }
+        .sortedByDescending { it.boundingBox.width() }
+        .take(MAX_IDENTITY_FACES)
+        .mapNotNull { f ->
+            val points = listOf(
+                FaceLandmark.LEFT_EYE, FaceLandmark.RIGHT_EYE, FaceLandmark.MOUTH_LEFT, FaceLandmark.MOUTH_RIGHT,
+            ).map { f.getLandmark(it)?.position ?: return@mapNotNull null }
+            val b = f.boundingBox
+            IdentityFace(
+                box = Box(b.left, b.top, b.right, b.bottom),
+                landmarks = FloatArray(8) { i -> if (i % 2 == 0) points[i / 2].x else points[i / 2].y },
+            )
+        }
+
+    private fun stats(bitmap: Bitmap, faces: List<Face>): FaceStats {
         val imageArea = bitmap.width.toFloat() * bitmap.height
         // Nur Gesichter, die im Bild wirklich auffallen; kleine Gesichter im
         // Hintergrund (Passanten) sind unwichtig und unzuverlässig klassifiziert.
@@ -77,5 +107,8 @@ class FaceAnalyzer : Closeable {
         const val MAX_YAW = 25f
         /** Kopf höchstens so weit gesenkt (Grad, ML Kit: negativ = nach unten). */
         const val MIN_PITCH = -10f
+        /** Kleinere Gesichter (Pixel Breite im Analysebild) sind zum Wiedererkennen zu unscharf. */
+        const val MIN_IDENTITY_FACE_PX = 48
+        const val MAX_IDENTITY_FACES = 6
     }
 }

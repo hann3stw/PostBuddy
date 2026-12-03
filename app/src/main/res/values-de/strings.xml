@@ -48,7 +48,7 @@
     <string name="settings_charging_only">Schwere Analyse nur beim Laden</string>
     <string name="settings_charging_only_desc">Bildanalyse und Lernen laufen im Hintergrund nur, während das Handy lädt. Manuell starten kannst du sie jederzeit.</string>
     <string name="settings_section_privacy">Datenschutz</string>
-    <string name="settings_privacy_body">PostBuddy arbeitet offline. Einzige Ausnahme: Das KI-Modell wird auf deinen Wunsch einmalig von Hugging Face heruntergeladen. Fotos, Analysen und alles, was die App aus deinen Entscheidungen lernt, bleiben auf diesem Gerät. Nichts wird hochgeladen.</string>
+    <string name="settings_privacy_body">PostBuddy arbeitet offline. Einzige Ausnahme: Das KI-Modell wird auf deinen Wunsch einmalig von Hugging Face heruntergeladen. Fotos, Analysen, Gesichtsdaten („Das bin ich“) und alles, was die App aus deinen Entscheidungen lernt, bleiben auf diesem Gerät. Nichts wird hochgeladen.</string>
     <string name="settings_section_about">Über</string>
     <string name="settings_version">Version %1$s</string>
 
@@ -159,7 +159,6 @@
     <string name="model_test_no_photo">Noch kein analysiertes Foto vorhanden.</string>
     <string name="model_test_failed">Test fehlgeschlagen: %1$s</string>
     <string name="model_test_done">%1$s\nRechenwerk: %2$s · Dauer: %3$s s\nÄsthetik %4$s · Hook %5$s\n„%6$s“</string>
-    <string name="detail_ai_none">Noch keine KI-Bewertung.</string>
     <string name="detail_ai_failed">KI-Bewertung fehlgeschlagen: %1$s</string>
     <string name="detail_ai_title">KI-Bewertung</string>
     <string name="detail_overall">Gesamt</string>
@@ -172,4 +171,39 @@
     <string name="detail_ai_caption">Caption-Vorschlag</string>
     <string name="detail_ai_copy">Caption + Hashtags kopieren</string>
     <string name="detail_ai_copied">In die Zwischenablage kopiert</string>
+
+    <!-- "Das bin ich" -->
+    <string name="settings_section_me">Das bin ich</string>
+    <string name="me_title">Das bin ich</string>
+    <string name="me_intro">Tippe die Gesichter an, die du bist – oft mehrere Gruppen (z. B. mit und ohne Brille, Spiegel-Selfies). Fotos mit dir rücken dann deutlich nach vorn. Die Gesichtsdaten verlassen nie dieses Gerät.</string>
+    <string name="me_loading">Gesichter werden sortiert …</string>
+    <string name="me_empty">Noch keine Gesichter gefunden. Sie werden bei der Analyse gesammelt – starte sie auf der Startseite und komm dann zurück.</string>
+    <string name="me_save_none">Wähle deine Gesichter</string>
+    <plurals name="me_save">
+        <item quantity="one">Speichern (%d Gruppe)</item>
+        <item quantity="other">Speichern (%d Gruppen)</item>
+    </plurals>
+    <plurals name="me_saved">
+        <item quantity="one">Gespeichert – du wurdest auf %d Foto erkannt.</item>
+        <item quantity="other">Gespeichert – du wurdest auf %d Fotos erkannt.</item>
+    </plurals>
+    <string name="me_reset">Zurücksetzen</string>
+    <string name="me_selected">Ausgewählt</string>
+    <plurals name="me_group_photos">
+        <item quantity="one">%d Foto</item>
+        <item quantity="other">%d Fotos</item>
+    </plurals>
+    <plurals name="me_status_configured">
+        <item quantity="one">Du wirst auf %d Foto erkannt. Fotos mit dir rücken nach vorn.</item>
+        <item quantity="other">Du wirst auf %d Fotos erkannt. Fotos mit dir rücken nach vorn.</item>
+    </plurals>
+    <string name="me_status_no_faces">Gesichter werden bei der nächsten Analyse gesammelt. Danach kannst du hier deins auswählen.</string>
+    <string name="me_status_hint">Sag PostBuddy, welches Gesicht deins ist – Fotos mit dir rücken dann nach vorn.</string>
+    <string name="me_choose">Meine Gesichter auswählen</string>
+    <string name="me_change">Ändern</string>
+    <string name="detail_me_badge">Du bist drauf</string>
+    <string name="detail_ai_none_series">Keine KI-Bewertung: In Serien bewertet die KI nur das beste Bild.</string>
+    <string name="detail_ai_none_waiting">Wartet auf KI-Bewertung – läuft bei der nächsten Analyse (beim Laden oder über „Jetzt analysieren“).</string>
+    <string name="detail_ai_none_no_model">Keine KI-Bewertung: Das KI-Modell ist noch nicht installiert (Einstellungen → KI-Bewertung).</string>
+    <string name="detail_ai_none_disabled">Keine KI-Bewertung: Die KI-Bewertung ist in den Einstellungen ausgeschaltet.</string>
 </resources>

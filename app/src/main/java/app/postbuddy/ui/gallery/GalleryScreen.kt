@@ -13,10 +13,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -148,6 +150,15 @@ private fun PhotoTile(item: PhotoWithAnalysis, onClick: () -> Unit) {
                     style = MaterialTheme.typography.labelSmall,
                     color = if (analysis.finalScore >= 0.75f) MaterialTheme.colorScheme.secondary else Color.White,
                 )
+                if (analysis.hasMe) {
+                    Spacer(Modifier.width(4.dp))
+                    Icon(
+                        Icons.Filled.Person,
+                        contentDescription = stringResource(R.string.detail_me_badge),
+                        tint = Color.White,
+                        modifier = Modifier.size(12.dp),
+                    )
+                }
                 Spacer(Modifier.weight(1f))
                 if (problemLabels(analysis.flags).isNotEmpty()) {
                     Icon(

@@ -8,3 +8,5 @@
 | Gemma 4 E2B (`gemma-4-E2B-it.litertlm`, [litert-community](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm)), **nicht in der APK**, wird auf Wunsch heruntergeladen | Bild-Sprachmodell: Bewertung, Hook, Captions, Hashtags | Apache 2.0 |
 | LiteRT-LM (`com.google.ai.edge.litertlm:litertlm-android`) | Ausführung des Sprachmodells auf GPU/CPU | Apache 2.0 |
 | Gson (über LiteRT-LM) | JSON der Modellantwort lesen | Apache 2.0 |
+| MobileFaceNet (`app/src/main/assets/models/mobile_facenet.tflite`), Quelle: [Qualcomm AI Hub Models](https://github.com/quic/ai-hub-models) v0.68.0 (`mobile_facenet`, Float), basierend auf [foamliu/MobileFaceNet](https://github.com/foamliu/MobileFaceNet) | Gesichts-Embeddings für „Das bin ich“ (nur auf dem Gerät) | Apache 2.0 |
+| LiteRT (`com.google.ai.edge.litert:litert`) | Ausführung von MobileFaceNet | Apache 2.0 |

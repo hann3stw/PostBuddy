@@ -35,13 +35,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.postbuddy.R
 import app.postbuddy.ui.common.PbCard
 import app.postbuddy.ui.model.ModelCard
+import app.postbuddy.ui.me.MeCard
 import app.postbuddy.ui.common.SectionLabel
 import app.postbuddy.ui.common.appViewModel
 import app.postbuddy.ui.common.rememberFolderPicker
 import app.postbuddy.work.ScanState
 
 @Composable
-fun HomeScreen(modifier: Modifier = Modifier) {
+fun HomeScreen(onOpenMe: () -> Unit, modifier: Modifier = Modifier) {
     val vm = appViewModel { HomeViewModel(it) }
     val state by vm.uiState.collectAsStateWithLifecycle()
     val pickFolder = rememberFolderPicker(vm::onFolderPicked)
@@ -71,6 +72,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                 FolderStatusCard(folder.name, state, onScan = vm::scanNow)
                 AnalysisCard(state.analysisCounts, state.analysis, state.ai, onAnalyzeNow = vm::analyzeNow)
                 if (!state.modelInstalled) ModelCard(full = false)
+                MeCard(full = false, onOpen = onOpenMe)
             }
         }
 

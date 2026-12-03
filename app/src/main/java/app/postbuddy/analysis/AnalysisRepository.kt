@@ -48,11 +48,23 @@ class AnalysisRepository(
             dao.observeCounts(cutoff)
         }
 
-    suspend fun saveResult(result: PhotoAnalysisEntity) = database.withTransaction {
-        // Ein vorhandenes KI-Urteil bleibt gültig und fließt in den Gesamtwert ein.
-        val ai = dao.ai(result.photoId)
-        dao.upsert(result.copy(finalScore = AiScoring.finalScore(result.technicalScore, ai?.scores())))
-        dao.setState(result.photoId, AnalysisState.DONE, null)
+    suspend fun saveResult(result: PhotoAnalyzer.Result) {
+        val me = settings.current().meVector()
+        val hasMe = FaceIdentity.containsMe(result.faces.map { EmbeddingCodec.decode(it.embedding) }, me)
+        val analysis = result.analysis
+        database.withTransaction {
+            // Ein vorhandenes KI-Urteil bleibt gültig und fließt in den Gesamtwert ein.
+            val ai = dao.ai(analysis.photoId)
+            dao.upsert(
+                analysis.copy(
+                    finalScore = AiScoring.finalScore(analysis.technicalScore, ai?.scores()),
+                    hasMe = hasMe,
+                ),
+            )
+            dao.deleteFaces(analysis.photoId)
+            if (result.faces.isNotEmpty()) dao.insertFaces(result.faces)
+            dao.setState(analysis.photoId, AnalysisState.DONE, null)
+        }
     }
 
     suspend fun markFailed(photoId: Long, error: String) = dao.setState(photoId, AnalysisState.FAILED, error.take(500))
@@ -95,7 +107,13 @@ class AnalysisRepository(
     suspend fun regroup() {
         val rows = dao.groupingRows()
         val assignments = SeriesGrouper.group(
-            rows.map { SeriesGrouper.Input(it.photoId, it.capturedAt, EmbeddingCodec.decode(it.embedding), it.finalScore) },
+            rows.map { SeriesGrouper.Input(
+                    it.photoId,
+                    it.capturedAt,
+                    EmbeddingCodec.decode(it.embedding),
+                    AiScoring.rankScore(it.finalScore, it.hasMe),
+                    it.rated,
+                ) },
         )
         database.withTransaction {
             for (row in rows) {
@@ -141,7 +159,57 @@ class AnalysisRepository(
     /** Gescheiterte KI-Bewertungen erneut versuchen. */
     suspend fun retryFailedAi(): Int = dao.deleteFailedAi()
 
-    private fun AiCandidateRow.toRow() = AiCandidates.Row(photoId, groupId, technicalScore, capturedAt, done)
+    // --- "Das bin ich" ------------------------------------------------------------
+
+    /** Alle Gesichter, nach Person gruppiert (größte Gruppen zuerst). */
+    suspend fun faceClusters(): List<FaceIdentity.Cluster> {
+        val faces = dao.faceEmbeddings()
+            .sortedByDescending { it.sizePx }
+            .take(MAX_FACES_TO_CLUSTER)
+            .map { FaceIdentity.Face(it.id, it.photoId, it.sizePx, EmbeddingCodec.decode(it.embedding)) }
+        return FaceIdentity.cluster(faces)
+    }
+
+    suspend fun faceThumbnails(ids: List<Long>): Map<Long, ByteArray> =
+        ids.chunked(500).flatMap { dao.faceThumbnails(it) }.associate { it.id to it.thumbnail }
+
+    fun observeFaceCount(): Flow<Int> = dao.observeFaceCount()
+
+    fun observeMeCount(): Flow<Int> = dao.observeMeCount()
+
+    /**
+     * Merkt sich, welche Gesichter du bist (Mittelwert ihrer Embeddings), und
+     * markiert alle Fotos neu. null = zurücksetzen.
+     * @return Anzahl Fotos mit dir
+     */
+    suspend fun setMe(faceIds: Set<Long>?): Int {
+        val me = faceIds?.let { ids ->
+            FaceIdentity.centroid(dao.faceEmbeddings().filter { it.id in ids }.map { EmbeddingCodec.decode(it.embedding) })
+        }
+        settings.setMeEmbedding(me)
+        val count = applyIdentity(me)
+        regroup()
+        return count
+    }
+
+    /** has_me für alle Fotos aus den gespeicherten Gesichtern neu bestimmen. */
+    private suspend fun applyIdentity(me: FloatArray?): Int {
+        val withMe = if (me == null) {
+            emptySet()
+        } else {
+            dao.faceEmbeddings()
+                .groupBy { it.photoId }
+                .filterValues { faces -> FaceIdentity.containsMe(faces.map { EmbeddingCodec.decode(it.embedding) }, me) }
+                .keys
+        }
+        database.withTransaction {
+            dao.clearHasMe()
+            for (id in withMe) dao.setHasMe(id, true)
+        }
+        return withMe.size
+    }
+
+    private fun AiCandidateRow.toRow() = AiCandidates.Row(photoId, groupId, technicalScore, capturedAt, done, hasMe)
 
     private fun PhotoAiEntity.scores(): AiScoring.AiScores? =
         if (!ok) null else AiScoring.AiScores(aesthetic, composition, light, moment, flawsIntentional)
@@ -164,4 +232,9 @@ class AnalysisRepository(
 
     private fun PhotoAnalysisEntity.toFaceStats() =
         FaceStats(faceCount, closedEyesCount, maxSmile, largestFaceArea, eyeOpenMin, headPitch)
+
+    private companion object {
+        /** Obergrenze fürs Gruppieren (die größten, also verlässlichsten Gesichter). */
+        const val MAX_FACES_TO_CLUSTER = 4000
+    }
 }

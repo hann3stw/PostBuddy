@@ -47,7 +47,17 @@ data class AppSettings(
      * nächsten Start noch, ist die App dabei abgestürzt → nur noch CPU.
      */
     val aiGpuAttemptPending: Boolean = false,
+    /**
+     * "Das bin ich": Mittelwert deiner Gesichts-Embeddings (Base64), oder
+     * null, solange du dich nicht ausgewählt hast. Bleibt auf dem Gerät.
+     */
+    val meEmbedding: String? = null,
 ) {
+    /** Dein Gesichts-Embedding, oder null. */
+    fun meVector(): FloatArray? = meEmbedding?.let {
+        app.postbuddy.analysis.EmbeddingCodec.decode(android.util.Base64.decode(it, android.util.Base64.NO_WRAP))
+    }
+
     /** Untergrenze für das Dateidatum des Altbestands (epoch millis). */
     fun analysisCutoff(now: Long = System.currentTimeMillis()): Long =
         if (analysisWindowDays <= 0) 0L else now - analysisWindowDays * 24L * 60 * 60 * 1000
@@ -78,6 +88,7 @@ class SettingsRepository(private val context: Context) {
         val CAPTION_LANGUAGE = stringPreferencesKey("caption_language")
         val AI_AVOID_GPU = booleanPreferencesKey("ai_avoid_gpu")
         val AI_GPU_ATTEMPT = booleanPreferencesKey("ai_gpu_attempt")
+        val ME_EMBEDDING = stringPreferencesKey("me_embedding")
     }
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data.map { p ->
@@ -92,6 +103,7 @@ class SettingsRepository(private val context: Context) {
             captionLanguage = CaptionLanguage.fromCode(p[Keys.CAPTION_LANGUAGE]) ?: AppSettings.defaultCaptionLanguage(),
             aiAvoidGpu = p[Keys.AI_AVOID_GPU] ?: false,
             aiGpuAttemptPending = p[Keys.AI_GPU_ATTEMPT] ?: false,
+            meEmbedding = p[Keys.ME_EMBEDDING],
         )
     }
 
@@ -123,6 +135,17 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setAiGpuAttemptPending(value: Boolean) =
         context.settingsDataStore.edit { it[Keys.AI_GPU_ATTEMPT] = value }
+
+    /** Dein Gesichts-Embedding speichern; null = "Das bin ich" zurücksetzen. */
+    suspend fun setMeEmbedding(value: FloatArray?) = context.settingsDataStore.edit {
+        if (value == null) {
+            it.remove(Keys.ME_EMBEDDING)
+        } else {
+            it[Keys.ME_EMBEDDING] = android.util.Base64.encodeToString(
+                app.postbuddy.analysis.EmbeddingCodec.encode(value), android.util.Base64.NO_WRAP,
+            )
+        }
+    }
 
     suspend fun setLastScanAt(value: Long) =
         context.settingsDataStore.edit { it[Keys.LAST_SCAN_AT] = value }

@@ -25,6 +25,9 @@ data class PhotoDetailState(
     val ai: PhotoAiEntity? = null,
     /** Alle Bilder der Serie (bestes zuerst); leer bei Einzelbildern. */
     val series: List<PhotoWithAnalysis> = emptyList(),
+    /** KI-Modell installiert und eingeschaltet (für die Erklärung, warum ein Urteil fehlt). */
+    val aiAvailable: Boolean = true,
+    val modelInstalled: Boolean = true,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -38,12 +41,21 @@ class PhotoDetailViewModel(container: AppContainer, photoId: Long) : ViewModel()
         .distinctUntilChanged()
         .flatMapLatest { groupId -> if (groupId == null) flowOf(emptyList()) else dao.observeSeries(groupId) }
 
+    private val aiAvailability = combine(
+        container.modelStore.installed,
+        container.settingsRepository.settings.map { it.aiEnabled }.distinctUntilChanged(),
+    ) { installed, enabled -> installed to enabled }
+
     val state: StateFlow<PhotoDetailState> = combine(
         dao.observePhoto(photoId),
         analysis,
         series,
         dao.observeAi(photoId),
-    ) { p, a, s, ai ->
-        PhotoDetailState(loading = false, photo = p, analysis = a, ai = ai, series = s)
+        aiAvailability,
+    ) { p, a, s, ai, (installed, enabled) ->
+        PhotoDetailState(
+            loading = false, photo = p, analysis = a, ai = ai, series = s,
+            aiAvailable = installed && enabled, modelInstalled = installed,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PhotoDetailState())
 }

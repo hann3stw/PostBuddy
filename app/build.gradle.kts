@@ -128,6 +128,7 @@ dependencies {
     implementation(libs.mlkit.face.detection) // Gesichter + Augen offen/zu (gebündelt, offline)
     implementation(libs.kotlinx.coroutines.play.services) // Task.await() für ML Kit
     implementation(libs.litertlm.android) // Gemma 4 E2B (Bild+Text) auf dem Gerät
+    implementation(libs.litert) // MobileFaceNet: Gesichter wiedererkennen ("Das bin ich")
 
     testImplementation(libs.junit)
 }

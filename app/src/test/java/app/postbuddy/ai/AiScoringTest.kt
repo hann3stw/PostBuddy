@@ -34,4 +34,13 @@ class AiScoringTest {
         assertTrue(intentional > normal)
         assertEquals(0.1f * 0.2f + 0.9f * AiScoring.quality(8f, 8f, 8f, 8f), intentional, 1e-6f)
     }
+
+    @Test
+    fun `photo with me ranks clearly higher, but an outstanding one without me still wins`() {
+        val good = AiScoring.rankScore(0.70f, hasMe = true)
+        val sameWithoutMe = AiScoring.rankScore(0.70f, hasMe = false)
+        val outstandingWithoutMe = AiScoring.rankScore(0.90f, hasMe = false)
+        org.junit.Assert.assertTrue(good > sameWithoutMe + 0.1f)
+        org.junit.Assert.assertTrue(outstandingWithoutMe > good)
+    }
 }

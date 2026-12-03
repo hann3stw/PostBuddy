@@ -30,9 +30,11 @@ import app.postbuddy.R
 import app.postbuddy.ui.detail.PhotoDetailScreen
 import app.postbuddy.ui.gallery.GalleryScreen
 import app.postbuddy.ui.home.HomeScreen
+import app.postbuddy.ui.me.MeScreen
 import app.postbuddy.ui.settings.SettingsScreen
 
 private const val PHOTO_ROUTE = "photo/{photoId}"
+private const val ME_ROUTE = "me"
 private fun photoRoute(id: Long) = "photo/$id"
 
 /** Die Hauptbereiche der App (untere Navigationsleiste). */
@@ -85,11 +87,12 @@ fun PostBuddyRoot() {
             startDestination = TopLevel.Home.route,
             modifier = Modifier.padding(padding),
         ) {
-            composable(TopLevel.Home.route) { HomeScreen() }
+            composable(TopLevel.Home.route) { HomeScreen(onOpenMe = { navController.navigate(ME_ROUTE) }) }
             composable(TopLevel.Gallery.route) {
                 GalleryScreen(onOpenPhoto = { id -> navController.navigate(photoRoute(id)) })
             }
-            composable(TopLevel.Settings.route) { SettingsScreen() }
+            composable(TopLevel.Settings.route) { SettingsScreen(onOpenMe = { navController.navigate(ME_ROUTE) }) }
+            composable(ME_ROUTE) { MeScreen(onBack = { navController.popBackStack() }) }
             composable(
                 route = PHOTO_ROUTE,
                 arguments = listOf(navArgument("photoId") { type = NavType.LongType }),

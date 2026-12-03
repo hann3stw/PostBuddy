@@ -77,12 +77,23 @@ eine ausgewählte `.litertlm`-Datei.
   Beschreibung, eine Caption, Hashtags und englische Schlagwörter. Die Ausgabe ist per JSON-Schema
   erzwungen.
 - **Welche Fotos bewertet werden:** jedes Einzelfoto, auch technisch schwache, und aus jeder Serie
-  die drei technisch besten. So fällt kein ästhetisch starkes Foto vorher heraus.
+  das technisch beste (mit „Das bin ich“-Bonus). So fällt kein ästhetisch starkes Foto vorher heraus;
+  bewertete Bilder gehen bei der Wahl des besten Serienbilds vor.
 - **Gesamtwert:** 70 % KI-Urteil und 30 % Technik. Wirken die Mängel gewollt (Bewegungsunschärfe,
   Silhouette), zählt die Technik nur noch 10 %. Nach dem Gesamtwert sortieren Galerie und Serien.
   Der Hook geht nicht in den Gesamtwert ein; er bestimmt ab Etappe 4 das erste Bild eines Posts.
+- **Hashtags:** 3 bis 5 pro Bild.
 - **Absicherung:** Stürzt die GPU ab, merkt die App das beim nächsten Start und rechnet nur noch
   auf der CPU. In den Einstellungen lässt sich das zurücksetzen.
+
+**„Das bin ich“:** Bei der Analyse findet ML Kit Gesichter samt Augen und Mundwinkeln. Jedes
+Gesicht (ab 48 px, höchstens 6 pro Foto) wird daran auf 112 × 112 px ausgerichtet; MobileFaceNet
+(LiteRT, 4 MB, in der APK) macht daraus einen 128-Zahlen-Vektor. In den Einstellungen zeigt die App
+die häufigsten Gesichter, nach Person gruppiert (Kosinus ≥ 0,38 zum Gruppenmittel). Du tippst die
+Gruppen an, die du bist; der Mittelwert dieser Gesichter ist dein Profil. Fotos mit einem Gesicht
+mit Kosinus ≥ 0,33 zu deinem Profil gelten als „mit dir“ und bekommen beim Sortieren +1,5 Punkte
+(`AiScoring.ME_BONUS`). Der angezeigte Wert bleibt die reine Bildqualität. Gesichter und Profil
+verlassen nie das Gerät.
 
 ## Selbst bauen
 

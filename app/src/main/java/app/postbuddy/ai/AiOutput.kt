@@ -42,6 +42,9 @@ object AiPrompt {
     /** Erhöhen, wenn sich Prompt oder Auswertung ändern → Fotos werden neu bewertet. */
     const val VERSION = 1
 
+    /** Instagram und TikTok empfehlen 3–5 passende Hashtags statt vieler. */
+    const val MAX_HASHTAGS = 5
+
     const val SYSTEM = "You are an experienced photo editor and social media expert. You help a person choose " +
         "photos from their own camera roll to post on Instagram and TikTok. Judge honestly and use the full " +
         "1-10 scale: 5 is an average phone snapshot, 7 is good, 8 is clearly worth posting, 10 is exceptional. " +
@@ -60,7 +63,7 @@ object AiPrompt {
             "subject": what the photo shows, at most 12 words, in $lang
             "tags": 3 to 8 short lowercase keywords in English (scene, mood, subjects)
             "caption": an Instagram caption in $lang, 1 to 2 short sentences, natural and personal, no hashtags, at most one emoji
-            "hashtags": 5 to 10 relevant hashtags without the # sign, a mix of popular and specific ones
+            "hashtags": 3 to 5 relevant hashtags without the # sign, a mix of one popular and several specific ones
             "reason": one short sentence in $lang naming the main strength or weakness for posting
         """.trimIndent()
     }
@@ -114,7 +117,7 @@ object AiPrompt {
                 .map { it.trim().removePrefix("#").replace(" ", "") }
                 .filter { it.isNotEmpty() }
                 .distinctBy { it.lowercase() }
-                .take(12),
+                .take(MAX_HASHTAGS),
             reason = obj.text("reason").take(300),
         )
     }

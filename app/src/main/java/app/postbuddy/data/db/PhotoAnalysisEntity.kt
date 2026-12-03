@@ -74,6 +74,8 @@ data class PhotoAnalysisEntity(
      * gleich dem technischen Score. Galerie und Serien sortieren danach.
      */
     @ColumnInfo(name = "final_score", defaultValue = "-1") val finalScore: Float = -1f,
+    /** Du bist auf dem Foto ("Das bin ich") → Bonus beim Sortieren, siehe AiScoring.rankScore. */
+    @ColumnInfo(name = "has_me", defaultValue = "0") val hasMe: Boolean = false,
 
     /** Bild-Embedding (float32, L2-normalisiert) für Serien und später das Lernen. */
     val embedding: ByteArray,
@@ -97,6 +99,7 @@ data class AnalysisSummary(
     @ColumnInfo(name = "captured_at") val capturedAt: Long,
     @ColumnInfo(name = "technical_score") val technicalScore: Float,
     @ColumnInfo(name = "final_score") val finalScore: Float,
+    @ColumnInfo(name = "has_me") val hasMe: Boolean,
     val flags: Int,
     @ColumnInfo(name = "group_id") val groupId: Long,
     @ColumnInfo(name = "is_group_best") val isGroupBest: Boolean,
@@ -108,10 +111,13 @@ data class GroupingRow(
     @ColumnInfo(name = "photo_id") val photoId: Long,
     @ColumnInfo(name = "captured_at") val capturedAt: Long,
     @ColumnInfo(name = "final_score") val finalScore: Float,
+    @ColumnInfo(name = "has_me") val hasMe: Boolean,
     val embedding: ByteArray,
     @ColumnInfo(name = "group_id") val groupId: Long,
     @ColumnInfo(name = "is_group_best") val isGroupBest: Boolean,
     @ColumnInfo(name = "group_size") val groupSize: Int,
+    /** Hat ein gültiges KI-Urteil. */
+    val rated: Boolean,
 )
 
 /** Zähler für die Startseite. */

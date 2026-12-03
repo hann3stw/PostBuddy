@@ -25,6 +25,11 @@ object SeriesGrouper {
         val embedding: FloatArray,
         /** Qualität für die Wahl des besten Bildes der Gruppe. */
         val score: Float,
+        /**
+         * Von der KI bewertet. Bewertete Bilder gehen vor: Ihr Gesamtwert ist
+         * mit dem rein technischen Score unbewerteter Bilder nicht vergleichbar.
+         */
+        val rated: Boolean = false,
     )
 
     data class Assignment(
@@ -62,8 +67,13 @@ object SeriesGrouper {
         val groups = sorted.indices.groupBy(::find)
         val result = HashMap<Long, Assignment>(sorted.size)
         for (members in groups.values) {
-            // Bestes Bild: höchster Score; bei Gleichstand das frühere (stabil).
-            val best = members.maxWith(compareBy<Int> { sorted[it].score }.thenByDescending { sorted[it].capturedAt })
+            // Bestes Bild: KI-bewertet vor unbewertet, dann höchster Score;
+            // bei Gleichstand das frühere (stabil).
+            val best = members.maxWith(
+                compareBy<Int> { sorted[it].rated }
+                    .thenBy { sorted[it].score }
+                    .thenByDescending { sorted[it].capturedAt },
+            )
             val bestId = sorted[best].photoId
             for (m in members) {
                 result[sorted[m].photoId] = Assignment(bestId, m == best, members.size)

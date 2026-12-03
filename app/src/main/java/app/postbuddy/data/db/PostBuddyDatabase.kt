@@ -20,15 +20,17 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  *  2 – Etappe 2: technische Analyse, Embeddings, Serien
  *  3 – Kalibrierung: Kantenschärfe, Gesichtsbelichtung, Augen-Diagnose
  *  4 – Etappe 3: KI-Urteil (photo_ai), Gesamtwert (final_score)
+ *  5 – "Das bin ich": Gesichter (photo_face), has_me
  */
 @Database(
-    entities = [PhotoEntity::class, PhotoAnalysisEntity::class, PhotoAiEntity::class],
-    version = 4,
+    entities = [PhotoEntity::class, PhotoAnalysisEntity::class, PhotoAiEntity::class, PhotoFaceEntity::class],
+    version = 5,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
         AutoMigration(from = 2, to = 3),
         AutoMigration(from = 3, to = 4, spec = PostBuddyDatabase.Migration3To4::class),
+        AutoMigration(from = 4, to = 5),
     ],
 )
 abstract class PostBuddyDatabase : RoomDatabase() {
