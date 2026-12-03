@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Navigation -->
+    <string name="nav_home">Vorschläge</string>
+    <string name="nav_gallery">Galerie</string>
+    <string name="nav_settings">Einstellungen</string>
+
+    <!-- Ordner -->
+    <string name="folder_choose">Ordner wählen</string>
+    <string name="folder_change">Ordner ändern</string>
+    <string name="folder_onboarding_title">Wo speicherst du deine Fotos?</string>
+    <string name="folder_onboarding_body">Wähle den Ordner, in dem deine neuen Fotos landen. PostBuddy liest ihn nur: Deine Originale werden nie verändert oder gelöscht, und alles bleibt auf diesem Handy.</string>
+    <string name="folder_access_lost_title">Zugriff auf Ordner verloren</string>
+    <string name="folder_access_lost_body">Android gewährt keinen Zugriff mehr auf „%1$s“. Bitte wähle den Ordner erneut.</string>
+    <string name="folder_unknown">Unbekannter Ordner</string>
+    <string name="folder_none">Kein Ordner gewählt</string>
+
+    <!-- Start -->
+    <string name="home_status_title">Fotoordner</string>
+    <plurals name="home_photo_count">
+        <item quantity="one">%d Foto erkannt</item>
+        <item quantity="other">%d Fotos erkannt</item>
+    </plurals>
+    <string name="home_kind_breakdown">%1$d JPEG · %2$d HEIC · %3$d RAW</string>
+    <string name="home_last_scan">Zuletzt geprüft: %1$s</string>
+    <string name="home_never_scanned">Noch nicht geprüft</string>
+    <string name="home_scan_now">Jetzt prüfen</string>
+    <string name="home_scanning">Ordner wird geprüft …</string>
+    <plurals name="home_scanning_progress">
+        <item quantity="one">Ordner wird geprüft … %d Bild gefunden</item>
+        <item quantity="other">Ordner wird geprüft … %d Bilder gefunden</item>
+    </plurals>
+    <string name="home_scan_failed">Die letzte Prüfung ist fehlgeschlagen. Bitte prüfe den Ordnerzugriff.</string>
+    <string name="home_suggestions_title">Post-Vorschläge</string>
+    <string name="home_suggestions_empty">Sobald deine Fotos analysiert sind, erscheinen hier fertige Posts für Instagram und TikTok.</string>
+
+    <!-- Galerie -->
+    <string name="gallery_title">Galerie</string>
+    <string name="gallery_empty">Noch keine Fotos. Wähle einen Ordner in den Einstellungen oder auf dem Startbildschirm.</string>
+    <string name="gallery_raw_badge">RAW</string>
+
+    <!-- Einstellungen -->
+    <string name="settings_title">Einstellungen</string>
+    <string name="settings_section_folder">Fotoordner</string>
+    <string name="settings_include_subfolders">Unterordner einbeziehen</string>
+    <string name="settings_include_subfolders_desc">Auch Ordner innerhalb des gewählten Ordners prüfen.</string>
+    <string name="settings_section_battery">Akku</string>
+    <string name="settings_charging_only">Schwere Analyse nur beim Laden</string>
+    <string name="settings_charging_only_desc">Bildanalyse und Lernen laufen im Hintergrund nur, während das Handy lädt. Manuell starten kannst du sie jederzeit.</string>
+    <string name="settings_section_privacy">Datenschutz</string>
+    <string name="settings_privacy_body">PostBuddy arbeitet komplett offline. Fotos, Analysen und alles, was die App aus deinen Entscheidungen lernt, bleiben auf diesem Gerät. Nichts wird hochgeladen.</string>
+    <string name="settings_section_about">Über</string>
+    <string name="settings_version">Version %1$s</string>
+</resources>

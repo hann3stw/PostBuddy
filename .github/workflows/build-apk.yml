@@ -1,0 +1,104 @@
+# Baut bei jedem Push eine signierte APK und stellt sie als GitHub Release bereit.
+#
+#  - Push auf main        → normales Release  "v<version>"   (Link: /releases/latest/download/PostBuddy.apk)
+#  - Push auf ccr-* (Dev) → Pre-Release       "dev-<version>" (zum Testen vor dem Merge)
+#  - Manuell über "Run workflow" (z. B. nachdem die Secrets angelegt wurden)
+#
+# Benötigte Secrets (Einrichtung: docs/SIGNING.md):
+#   SIGNING_KEYSTORE_BASE64, SIGNING_KEYSTORE_PASSWORD, SIGNING_KEY_ALIAS, SIGNING_KEY_PASSWORD
+name: Build APK
+
+on:
+  push:
+    branches: [main, "ccr-*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write # zum Anlegen von Releases
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Signing-Secrets prüfen und Keystore entpacken
+        env:
+          KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: |
+          missing=""
+          [ -z "$KEYSTORE_B64" ] && missing="$missing SIGNING_KEYSTORE_BASE64"
+          [ -z "$KEYSTORE_PASSWORD" ] && missing="$missing SIGNING_KEYSTORE_PASSWORD"
+          [ -z "$KEY_ALIAS" ] && missing="$missing SIGNING_KEY_ALIAS"
+          [ -z "$KEY_PASSWORD" ] && missing="$missing SIGNING_KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error title=Signing-Secrets fehlen::Fehlende Secrets:$missing – Anleitung: docs/SIGNING.md. Danach den Workflow über 'Run workflow' erneut starten."
+            exit 1
+          fi
+          echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          echo "PB_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+
+      - name: Version bestimmen
+        id: version
+        run: |
+          base=$(grep '^postbuddy.versionBase=' gradle.properties | cut -d= -f2)
+          code=${{ github.run_number }}
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          echo "name=$base.$code" >> "$GITHUB_OUTPUT"
+
+      - name: Tests und Release-APK bauen
+        env:
+          PB_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
+          PB_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          PB_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon testReleaseUnitTest assembleRelease -PversionCode=${{ steps.version.outputs.code }}
+
+      - name: APK prüfen
+        run: |
+          apk=app/build/outputs/apk/release/app-release.apk
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$apksigner" verify --print-certs "$apk"
+          cp "$apk" PostBuddy.apk
+
+      - name: Release veröffentlichen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.name }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          short_sha=$(git rev-parse --short HEAD)
+          subject=$(git log -1 --pretty=%s)
+          notes="Build $VERSION aus \`$BRANCH\` ($short_sha): $subject"
+          if [ "$BRANCH" = "main" ]; then
+            gh release create "v$VERSION" PostBuddy.apk \
+              --target "$GITHUB_SHA" --title "PostBuddy $VERSION" --notes "$notes" --latest
+          else
+            gh release create "dev-$VERSION" PostBuddy.apk \
+              --target "$GITHUB_SHA" --title "PostBuddy $VERSION (Test-Build $BRANCH)" --notes "$notes" --prerelease
+          fi
+
+      - name: Alte Test-Builds aufräumen (die neuesten 5 bleiben)
+        if: github.ref_name != 'main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release list --limit 100 --json tagName,isPrerelease,createdAt \
+            --jq '[.[] | select(.isPrerelease and (.tagName | startswith("dev-")))] | sort_by(.createdAt) | reverse | .[5:] | .[].tagName' \
+          | while read -r tag; do
+              gh release delete "$tag" --yes --cleanup-tag || true
+            done

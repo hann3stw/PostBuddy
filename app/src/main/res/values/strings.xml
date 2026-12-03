@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">PostBuddy</string>
+
+    <!-- Navigation -->
+    <string name="nav_home">Suggestions</string>
+    <string name="nav_gallery">Gallery</string>
+    <string name="nav_settings">Settings</string>
+
+    <!-- Folder -->
+    <string name="folder_choose">Choose folder</string>
+    <string name="folder_change">Change folder</string>
+    <string name="folder_onboarding_title">Where do you save your photos?</string>
+    <string name="folder_onboarding_body">Pick the folder where your new photos end up. PostBuddy only reads it: your originals are never changed or deleted, and everything stays on this phone.</string>
+    <string name="folder_access_lost_title">Folder access lost</string>
+    <string name="folder_access_lost_body">Android no longer grants access to \"%1$s\". Please choose the folder again.</string>
+    <string name="folder_unknown">Unknown folder</string>
+    <string name="folder_none">No folder selected</string>
+
+    <!-- Home -->
+    <string name="home_status_title">Photo folder</string>
+    <plurals name="home_photo_count">
+        <item quantity="one">%d photo detected</item>
+        <item quantity="other">%d photos detected</item>
+    </plurals>
+    <string name="home_kind_breakdown">%1$d JPEG · %2$d HEIC · %3$d RAW</string>
+    <string name="home_last_scan">Last checked: %1$s</string>
+    <string name="home_never_scanned">Not checked yet</string>
+    <string name="home_scan_now">Check now</string>
+    <string name="home_scanning">Checking folder…</string>
+    <plurals name="home_scanning_progress">
+        <item quantity="one">Checking folder… %d image found</item>
+        <item quantity="other">Checking folder… %d images found</item>
+    </plurals>
+    <string name="home_scan_failed">Last check failed. Please check the folder access.</string>
+    <string name="home_suggestions_title">Post suggestions</string>
+    <string name="home_suggestions_empty">As soon as your photos have been analysed, ready-made posts for Instagram and TikTok will appear here.</string>
+
+    <!-- Gallery -->
+    <string name="gallery_title">Gallery</string>
+    <string name="gallery_empty">No photos yet. Choose a folder in the settings or on the start screen.</string>
+    <string name="gallery_raw_badge">RAW</string>
+
+    <!-- Settings -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_section_folder">Photo folder</string>
+    <string name="settings_include_subfolders">Include subfolders</string>
+    <string name="settings_include_subfolders_desc">Also check folders inside the selected folder.</string>
+    <string name="settings_section_battery">Battery</string>
+    <string name="settings_charging_only">Heavy analysis only while charging</string>
+    <string name="settings_charging_only_desc">Image analysis and learning run in the background only while the phone is charging. You can always start them manually.</string>
+    <string name="settings_section_privacy">Privacy</string>
+    <string name="settings_privacy_body">PostBuddy works completely offline. Photos, analyses and everything it learns from your decisions stay on this device. Nothing is uploaded.</string>
+    <string name="settings_section_about">About</string>
+    <string name="settings_version">Version %1$s</string>
+</resources>

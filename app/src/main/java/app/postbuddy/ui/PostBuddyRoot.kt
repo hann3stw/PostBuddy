@@ -1,0 +1,86 @@
+package app.postbuddy.ui
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import app.postbuddy.R
+import app.postbuddy.ui.gallery.GalleryScreen
+import app.postbuddy.ui.home.HomeScreen
+import app.postbuddy.ui.settings.SettingsScreen
+
+/** Die Hauptbereiche der App (untere Navigationsleiste). */
+private enum class TopLevel(val route: String, @StringRes val label: Int) {
+    Home("home", R.string.nav_home),
+    Gallery("gallery", R.string.nav_gallery),
+    Settings("settings", R.string.nav_settings),
+}
+
+@Composable
+private fun TopLevel.icon(): Painter = when (this) {
+    TopLevel.Home -> rememberVectorPainter(Icons.Filled.Home)
+    TopLevel.Gallery -> painterResource(R.drawable.ic_photo_library)
+    TopLevel.Settings -> rememberVectorPainter(Icons.Filled.Settings)
+}
+
+@Composable
+fun PostBuddyRoot() {
+    val navController = rememberNavController()
+    val backStack by navController.currentBackStackEntryAsState()
+    val currentRoute = backStack?.destination?.route
+
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        bottomBar = {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+                TopLevel.entries.forEach { item ->
+                    NavigationBarItem(
+                        selected = currentRoute == item.route,
+                        onClick = {
+                            navController.navigate(item.route) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        icon = { Icon(item.icon(), contentDescription = null) },
+                        label = { Text(stringResource(item.label)) },
+                        colors = NavigationBarItemDefaults.colors(
+                            indicatorColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        ),
+                    )
+                }
+            }
+        },
+    ) { padding ->
+        NavHost(
+            navController = navController,
+            startDestination = TopLevel.Home.route,
+            modifier = Modifier.padding(padding),
+        ) {
+            composable(TopLevel.Home.route) { HomeScreen() }
+            composable(TopLevel.Gallery.route) { GalleryScreen() }
+            composable(TopLevel.Settings.route) { SettingsScreen() }
+        }
+    }
+}

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="pb_background">#FF0E0E0F</color>
+    <color name="pb_icon_background">#FF141416</color>
+    <color name="pb_icon_foreground">#FFE8E3DA</color>
+    <color name="pb_icon_accent">#FFD9A55B</color>
+</resources>
