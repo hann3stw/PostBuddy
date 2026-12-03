@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!--
         Bewusst KEINE Speicher-Berechtigungen: Der Fotoordner wird über das
@@ -7,6 +8,12 @@
         allowBackup=false: Alle (späteren) Lerndaten bleiben lokal; Backups
         laufen nur über den expliziten Export in den Einstellungen.
     -->
+    <!-- Lange Bildanalyse als Vordergrund-Dienst ("lokale Dateiverarbeitung") -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- Fortschritts-Benachrichtigung der Analyse (Android 13+ fragt nach) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application
         android:name=".PostBuddyApp"
         android:allowBackup="false"
@@ -25,5 +32,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- WorkManager-Dienst für lange Jobs: Typ für Android 14+ festlegen -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
     </application>
 </manifest>

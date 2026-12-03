@@ -29,6 +29,16 @@ android {
         targetSdk = 36
         versionCode = buildNumber
         versionName = "$versionBase.$buildNumber"
+
+        // Nur 64-Bit-ARM (S24+ und praktisch alle aktuellen Handys). Spart viele
+        // MB, weil MediaPipe und ML Kit native Bibliotheken pro ABI mitbringen.
+        ndk { abiFilters += "arm64-v8a" }
+    }
+
+    androidResources {
+        // TFLite-Modelle werden per Memory-Mapping geladen und dürfen daher
+        // in der APK nicht komprimiert sein.
+        noCompress += "tflite"
     }
 
     signingConfigs {
@@ -106,6 +116,12 @@ dependencies {
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.documentfile)
     implementation(libs.coil.compose)
+    implementation(libs.androidx.exifinterface)
+
+    // On-Device-Bildanalyse (Etappe 2)
+    implementation(libs.mediapipe.tasks.vision) // Bild-Embeddings für Serien/Duplikate
+    implementation(libs.mlkit.face.detection) // Gesichter + Augen offen/zu (gebündelt, offline)
+    implementation(libs.kotlinx.coroutines.play.services) // Task.await() für ML Kit
 
     testImplementation(libs.junit)
 }

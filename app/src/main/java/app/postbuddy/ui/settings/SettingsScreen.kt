@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -15,6 +16,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -27,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.postbuddy.BuildConfig
 import app.postbuddy.R
+import app.postbuddy.data.settings.AppSettings
 import app.postbuddy.ui.common.PbCard
 import app.postbuddy.ui.common.SectionLabel
 import app.postbuddy.ui.common.appViewModel
@@ -36,6 +41,7 @@ import app.postbuddy.ui.common.rememberFolderPicker
 fun SettingsScreen(modifier: Modifier = Modifier) {
     val vm = appViewModel { SettingsViewModel(it) }
     val settings by vm.settings.collectAsStateWithLifecycle()
+    val counts by vm.analysisCounts.collectAsStateWithLifecycle()
     val pickFolder = rememberFolderPicker(vm::onFolderPicked)
     val s = settings ?: return
 
@@ -83,6 +89,53 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                 checked = s.includeSubfolders,
                 onCheckedChange = vm::setIncludeSubfolders,
             )
+        }
+
+        // --- Analyse --------------------------------------------------------
+        SectionLabel(stringResource(R.string.settings_section_analysis), Modifier.padding(top = 8.dp))
+        PbCard {
+            Text(stringResource(R.string.settings_analysis_window), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(2.dp))
+            Text(
+                stringResource(R.string.settings_analysis_window_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(12.dp))
+            val options = AppSettings.ANALYSIS_WINDOW_OPTIONS
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                options.forEachIndexed { index, days ->
+                    SegmentedButton(
+                        selected = s.analysisWindowDays == days,
+                        onClick = { vm.setAnalysisWindowDays(days) },
+                        shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                        icon = {},
+                    ) {
+                        Text(
+                            if (days == 0) {
+                                stringResource(R.string.settings_window_all)
+                            } else {
+                                stringResource(R.string.settings_window_days, days)
+                            },
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+            counts?.let { c ->
+                Spacer(Modifier.height(16.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                Spacer(Modifier.height(12.dp))
+                Text(
+                    stringResource(R.string.settings_analysis_stats, c.analyzed, c.skipped, c.failed),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (c.failed > 0) {
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedButton(onClick = vm::retryFailed) { Text(stringResource(R.string.settings_retry_failed)) }
+                }
+            }
         }
 
         // --- Akku -----------------------------------------------------------

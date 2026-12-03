@@ -74,6 +74,9 @@ class PhotoFolderRepository(
 
         val files = listImages(treeUri, current.includeSubfolders, onProgress)
         val now = System.currentTimeMillis()
+        // Erster Scan nach der Ordnerwahl = Altbestand (wird nur im
+        // eingestellten Zeitraum analysiert). Alles danach ist "neu".
+        val isInitialImport = current.lastScanAt == null
 
         var added = 0
         var changed = 0
@@ -96,8 +99,10 @@ class PhotoFolderRepository(
                         sizeBytes = f.sizeBytes,
                         lastModified = f.lastModified,
                         discoveredAt = now,
+                        initialImport = isInitialImport,
                     )
                     row.sizeBytes != f.sizeBytes || row.lastModified != f.lastModified -> {
+                        // Bearbeitet (z. B. in der Galerie-App) → neu analysieren.
                         photoDao.markChanged(row.id, f.sizeBytes, f.lastModified)
                         changed++
                     }

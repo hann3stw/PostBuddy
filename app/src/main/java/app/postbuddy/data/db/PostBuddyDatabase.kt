@@ -1,6 +1,7 @@
 package app.postbuddy.data.db
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -8,17 +9,23 @@ import androidx.room.RoomDatabase
 /**
  * Zentrale lokale Datenbank.
  *
- * Versionierung: Ab Etappe 2 kommen Tabellen hinzu (Analyse-Cache, Scores,
- * Entscheidungs-Log, Post-Historie). Jede Änderung bekommt eine echte
- * Migration, damit Lerndaten bei App-Updates nie verloren gehen.
+ * Jede Schemaänderung bekommt eine echte Migration (hier: automatische
+ * Room-Migrationen anhand der exportierten Schemas in app/schemas), damit
+ * Analyse- und Lerndaten bei App-Updates nie verloren gehen.
+ *
+ * Versionen:
+ *  1 – Etappe 1: Fotos
+ *  2 – Etappe 2: technische Analyse, Embeddings, Serien
  */
 @Database(
-    entities = [PhotoEntity::class],
-    version = 1,
+    entities = [PhotoEntity::class, PhotoAnalysisEntity::class],
+    version = 2,
     exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 abstract class PostBuddyDatabase : RoomDatabase() {
     abstract fun photoDao(): PhotoDao
+    abstract fun analysisDao(): AnalysisDao
 
     companion object {
         fun create(context: Context): PostBuddyDatabase =

@@ -5,6 +5,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.postbuddy.AppContainer
 import app.postbuddy.data.folder.ImageKind
+import app.postbuddy.data.db.AnalysisCounts
+import app.postbuddy.work.AnalysisRunState
 import app.postbuddy.work.ScanState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -28,6 +30,8 @@ data class HomeUiState(
     val rawCount: Int = 0,
     val lastScanAt: Long? = null,
     val scan: ScanState = ScanState.Idle,
+    val analysisCounts: AnalysisCounts = AnalysisCounts(0, 0, 0, 0, 0),
+    val analysis: AnalysisRunState = AnalysisRunState.Idle,
 ) {
     val photoCount get() = jpegCount + heicCount + rawCount
 }
@@ -37,12 +41,18 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     /** Wird erhöht, wenn die App wieder sichtbar wird (Berechtigung neu prüfen). */
     private val refreshTick = MutableStateFlow(0)
 
+    private val analysisInfo = combine(
+        container.analysisRepository.observeCounts(),
+        container.workScheduler.analysisState,
+    ) { counts, state -> counts to state }
+
     val uiState: StateFlow<HomeUiState> = combine(
         container.settingsRepository.settings,
         container.database.photoDao().observeKindCounts(),
         container.workScheduler.scanState,
+        analysisInfo,
         refreshTick,
-    ) { settings, counts, scan, _ ->
+    ) { settings, counts, scan, (analysisCounts, analysisState), _ ->
         val uri = settings.folderUri
         val folder = when {
             uri == null -> FolderStatus.NotSelected
@@ -57,6 +67,8 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
             rawCount = byKind[ImageKind.RAW] ?: 0,
             lastScanAt = settings.lastScanAt,
             scan = scan,
+            analysisCounts = analysisCounts,
+            analysis = analysisState,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
@@ -65,6 +77,9 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun scanNow() = viewModelScope.launch { container.workScheduler.requestScan() }
+
+    /** Analyse sofort starten, unabhängig vom Ladezustand. */
+    fun analyzeNow() = viewModelScope.launch { container.workScheduler.requestAnalysis(manual = true) }
 
     fun onResume() {
         refreshTick.value++

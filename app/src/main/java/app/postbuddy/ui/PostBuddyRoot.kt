@@ -20,14 +20,20 @@ import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import app.postbuddy.R
+import app.postbuddy.ui.detail.PhotoDetailScreen
 import app.postbuddy.ui.gallery.GalleryScreen
 import app.postbuddy.ui.home.HomeScreen
 import app.postbuddy.ui.settings.SettingsScreen
+
+private const val PHOTO_ROUTE = "photo/{photoId}"
+private fun photoRoute(id: Long) = "photo/$id"
 
 /** Die Hauptbereiche der App (untere Navigationsleiste). */
 private enum class TopLevel(val route: String, @StringRes val label: Int) {
@@ -48,11 +54,12 @@ fun PostBuddyRoot() {
     val navController = rememberNavController()
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
+    val showBottomBar = TopLevel.entries.any { it.route == currentRoute }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+            if (showBottomBar) NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
                 TopLevel.entries.forEach { item ->
                     NavigationBarItem(
                         selected = currentRoute == item.route,
@@ -79,8 +86,23 @@ fun PostBuddyRoot() {
             modifier = Modifier.padding(padding),
         ) {
             composable(TopLevel.Home.route) { HomeScreen() }
-            composable(TopLevel.Gallery.route) { GalleryScreen() }
+            composable(TopLevel.Gallery.route) {
+                GalleryScreen(onOpenPhoto = { id -> navController.navigate(photoRoute(id)) })
+            }
             composable(TopLevel.Settings.route) { SettingsScreen() }
+            composable(
+                route = PHOTO_ROUTE,
+                arguments = listOf(navArgument("photoId") { type = NavType.LongType }),
+            ) { entry ->
+                PhotoDetailScreen(
+                    photoId = entry.arguments?.getLong("photoId") ?: return@composable,
+                    onBack = { navController.popBackStack() },
+                    // Anderes Bild der Serie: aktuelle Detailansicht ersetzen statt stapeln.
+                    onOpenPhoto = { id ->
+                        navController.navigate(photoRoute(id)) { popUpTo(PHOTO_ROUTE) { inclusive = true } }
+                    },
+                )
+            }
         }
     }
 }

@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.postbuddy.AppContainer
+import app.postbuddy.data.db.AnalysisCounts
 import app.postbuddy.data.settings.AppSettings
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -27,6 +28,21 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun setHeavyWorkOnlyWhileCharging(value: Boolean) = viewModelScope.launch {
-        container.settingsRepository.setHeavyWorkOnlyWhileCharging(value)
+        container.folderCoordinator.setHeavyWorkOnlyWhileCharging(value)
+    }
+
+    val analysisCounts: StateFlow<AnalysisCounts?> = container.analysisRepository.observeCounts()
+        .map<AnalysisCounts, AnalysisCounts?> { it }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun setAnalysisWindowDays(days: Int) = viewModelScope.launch {
+        container.folderCoordinator.setAnalysisWindowDays(days)
+    }
+
+    /** Fehlgeschlagene Fotos zurück in die Warteschlange und Analyse anstoßen. */
+    fun retryFailed() = viewModelScope.launch {
+        if (container.analysisRepository.retryFailed() > 0) {
+            container.workScheduler.requestAnalysis(manual = true)
+        }
     }
 }

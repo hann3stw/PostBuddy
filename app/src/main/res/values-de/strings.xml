@@ -51,4 +51,71 @@
     <string name="settings_privacy_body">PostBuddy arbeitet komplett offline. Fotos, Analysen und alles, was die App aus deinen Entscheidungen lernt, bleiben auf diesem Gerät. Nichts wird hochgeladen.</string>
     <string name="settings_section_about">Über</string>
     <string name="settings_version">Version %1$s</string>
+
+    <!-- Analyse (Etappe 2) -->
+    <string name="analysis_title">Bildanalyse</string>
+    <string name="analysis_progress_count">%1$d von %2$d Fotos analysiert</string>
+    <string name="analysis_running">Analysiere … %1$d von %2$d</string>
+    <string name="analysis_starting">Analyse startet …</string>
+    <plurals name="analysis_waiting_charging">
+        <item quantity="one">Wartet aufs Ladegerät · %d Foto in der Warteschlange</item>
+        <item quantity="other">Wartet aufs Ladegerät · %d Fotos in der Warteschlange</item>
+    </plurals>
+    <plurals name="analysis_pending_idle">
+        <item quantity="one">%d Foto wartet auf die Analyse.</item>
+        <item quantity="other">%d Fotos warten auf die Analyse.</item>
+    </plurals>
+    <string name="analysis_all_done">Alle Fotos analysiert.</string>
+    <string name="analysis_failed">Analyse abgebrochen: %1$s</string>
+    <string name="analysis_start_now">Jetzt analysieren</string>
+    <plurals name="analysis_series_hidden">
+        <item quantity="one">%d Serienbild/Duplikat zusammengefasst</item>
+        <item quantity="other">%d Serienbilder/Duplikate zusammengefasst</item>
+    </plurals>
+    <string name="analysis_channel_name">Bildanalyse</string>
+    <string name="analysis_notification_title">PostBuddy analysiert Fotos</string>
+    <string name="analysis_notification_progress">%1$d von %2$d</string>
+    <string name="analysis_notification_stop">Stoppen</string>
+
+    <!-- Galerie -->
+    <string name="gallery_sort_newest">Neueste</string>
+    <string name="gallery_sort_best">Beste</string>
+
+    <!-- Detail -->
+    <string name="detail_back">Zurück</string>
+    <string name="detail_not_analyzed">Noch nicht analysiert.</string>
+    <string name="detail_skipped">Übersprungen: %1$s</string>
+    <string name="detail_failed">Analyse fehlgeschlagen: %1$s</string>
+    <string name="detail_technical_score">Technische Qualität</string>
+    <string name="detail_sharpness">Schärfe</string>
+    <string name="detail_exposure">Belichtung</string>
+    <string name="detail_noise">Rauscharm</string>
+    <plurals name="detail_faces">
+        <item quantity="one">%d Gesicht</item>
+        <item quantity="other">%d Gesichter</item>
+    </plurals>
+    <string name="detail_no_faces">Keine Gesichter</string>
+    <string name="detail_eyes_open">Augen offen</string>
+    <string name="detail_eyes_closed">Augen geschlossen</string>
+    <string name="detail_series_title">Serie · %1$d Bilder</string>
+    <string name="detail_best_in_series">Bestes</string>
+    <string name="detail_measurements">Messwerte</string>
+    <string name="detail_captured">Aufgenommen %1$s</string>
+
+    <!-- Kennzeichen -->
+    <string name="flag_blurry">Unscharf</string>
+    <string name="flag_overexposed">Überbelichtet</string>
+    <string name="flag_underexposed">Unterbelichtet</string>
+    <string name="flag_noisy">Verrauscht</string>
+    <string name="flag_eyes_closed">Augen zu</string>
+    <string name="flag_raw_preview">RAW-Vorschau</string>
+
+    <!-- Einstellungen: Analyse -->
+    <string name="settings_section_analysis">Analyse</string>
+    <string name="settings_analysis_window">Vorhandene Fotos analysieren</string>
+    <string name="settings_analysis_window_desc">Neue Fotos werden immer analysiert. Ältere nur aus diesem Zeitraum.</string>
+    <string name="settings_window_days">%d Tage</string>
+    <string name="settings_window_all">Alle</string>
+    <string name="settings_analysis_stats">%1$d analysiert · %2$d übersprungen · %3$d fehlgeschlagen</string>
+    <string name="settings_retry_failed">Fehlgeschlagene erneut versuchen</string>
 </resources>

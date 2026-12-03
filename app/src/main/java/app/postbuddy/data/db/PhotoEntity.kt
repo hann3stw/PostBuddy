@@ -36,6 +36,15 @@ data class PhotoEntity(
      * (spätere Etappen) erhalten bleiben.
      */
     @ColumnInfo(name = "missing") val missing: Boolean = false,
+    /**
+     * true = beim ersten Scan nach der Ordnerwahl gefunden (Altbestand).
+     * Altbestand wird nur im eingestellten Zeitraum analysiert, neue Fotos immer.
+     * Der SQL-Standardwert 1 gilt nur für die Migration: Alle vor Etappe 2
+     * gefundenen Fotos sind Altbestand.
+     */
+    @ColumnInfo(name = "initial_import", defaultValue = "1") val initialImport: Boolean = false,
+    /** Fehlermeldung der letzten fehlgeschlagenen Analyse (zur Diagnose). */
+    @ColumnInfo(name = "analysis_error") val analysisError: String? = null,
 )
 
 /** Schlanke Projektion für den Abgleich beim Scan. */

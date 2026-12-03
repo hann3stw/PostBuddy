@@ -26,9 +26,12 @@ import app.postbuddy.PostBuddyApp
  * ein DI-Framework.
  */
 @Composable
-inline fun <reified VM : ViewModel> appViewModel(crossinline create: (AppContainer) -> VM): VM {
+inline fun <reified VM : ViewModel> appViewModel(
+    key: String? = null,
+    crossinline create: (AppContainer) -> VM,
+): VM {
     val app = LocalContext.current.applicationContext as PostBuddyApp
-    return viewModel(factory = viewModelFactory { initializer { create(app.container) } })
+    return viewModel(key = key, factory = viewModelFactory { initializer { create(app.container) } })
 }
 
 /**

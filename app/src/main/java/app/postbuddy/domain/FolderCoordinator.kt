@@ -6,8 +6,8 @@ import app.postbuddy.data.settings.SettingsRepository
 import app.postbuddy.work.WorkScheduler
 
 /**
- * Verbindet Ordnerauswahl, Einstellungen und Hintergrund-Jobs, damit die
- * ViewModels diese Abläufe nicht duplizieren.
+ * Verbindet Ordnerauswahl, Einstellungen und Hintergrund-Jobs (Scan und
+ * Analyse), damit die ViewModels diese Abläufe nicht duplizieren.
  */
 class FolderCoordinator(
     private val settings: SettingsRepository,
@@ -32,5 +32,17 @@ class FolderCoordinator(
     suspend fun setIncludeSubfolders(value: Boolean) {
         settings.setIncludeSubfolders(value)
         scheduler.requestScan()
+    }
+
+    /** Anderer Zeitraum für den Altbestand → evtl. kommen Fotos in die Warteschlange. */
+    suspend fun setAnalysisWindowDays(days: Int) {
+        settings.setAnalysisWindowDays(days)
+        scheduler.requestAnalysis(manual = false)
+    }
+
+    /** Akku-Einstellung geändert → wartenden Analyse-Job mit neuer Bedingung einplanen. */
+    suspend fun setHeavyWorkOnlyWhileCharging(value: Boolean) {
+        settings.setHeavyWorkOnlyWhileCharging(value)
+        scheduler.requestAnalysis(manual = false)
     }
 }

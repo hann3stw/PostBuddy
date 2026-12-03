@@ -22,6 +22,11 @@ class FolderScanWorker(context: Context, params: WorkerParameters) : CoroutineWo
                 setProgress(workDataOf(KEY_FOUND to found))
             }
             Log.i(TAG, "Scan fertig: $result")
+            // Gibt es etwas zu analysieren, die Analyse einplanen (je nach
+            // Einstellung sofort oder beim nächsten Laden).
+            if (container.analysisRepository.countPending() > 0) {
+                container.workScheduler.requestAnalysis(manual = false)
+            }
             Result.success(workDataOf(KEY_FOUND to result.found, KEY_ADDED to result.added))
         } catch (e: FolderAccessException) {
             // Kein Ordner oder Berechtigung entzogen: Wiederholen bringt nichts.

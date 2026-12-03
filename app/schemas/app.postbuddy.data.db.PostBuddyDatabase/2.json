@@ -1,0 +1,338 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 2,
+    "identityHash": "b72fc2fa8412b5ccda8ed63a2c413910",
+    "entities": [
+      {
+        "tableName": "photos",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `document_uri` TEXT NOT NULL, `display_name` TEXT NOT NULL, `mime_type` TEXT NOT NULL, `kind` TEXT NOT NULL, `size_bytes` INTEGER NOT NULL, `last_modified` INTEGER NOT NULL, `discovered_at` INTEGER NOT NULL, `analysis_state` TEXT NOT NULL, `missing` INTEGER NOT NULL, `initial_import` INTEGER NOT NULL DEFAULT 1, `analysis_error` TEXT)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "documentUri",
+            "columnName": "document_uri",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "displayName",
+            "columnName": "display_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mimeType",
+            "columnName": "mime_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sizeBytes",
+            "columnName": "size_bytes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastModified",
+            "columnName": "last_modified",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "discoveredAt",
+            "columnName": "discovered_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "analysisState",
+            "columnName": "analysis_state",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "missing",
+            "columnName": "missing",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "initialImport",
+            "columnName": "initial_import",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
+          },
+          {
+            "fieldPath": "analysisError",
+            "columnName": "analysis_error",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_photos_document_uri",
+            "unique": true,
+            "columnNames": [
+              "document_uri"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_photos_document_uri` ON `${TABLE_NAME}` (`document_uri`)"
+          }
+        ]
+      },
+      {
+        "tableName": "photo_analysis",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`photo_id` INTEGER NOT NULL, `analyzed_at` INTEGER NOT NULL, `analyzer_version` INTEGER NOT NULL, `scoring_version` INTEGER NOT NULL, `captured_at` INTEGER NOT NULL, `width` INTEGER NOT NULL, `height` INTEGER NOT NULL, `sharpness_raw` REAL NOT NULL, `sharpness_global_raw` REAL NOT NULL, `highlights_clipped` REAL NOT NULL, `shadows_crushed` REAL NOT NULL, `mean_luma` REAL NOT NULL, `noise_sigma` REAL NOT NULL, `mean_r` REAL NOT NULL, `mean_g` REAL NOT NULL, `mean_b` REAL NOT NULL, `mean_saturation` REAL NOT NULL, `face_count` INTEGER NOT NULL, `closed_eyes_count` INTEGER NOT NULL, `max_smile` REAL, `largest_face_area` REAL NOT NULL, `from_raw_preview` INTEGER NOT NULL, `sharpness_score` REAL NOT NULL, `exposure_score` REAL NOT NULL, `noise_score` REAL NOT NULL, `technical_score` REAL NOT NULL, `flags` INTEGER NOT NULL, `embedding` BLOB NOT NULL, `group_id` INTEGER NOT NULL, `is_group_best` INTEGER NOT NULL, `group_size` INTEGER NOT NULL, PRIMARY KEY(`photo_id`), FOREIGN KEY(`photo_id`) REFERENCES `photos`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "photoId",
+            "columnName": "photo_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "analyzedAt",
+            "columnName": "analyzed_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "analyzerVersion",
+            "columnName": "analyzer_version",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "scoringVersion",
+            "columnName": "scoring_version",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "capturedAt",
+            "columnName": "captured_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "width",
+            "columnName": "width",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "height",
+            "columnName": "height",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sharpnessRaw",
+            "columnName": "sharpness_raw",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sharpnessGlobalRaw",
+            "columnName": "sharpness_global_raw",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "highlightsClipped",
+            "columnName": "highlights_clipped",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "shadowsCrushed",
+            "columnName": "shadows_crushed",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "meanLuma",
+            "columnName": "mean_luma",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "noiseSigma",
+            "columnName": "noise_sigma",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "meanR",
+            "columnName": "mean_r",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "meanG",
+            "columnName": "mean_g",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "meanB",
+            "columnName": "mean_b",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "meanSaturation",
+            "columnName": "mean_saturation",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "faceCount",
+            "columnName": "face_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "closedEyesCount",
+            "columnName": "closed_eyes_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "maxSmile",
+            "columnName": "max_smile",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "largestFaceArea",
+            "columnName": "largest_face_area",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fromRawPreview",
+            "columnName": "from_raw_preview",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sharpnessScore",
+            "columnName": "sharpness_score",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "exposureScore",
+            "columnName": "exposure_score",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "noiseScore",
+            "columnName": "noise_score",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "technicalScore",
+            "columnName": "technical_score",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "flags",
+            "columnName": "flags",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "embedding",
+            "columnName": "embedding",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "groupId",
+            "columnName": "group_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isGroupBest",
+            "columnName": "is_group_best",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "groupSize",
+            "columnName": "group_size",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "photo_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_photo_analysis_group_id",
+            "unique": false,
+            "columnNames": [
+              "group_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_photo_analysis_group_id` ON `${TABLE_NAME}` (`group_id`)"
+          },
+          {
+            "name": "index_photo_analysis_captured_at",
+            "unique": false,
+            "columnNames": [
+              "captured_at"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_photo_analysis_captured_at` ON `${TABLE_NAME}` (`captured_at`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "photos",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "photo_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'b72fc2fa8412b5ccda8ed63a2c413910')"
+    ]
+  }
+}

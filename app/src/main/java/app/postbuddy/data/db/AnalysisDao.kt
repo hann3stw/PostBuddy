@@ -1,0 +1,111 @@
+package app.postbuddy.data.db
+
+import androidx.room.Dao
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+/** Bedingung "Foto soll analysiert werden" – an mehreren Stellen identisch. */
+private const val ELIGIBLE = "(p.initial_import = 0 OR p.last_modified >= :cutoff)"
+
+private const val SUMMARY_COLUMNS =
+    "a.photo_id AS a_photo_id, a.captured_at AS a_captured_at, a.technical_score AS a_technical_score, " +
+        "a.flags AS a_flags, a.group_id AS a_group_id, a.is_group_best AS a_is_group_best, " +
+        "a.group_size AS a_group_size"
+
+@Dao
+interface AnalysisDao {
+
+    // --- Warteschlange --------------------------------------------------------
+
+    @Query(
+        "SELECT p.* FROM photos p WHERE p.missing = 0 AND p.analysis_state = 'PENDING' AND $ELIGIBLE " +
+            "ORDER BY p.last_modified DESC LIMIT :limit",
+    )
+    suspend fun nextPending(cutoff: Long, limit: Int): List<PhotoEntity>
+
+    @Query("SELECT COUNT(*) FROM photos p WHERE p.missing = 0 AND p.analysis_state = 'PENDING' AND $ELIGIBLE")
+    suspend fun countPending(cutoff: Long): Int
+
+    @Query(
+        "SELECT " +
+            "COUNT(CASE WHEN p.analysis_state = 'DONE' THEN 1 END) AS analyzed, " +
+            "COUNT(CASE WHEN p.analysis_state = 'PENDING' AND $ELIGIBLE THEN 1 END) AS pending, " +
+            "COUNT(CASE WHEN p.analysis_state = 'FAILED' THEN 1 END) AS failed, " +
+            "COUNT(CASE WHEN p.analysis_state = 'SKIPPED' THEN 1 END) AS skipped, " +
+            "(SELECT COUNT(*) FROM photo_analysis a JOIN photos q ON q.id = a.photo_id " +
+            " WHERE a.is_group_best = 0 AND q.missing = 0) AS hidden_in_series " +
+            "FROM photos p WHERE p.missing = 0",
+    )
+    fun observeCounts(cutoff: Long): Flow<AnalysisCounts>
+
+    // --- Ergebnisse schreiben -------------------------------------------------
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(analysis: PhotoAnalysisEntity)
+
+    @Query("UPDATE photos SET analysis_state = :state, analysis_error = :error WHERE id = :photoId")
+    suspend fun setState(photoId: Long, state: AnalysisState, error: String?)
+
+    @Query("UPDATE photos SET analysis_state = 'PENDING', analysis_error = NULL WHERE analysis_state = 'FAILED'")
+    suspend fun retryFailed(): Int
+
+    // --- Neu-Bewertung bei geänderten Regeln ----------------------------------
+
+    @Query("SELECT COUNT(*) FROM photo_analysis WHERE scoring_version < :version")
+    suspend fun countOutdatedScores(version: Int): Int
+
+    @Query("SELECT * FROM photo_analysis WHERE scoring_version < :version LIMIT :limit")
+    suspend fun outdatedScores(version: Int, limit: Int): List<PhotoAnalysisEntity>
+
+    @Query(
+        "UPDATE photo_analysis SET sharpness_score = :sharp, exposure_score = :exposure, " +
+            "noise_score = :noise, technical_score = :total, flags = :flags, scoring_version = :version " +
+            "WHERE photo_id = :photoId",
+    )
+    suspend fun updateScores(
+        photoId: Long, sharp: Float, exposure: Float, noise: Float, total: Float, flags: Int, version: Int,
+    )
+
+    // --- Serien -----------------------------------------------------------------
+
+    @Query(
+        "SELECT a.photo_id, a.captured_at, a.technical_score, a.embedding, a.group_id, a.is_group_best, " +
+            "a.group_size FROM photo_analysis a JOIN photos p ON p.id = a.photo_id WHERE p.missing = 0",
+    )
+    suspend fun groupingRows(): List<GroupingRow>
+
+    @Query(
+        "UPDATE photo_analysis SET group_id = :groupId, is_group_best = :isBest, group_size = :size " +
+            "WHERE photo_id = :photoId",
+    )
+    suspend fun setGroup(photoId: Long, groupId: Long, isBest: Boolean, size: Int)
+
+    // --- Anzeige ----------------------------------------------------------------
+
+    /**
+     * Galerie: pro Serie nur das beste Bild; noch nicht analysierte Fotos
+     * erscheinen einzeln. [sortByScore] = beste zuerst, sonst neueste zuerst.
+     */
+    @Query(
+        "SELECT p.*, $SUMMARY_COLUMNS FROM photos p LEFT JOIN photo_analysis a ON a.photo_id = p.id " +
+            "WHERE p.missing = 0 AND (a.photo_id IS NULL OR a.is_group_best = 1) " +
+            "ORDER BY CASE WHEN :sortByScore THEN COALESCE(a.technical_score, -1) END DESC, " +
+            "COALESCE(a.captured_at, p.last_modified) DESC",
+    )
+    fun observeGallery(sortByScore: Boolean): Flow<List<PhotoWithAnalysis>>
+
+    @Query("SELECT * FROM photos WHERE id = :photoId")
+    fun observePhoto(photoId: Long): Flow<PhotoEntity?>
+
+    @Query("SELECT * FROM photo_analysis WHERE photo_id = :photoId")
+    fun observeAnalysis(photoId: Long): Flow<PhotoAnalysisEntity?>
+
+    /** Alle Bilder einer Serie, bestes zuerst. */
+    @Query(
+        "SELECT p.*, $SUMMARY_COLUMNS FROM photo_analysis a JOIN photos p ON p.id = a.photo_id " +
+            "WHERE a.group_id = :groupId AND p.missing = 0 ORDER BY a.is_group_best DESC, a.technical_score DESC",
+    )
+    fun observeSeries(groupId: Long): Flow<List<PhotoWithAnalysis>>
+}

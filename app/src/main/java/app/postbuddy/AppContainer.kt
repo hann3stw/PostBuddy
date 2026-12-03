@@ -1,6 +1,7 @@
 package app.postbuddy
 
 import android.content.Context
+import app.postbuddy.analysis.AnalysisRepository
 import app.postbuddy.data.db.PostBuddyDatabase
 import app.postbuddy.data.folder.PhotoFolderRepository
 import app.postbuddy.data.settings.SettingsRepository
@@ -20,7 +21,8 @@ class AppContainer(context: Context) {
     val folderRepository: PhotoFolderRepository by lazy {
         PhotoFolderRepository(appContext, settingsRepository, database)
     }
-    val workScheduler: WorkScheduler by lazy { WorkScheduler(appContext) }
+    val workScheduler: WorkScheduler by lazy { WorkScheduler(appContext, settingsRepository) }
+    val analysisRepository: AnalysisRepository by lazy { AnalysisRepository(database, settingsRepository) }
     val folderCoordinator: FolderCoordinator by lazy {
         FolderCoordinator(settingsRepository, folderRepository, workScheduler)
     }

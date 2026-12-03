@@ -66,7 +66,10 @@ fun HomeScreen(modifier: Modifier = Modifier) {
             FolderStatus.Loading -> Unit
             FolderStatus.NotSelected -> OnboardingCard(onChoose = pickFolder)
             is FolderStatus.AccessLost -> AccessLostCard(folder.name, onChoose = pickFolder)
-            is FolderStatus.Ready -> FolderStatusCard(folder.name, state, onScan = vm::scanNow)
+            is FolderStatus.Ready -> {
+                FolderStatusCard(folder.name, state, onScan = vm::scanNow)
+                AnalysisCard(state.analysisCounts, state.analysis, onAnalyzeNow = vm::analyzeNow)
+            }
         }
 
         if (state.folder is FolderStatus.Ready) {

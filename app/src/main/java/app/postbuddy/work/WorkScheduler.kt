@@ -2,6 +2,7 @@ package app.postbuddy.work
 
 import android.content.Context
 import android.provider.MediaStore
+import app.postbuddy.data.settings.SettingsRepository
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
@@ -21,6 +22,17 @@ sealed interface ScanState {
     data object Failed : ScanState
 }
 
+/** Zustand der Bildanalyse für die Oberfläche. */
+sealed interface AnalysisRunState {
+    data object Idle : AnalysisRunState
+    /** Eingeplant, wartet aber aufs Ladegerät (Akku-Einstellung). */
+    data object WaitingForCharging : AnalysisRunState
+    /** total = 0, solange der Job gerade startet. */
+    data class Running(val done: Int, val total: Int) : AnalysisRunState
+    /** Letzter Lauf ist mit einem Fehler abgebrochen (Meldung zur Diagnose). */
+    data class Failed(val message: String) : AnalysisRunState
+}
+
 /**
  * Plant alle Hintergrund-Jobs. Neue Fotos werden auf drei Wegen erkannt:
  *
@@ -29,8 +41,11 @@ sealed interface ScanState {
  * 2. **Periodischer Scan** (stündlich): Sicherheitsnetz, falls ein Ordner
  *    nicht im MediaStore indiziert ist (z. B. manche SD-Karten/Cloud-Ordner).
  * 3. **App-Start / manuell**: "Jetzt prüfen".
+ *
+ * Danach folgt die schwere Bildanalyse ([AnalysisWorker]): automatisch nur
+ * beim Laden (einstellbar) oder sofort per "Jetzt analysieren".
  */
-class WorkScheduler(context: Context) {
+class WorkScheduler(context: Context, private val settings: SettingsRepository) {
 
     private val workManager = WorkManager.getInstance(context)
 
@@ -45,6 +60,53 @@ class WorkScheduler(context: Context) {
             infos.any { it.state == WorkInfo.State.FAILED } -> ScanState.Failed
             else -> ScanState.Idle
         }
+    }
+
+    val analysisState: Flow<AnalysisRunState> = workManager.getWorkInfosForUniqueWorkFlow(ANALYSIS).map { infos ->
+        val running = infos.firstOrNull { it.state == WorkInfo.State.RUNNING }
+        val waiting = infos.filter { it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.BLOCKED }
+        when {
+            running != null -> AnalysisRunState.Running(
+                running.progress.getInt(AnalysisWorker.KEY_DONE, 0),
+                running.progress.getInt(AnalysisWorker.KEY_TOTAL, 0),
+            )
+            waiting.any { !it.constraints.requiresCharging() } -> AnalysisRunState.Running(0, 0)
+            waiting.isNotEmpty() -> AnalysisRunState.WaitingForCharging
+            else -> infos.firstOrNull { it.state == WorkInfo.State.FAILED }
+                ?.let { AnalysisRunState.Failed(it.outputData.getString(AnalysisWorker.KEY_ERROR) ?: "?") }
+                ?: AnalysisRunState.Idle
+        }
+    }
+
+    /**
+     * Plant die Bildanalyse ein.
+     *
+     * @param manual true = vom Nutzer angestoßen → startet sofort, unabhängig
+     *   vom Ladezustand. false = automatisch → je nach Einstellung erst beim Laden.
+     */
+    suspend fun requestAnalysis(manual: Boolean) {
+        val chargingOnly = !manual && settings.current().heavyWorkOnlyWhileCharging
+        val infos = workManager.getWorkInfosForUniqueWorkFlow(ANALYSIS).first()
+        val running = infos.any { it.state == WorkInfo.State.RUNNING }
+        val waiting = infos.filter { it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.BLOCKED }
+
+        // Ein wartender Job ohne Lade-Bedingung erfüllt jede Anfrage; einer mit
+        // Lade-Bedingung nur Anfragen, die ebenfalls aufs Laden warten dürfen.
+        if (waiting.any { !it.constraints.requiresCharging() || chargingOnly }) return
+        // Der laufende Job arbeitet die Warteschlange ohnehin komplett ab.
+        if (manual && running) return
+
+        waiting.forEach { workManager.cancelWorkById(it.id) }
+        val request = OneTimeWorkRequestBuilder<AnalysisWorker>()
+            .setConstraints(Constraints.Builder().setRequiresCharging(chargingOnly).build())
+            .build()
+        workManager.enqueueUniqueWork(
+            ANALYSIS,
+            // Läuft einer, hinten anhängen (fängt Fotos ab, die kurz vor dessen
+            // Ende kamen); sonst neu starten.
+            if (running) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.REPLACE,
+            request,
+        )
     }
 
     /**
@@ -96,5 +158,6 @@ class WorkScheduler(context: Context) {
         const val SCAN_NOW = "scan-now"
         const val SCAN_PERIODIC = "scan-periodic"
         const val MEDIA_TRIGGER = "media-trigger"
+        const val ANALYSIS = "analysis"
     }
 }

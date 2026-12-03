@@ -53,4 +53,71 @@
     <string name="settings_privacy_body">PostBuddy works completely offline. Photos, analyses and everything it learns from your decisions stay on this device. Nothing is uploaded.</string>
     <string name="settings_section_about">About</string>
     <string name="settings_version">Version %1$s</string>
+
+    <!-- Analyse (Etappe 2) -->
+    <string name="analysis_title">Image analysis</string>
+    <string name="analysis_progress_count">%1$d of %2$d photos analysed</string>
+    <string name="analysis_running">Analysing… %1$d of %2$d</string>
+    <string name="analysis_starting">Starting analysis…</string>
+    <plurals name="analysis_waiting_charging">
+        <item quantity="one">Waiting for the charger · %d photo queued</item>
+        <item quantity="other">Waiting for the charger · %d photos queued</item>
+    </plurals>
+    <plurals name="analysis_pending_idle">
+        <item quantity="one">%d photo is waiting to be analysed.</item>
+        <item quantity="other">%d photos are waiting to be analysed.</item>
+    </plurals>
+    <string name="analysis_all_done">All photos analysed.</string>
+    <string name="analysis_failed">Analysis stopped: %1$s</string>
+    <string name="analysis_start_now">Analyse now</string>
+    <plurals name="analysis_series_hidden">
+        <item quantity="one">%d burst/duplicate shot grouped</item>
+        <item quantity="other">%d burst/duplicate shots grouped</item>
+    </plurals>
+    <string name="analysis_channel_name">Image analysis</string>
+    <string name="analysis_notification_title">PostBuddy is analysing photos</string>
+    <string name="analysis_notification_progress">%1$d of %2$d</string>
+    <string name="analysis_notification_stop">Stop</string>
+
+    <!-- Galerie -->
+    <string name="gallery_sort_newest">Newest</string>
+    <string name="gallery_sort_best">Best</string>
+
+    <!-- Detail -->
+    <string name="detail_back">Back</string>
+    <string name="detail_not_analyzed">Not analysed yet.</string>
+    <string name="detail_skipped">Skipped: %1$s</string>
+    <string name="detail_failed">Analysis failed: %1$s</string>
+    <string name="detail_technical_score">Technical quality</string>
+    <string name="detail_sharpness">Sharpness</string>
+    <string name="detail_exposure">Exposure</string>
+    <string name="detail_noise">Low noise</string>
+    <plurals name="detail_faces">
+        <item quantity="one">%d face</item>
+        <item quantity="other">%d faces</item>
+    </plurals>
+    <string name="detail_no_faces">No faces</string>
+    <string name="detail_eyes_open">eyes open</string>
+    <string name="detail_eyes_closed">eyes closed</string>
+    <string name="detail_series_title">Series · %1$d photos</string>
+    <string name="detail_best_in_series">Best</string>
+    <string name="detail_measurements">Measurements</string>
+    <string name="detail_captured">Taken %1$s</string>
+
+    <!-- Flags -->
+    <string name="flag_blurry">Blurry</string>
+    <string name="flag_overexposed">Overexposed</string>
+    <string name="flag_underexposed">Underexposed</string>
+    <string name="flag_noisy">Noisy</string>
+    <string name="flag_eyes_closed">Eyes closed</string>
+    <string name="flag_raw_preview">RAW preview</string>
+
+    <!-- Einstellungen: Analyse -->
+    <string name="settings_section_analysis">Analysis</string>
+    <string name="settings_analysis_window">Analyse existing photos</string>
+    <string name="settings_analysis_window_desc">New photos are always analysed. Older photos only from this period.</string>
+    <string name="settings_window_days">%d days</string>
+    <string name="settings_window_all">All</string>
+    <string name="settings_analysis_stats">%1$d analysed · %2$d skipped · %3$d failed</string>
+    <string name="settings_retry_failed">Retry failed photos</string>
 </resources>
