@@ -16,6 +16,9 @@ private const val RANK = "(a.final_score + a.has_me * ${AiScoring.ME_BONUS})"
 private const val SUMMARY_COLUMNS =
     "a.photo_id AS a_photo_id, a.captured_at AS a_captured_at, a.technical_score AS a_technical_score, " +
         "a.final_score AS a_final_score, a.has_me AS a_has_me, " +
+        // NULL statt 0 ohne Analyse, sonst würde Room ein leeres AnalysisSummary bauen.
+        "CASE WHEN a.photo_id IS NULL THEN NULL ELSE " +
+        "EXISTS(SELECT 1 FROM photo_ai r WHERE r.photo_id = a.photo_id AND r.ok = 1) END AS a_rated, " +
         "a.flags AS a_flags, a.group_id AS a_group_id, a.is_group_best AS a_is_group_best, " +
         "a.group_size AS a_group_size"
 

@@ -100,6 +100,8 @@ data class AnalysisSummary(
     @ColumnInfo(name = "technical_score") val technicalScore: Float,
     @ColumnInfo(name = "final_score") val finalScore: Float,
     @ColumnInfo(name = "has_me") val hasMe: Boolean,
+    /** Hat ein gültiges KI-Urteil; sonst ist [finalScore] nur die Technik-Note. */
+    val rated: Boolean,
     val flags: Int,
     @ColumnInfo(name = "group_id") val groupId: Long,
     @ColumnInfo(name = "is_group_best") val isGroupBest: Boolean,

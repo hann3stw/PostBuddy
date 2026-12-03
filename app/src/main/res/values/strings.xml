@@ -208,4 +208,5 @@
     <string name="detail_ai_none_waiting">Waiting for AI rating – runs during the next analysis (while charging or via “Analyse now”).</string>
     <string name="detail_ai_none_no_model">No AI rating: the AI model is not installed yet (Settings → AI rating).</string>
     <string name="detail_ai_none_disabled">No AI rating: AI rating is switched off in Settings.</string>
+    <string name="detail_series_technical">Technical %1$s</string>
 </resources>

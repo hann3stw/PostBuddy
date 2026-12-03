@@ -206,4 +206,5 @@
     <string name="detail_ai_none_waiting">Wartet auf KI-Bewertung – läuft bei der nächsten Analyse (beim Laden oder über „Jetzt analysieren“).</string>
     <string name="detail_ai_none_no_model">Keine KI-Bewertung: Das KI-Modell ist noch nicht installiert (Einstellungen → KI-Bewertung).</string>
     <string name="detail_ai_none_disabled">Keine KI-Bewertung: Die KI-Bewertung ist in den Einstellungen ausgeschaltet.</string>
+    <string name="detail_series_technical">Technik %1$s</string>
 </resources>

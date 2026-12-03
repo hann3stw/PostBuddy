@@ -363,6 +363,8 @@ private fun SeriesStrip(series: List<PhotoWithAnalysis>, currentId: Long, onOpen
                         text = when {
                             a == null -> ""
                             a.isGroupBest -> "${formatScore(a.finalScore)} · ${stringResource(R.string.detail_best_in_series)}"
+                            // Ohne KI-Urteil ist der Wert nur die Technik-Note – so kennzeichnen.
+                            !a.rated -> stringResource(R.string.detail_series_technical, formatScore(a.finalScore))
                             else -> formatScore(a.finalScore)
                         },
                         style = MaterialTheme.typography.labelSmall,
