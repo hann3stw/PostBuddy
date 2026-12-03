@@ -69,6 +69,11 @@ data class PhotoAnalysisEntity(
     @ColumnInfo(name = "technical_score") val technicalScore: Float,
     /** Bitmaske aus [app.postbuddy.analysis.TechFlags]. */
     val flags: Int,
+    /**
+     * Gesamtwert 0..1: Technik + KI-Urteil (siehe AiScoring); ohne KI-Urteil
+     * gleich dem technischen Score. Galerie und Serien sortieren danach.
+     */
+    @ColumnInfo(name = "final_score", defaultValue = "-1") val finalScore: Float = -1f,
 
     /** Bild-Embedding (float32, L2-normalisiert) für Serien und später das Lernen. */
     val embedding: ByteArray,
@@ -91,6 +96,7 @@ data class AnalysisSummary(
     @ColumnInfo(name = "photo_id") val photoId: Long,
     @ColumnInfo(name = "captured_at") val capturedAt: Long,
     @ColumnInfo(name = "technical_score") val technicalScore: Float,
+    @ColumnInfo(name = "final_score") val finalScore: Float,
     val flags: Int,
     @ColumnInfo(name = "group_id") val groupId: Long,
     @ColumnInfo(name = "is_group_best") val isGroupBest: Boolean,
@@ -101,7 +107,7 @@ data class AnalysisSummary(
 data class GroupingRow(
     @ColumnInfo(name = "photo_id") val photoId: Long,
     @ColumnInfo(name = "captured_at") val capturedAt: Long,
-    @ColumnInfo(name = "technical_score") val technicalScore: Float,
+    @ColumnInfo(name = "final_score") val finalScore: Float,
     val embedding: ByteArray,
     @ColumnInfo(name = "group_id") val groupId: Long,
     @ColumnInfo(name = "is_group_best") val isGroupBest: Boolean,

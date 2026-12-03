@@ -19,6 +19,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import app.postbuddy.R
+import app.postbuddy.ai.AiCandidates
 import app.postbuddy.data.db.AnalysisCounts
 import app.postbuddy.ui.common.PbCard
 import app.postbuddy.ui.common.SectionLabel
@@ -26,7 +27,12 @@ import app.postbuddy.work.AnalysisRunState
 
 /** Status der Bildanalyse auf der Startseite, mit "Jetzt analysieren". */
 @Composable
-fun AnalysisCard(counts: AnalysisCounts, run: AnalysisRunState, onAnalyzeNow: () -> Unit) {
+fun AnalysisCard(
+    counts: AnalysisCounts,
+    run: AnalysisRunState,
+    ai: AiCandidates.Selection?,
+    onAnalyzeNow: () -> Unit,
+) {
     val context = LocalContext.current
     // Beim ersten manuellen Start um Erlaubnis für die Fortschritts-
     // Benachrichtigung bitten; die Analyse startet so oder so.
@@ -55,13 +61,25 @@ fun AnalysisCard(counts: AnalysisCounts, run: AnalysisRunState, onAnalyzeNow: ()
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        if (ai != null && ai.total > 0) {
+            Text(
+                text = stringResource(R.string.ai_progress_count, ai.done, ai.total),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         Spacer(Modifier.height(14.dp))
+        val aiPending = ai?.pending?.size ?: 0
 
         when (run) {
             is AnalysisRunState.Running -> {
                 if (run.total > 0) {
                     Text(
-                        text = stringResource(R.string.analysis_running, run.done, run.total),
+                        text = stringResource(
+                            if (run.ai) R.string.ai_running else R.string.analysis_running,
+                            run.done,
+                            run.total,
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -90,14 +108,15 @@ fun AnalysisCard(counts: AnalysisCounts, run: AnalysisRunState, onAnalyzeNow: ()
                     )
                     Spacer(Modifier.height(6.dp))
                 }
+                val waiting = counts.pending + aiPending
                 val text = when {
-                    counts.pending == 0 -> stringResource(R.string.analysis_all_done)
+                    waiting == 0 -> stringResource(R.string.analysis_all_done)
                     run == AnalysisRunState.WaitingForCharging ->
-                        pluralStringResource(R.plurals.analysis_waiting_charging, counts.pending, counts.pending)
-                    else -> pluralStringResource(R.plurals.analysis_pending_idle, counts.pending, counts.pending)
+                        pluralStringResource(R.plurals.analysis_waiting_charging, waiting, waiting)
+                    else -> pluralStringResource(R.plurals.analysis_pending_idle, waiting, waiting)
                 }
                 Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (counts.pending > 0) {
+                if (waiting > 0) {
                     Spacer(Modifier.height(12.dp))
                     FilledTonalButton(onClick = startNow) { Text(stringResource(R.string.analysis_start_now)) }
                 }

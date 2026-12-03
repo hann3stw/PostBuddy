@@ -13,6 +13,12 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!-- Fortschritts-Benachrichtigung der Analyse (Android 13+ fragt nach) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!--
+        Internet NUR für den einmaligen Download des KI-Modells (auf Wunsch,
+        nur WLAN). Fotos und Analysedaten verlassen das Gerät nie.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application
         android:name=".PostBuddyApp"
@@ -32,6 +38,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- GPU-Beschleunigung des KI-Modells (LiteRT-LM, OpenCL); fehlt sie, rechnet die CPU -->
+        <uses-native-library android:name="libOpenCL.so" android:required="false" />
+        <uses-native-library android:name="libvndksupport.so" android:required="false" />
 
         <!-- WorkManager-Dienst für lange Jobs: Typ für Android 14+ festlegen -->
         <service

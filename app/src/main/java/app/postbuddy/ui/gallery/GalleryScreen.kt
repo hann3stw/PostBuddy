@@ -144,9 +144,9 @@ private fun PhotoTile(item: PhotoWithAnalysis, onClick: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text(
-                    text = formatScore(analysis.technicalScore),
+                    text = formatScore(analysis.finalScore),
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (analysis.technicalScore >= 0.75f) MaterialTheme.colorScheme.secondary else Color.White,
+                    color = if (analysis.finalScore >= 0.75f) MaterialTheme.colorScheme.secondary else Color.White,
                 )
                 Spacer(Modifier.weight(1f))
                 if (problemLabels(analysis.flags).isNotEmpty()) {

@@ -1,0 +1,153 @@
+package app.postbuddy.ai
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.net.Uri
+import android.util.Log
+import app.postbuddy.analysis.ImageLoader
+import app.postbuddy.data.db.PhotoAiEntity
+import app.postbuddy.data.db.PhotoEntity
+import app.postbuddy.data.settings.SettingsRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.io.Closeable
+
+/** Das Modell ließ sich weder auf GPU noch CPU laden – betrifft alle Fotos. */
+class ModelLoadException(cause: Throwable) : Exception("${cause::class.simpleName}: ${cause.message}", cause)
+
+/**
+ * Bewertet Fotos mit dem lokalen Bild-Sprachmodell.
+ *
+ * GPU zuerst, CPU als Rückfall. Weil ein GPU-Treiberfehler die ganze App
+ * abstürzen lassen kann (nicht abfangbar), wird vor dem ersten GPU-Versuch
+ * ein Merker gesetzt und erst nach der ersten erfolgreichen Bewertung
+ * gelöscht. Steht er beim nächsten Start noch, nutzt die App nur noch die CPU.
+ */
+class AiService(
+    private val context: Context,
+    private val settings: SettingsRepository,
+    val store: ModelStore,
+) {
+    /** Nur ein geladenes Modell gleichzeitig (Analyse-Job oder Test, je 1–3 GB RAM). */
+    val gate = Mutex()
+
+    private val loader = ImageLoader(context.contentResolver)
+
+    /** Eine Sitzung = Modell einmal laden, viele Fotos bewerten, schließen. */
+    inner class Session : Closeable {
+        private var model: VisionModel? = null
+        private var gpuConfirmed = false
+
+        val backend: AiBackend? get() = model?.backend
+
+        suspend fun evaluate(photo: PhotoEntity, language: CaptionLanguage): PhotoAiEntity {
+            val jpeg = prepareImage(photo)
+            val m = model ?: try {
+                open().also { model = it }
+            } catch (e: Throwable) {
+                throw ModelLoadException(e)
+            }
+            val result = try {
+                withContext(Dispatchers.Default) { m.evaluate(jpeg, language) }
+            } catch (e: AiParseException) {
+                throw e
+            } catch (e: Exception) {
+                if (m.backend != AiBackend.GPU) throw e
+                // GPU liefert Fehler → künftig CPU, und dieses Foto gleich nochmal.
+                Log.w(TAG, "GPU-Bewertung fehlgeschlagen, wechsle auf CPU", e)
+                settings.setAiAvoidGpu(true)
+                settings.setAiGpuAttemptPending(false)
+                close()
+                val cpu = open().also { model = it }
+                withContext(Dispatchers.Default) { cpu.evaluate(jpeg, language) }
+            }
+            if (model?.backend == AiBackend.GPU && !gpuConfirmed) {
+                gpuConfirmed = true
+                settings.setAiGpuAttemptPending(false)
+            }
+            val out = result.output
+            return PhotoAiEntity(
+                photoId = photo.id,
+                createdAt = System.currentTimeMillis(),
+                aiVersion = AiPrompt.VERSION,
+                model = ModelSpec.DISPLAY_NAME,
+                backend = model?.backend?.name ?: "?",
+                durationMs = result.durationMs,
+                ok = true,
+                aesthetic = out.aesthetic,
+                composition = out.composition,
+                light = out.light,
+                moment = out.moment,
+                hook = out.hook,
+                flawsIntentional = out.flawsIntentional,
+                subject = out.subject,
+                tags = out.tags.joinToString(","),
+                caption = out.caption,
+                hashtags = out.hashtags.joinToString(" "),
+                reason = out.reason,
+                language = language.code,
+                rawResponse = result.raw.take(4000),
+            )
+        }
+
+        override fun close() {
+            model?.close()
+            model = null
+        }
+
+        private suspend fun open(): VisionModel = withContext(Dispatchers.Default) {
+            if (!store.isInstalled()) throw IllegalStateException("Modell nicht installiert")
+            var s = settings.current()
+            if (s.aiGpuAttemptPending) {
+                // Letzter GPU-Versuch endete ohne Rückmeldung → vermutlich Absturz.
+                Log.w(TAG, "Letzter GPU-Versuch nicht abgeschlossen → nur noch CPU")
+                settings.setAiAvoidGpu(true)
+                settings.setAiGpuAttemptPending(false)
+                s = settings.current()
+            }
+            if (!s.aiAvoidGpu) {
+                settings.setAiGpuAttemptPending(true)
+                try {
+                    return@withContext VisionModel.open(store.modelFile, context.cacheDir, AiBackend.GPU)
+                } catch (e: Throwable) {
+                    Log.w(TAG, "GPU nicht nutzbar, nehme CPU", e)
+                    settings.setAiGpuAttemptPending(false)
+                }
+            }
+            VisionModel.open(store.modelFile, context.cacheDir, AiBackend.CPU)
+        }
+    }
+
+    /** Fehlerfall als Datensatz, damit das Foto nicht endlos wiederholt wird. */
+    fun failure(photo: PhotoEntity, error: Throwable, backend: AiBackend?) = PhotoAiEntity(
+        photoId = photo.id,
+        createdAt = System.currentTimeMillis(),
+        aiVersion = AiPrompt.VERSION,
+        model = ModelSpec.DISPLAY_NAME,
+        backend = backend?.name ?: "?",
+        durationMs = 0,
+        ok = false,
+        error = "${error::class.simpleName}: ${error.message}".take(500),
+    )
+
+    /** Foto verkleinert laden (längste Kante [IMAGE_SIDE]) und als JPEG übergeben. */
+    private suspend fun prepareImage(photo: PhotoEntity): ByteArray = withContext(Dispatchers.IO) {
+        val image = loader.load(Uri.parse(photo.documentUri), photo.kind, IMAGE_SIDE)
+        try {
+            ByteArrayOutputStream().use { out ->
+                image.bitmap.compress(Bitmap.CompressFormat.JPEG, 90, out)
+                out.toByteArray()
+            }
+        } finally {
+            image.bitmap.recycle()
+        }
+    }
+
+    companion object {
+        private const val TAG = "AiService"
+        /** Mehr Auflösung bringt dem Bild-Encoder (max. 768 px) nichts. */
+        const val IMAGE_SIDE = 768
+    }
+}

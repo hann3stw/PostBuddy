@@ -36,6 +36,7 @@ import app.postbuddy.ui.common.PbCard
 import app.postbuddy.ui.common.SectionLabel
 import app.postbuddy.ui.common.appViewModel
 import app.postbuddy.ui.common.rememberFolderPicker
+import app.postbuddy.ui.model.ModelCard
 
 @Composable
 fun SettingsScreen(modifier: Modifier = Modifier) {
@@ -137,6 +138,10 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
                 }
             }
         }
+
+        // --- KI ---------------------------------------------------------------
+        SectionLabel(stringResource(R.string.settings_section_ai), Modifier.padding(top = 8.dp))
+        ModelCard(full = true)
 
         // --- Akku -----------------------------------------------------------
         SectionLabel(stringResource(R.string.settings_section_battery), Modifier.padding(top = 8.dp))

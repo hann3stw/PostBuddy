@@ -3,7 +3,10 @@ package app.postbuddy.work
 import android.content.Context
 import android.provider.MediaStore
 import app.postbuddy.data.settings.SettingsRepository
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
+import androidx.work.NetworkType
+import androidx.work.workDataOf
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
@@ -27,10 +30,19 @@ sealed interface AnalysisRunState {
     data object Idle : AnalysisRunState
     /** Eingeplant, wartet aber aufs Ladegerät (Akku-Einstellung). */
     data object WaitingForCharging : AnalysisRunState
-    /** total = 0, solange der Job gerade startet. */
-    data class Running(val done: Int, val total: Int) : AnalysisRunState
+    /** total = 0, solange der Job gerade startet. [ai] = Phase 2 (KI-Bewertung). */
+    data class Running(val done: Int, val total: Int, val ai: Boolean = false) : AnalysisRunState
     /** Letzter Lauf ist mit einem Fehler abgebrochen (Meldung zur Diagnose). */
     data class Failed(val message: String) : AnalysisRunState
+}
+
+/** Download/Import des KI-Modells. */
+sealed interface ModelTransferState {
+    data object Idle : ModelTransferState
+    /** Wartet auf WLAN. */
+    data object WaitingForWifi : ModelTransferState
+    data class Running(val bytes: Long, val total: Long, val verifying: Boolean) : ModelTransferState
+    data class Failed(val message: String) : ModelTransferState
 }
 
 /**
@@ -69,6 +81,7 @@ class WorkScheduler(context: Context, private val settings: SettingsRepository) 
             running != null -> AnalysisRunState.Running(
                 running.progress.getInt(AnalysisWorker.KEY_DONE, 0),
                 running.progress.getInt(AnalysisWorker.KEY_TOTAL, 0),
+                running.progress.getInt(AnalysisWorker.KEY_PHASE, 0) == AnalysisWorker.PHASE_AI,
             )
             waiting.any { !it.constraints.requiresCharging() } -> AnalysisRunState.Running(0, 0)
             waiting.isNotEmpty() -> AnalysisRunState.WaitingForCharging
@@ -76,6 +89,48 @@ class WorkScheduler(context: Context, private val settings: SettingsRepository) 
                 ?.let { AnalysisRunState.Failed(it.outputData.getString(AnalysisWorker.KEY_ERROR) ?: "?") }
                 ?: AnalysisRunState.Idle
         }
+    }
+
+    val modelTransferState: Flow<ModelTransferState> =
+        workManager.getWorkInfosForUniqueWorkFlow(MODEL).map { infos ->
+            val info = infos.lastOrNull() ?: return@map ModelTransferState.Idle
+            when (info.state) {
+                WorkInfo.State.RUNNING -> ModelTransferState.Running(
+                    info.progress.getLong(ModelDownloadWorker.KEY_BYTES, 0),
+                    info.progress.getLong(ModelDownloadWorker.KEY_TOTAL, 0),
+                    info.progress.getInt(ModelDownloadWorker.KEY_STAGE, 0) == ModelDownloadWorker.STAGE_VERIFY,
+                )
+                WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> ModelTransferState.WaitingForWifi
+                WorkInfo.State.FAILED ->
+                    ModelTransferState.Failed(info.outputData.getString(ModelDownloadWorker.KEY_ERROR) ?: "?")
+                else -> ModelTransferState.Idle
+            }
+        }
+
+    /** Modell herunterladen – nur über WLAN, mit genug freiem Speicher. */
+    fun downloadModel() {
+        val request = OneTimeWorkRequestBuilder<ModelDownloadWorker>()
+            .setConstraints(
+                Constraints.Builder()
+                    .setRequiredNetworkType(NetworkType.UNMETERED)
+                    .setRequiresStorageNotLow(true)
+                    .build(),
+            )
+            .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, Duration.ofSeconds(30))
+            .build()
+        workManager.enqueueUniqueWork(MODEL, ExistingWorkPolicy.KEEP, request)
+    }
+
+    /** Vom Nutzer gewählte Modelldatei in den App-Speicher kopieren. */
+    fun importModel(uri: android.net.Uri) {
+        val request = OneTimeWorkRequestBuilder<ModelDownloadWorker>()
+            .setInputData(workDataOf(ModelDownloadWorker.KEY_SOURCE_URI to uri.toString()))
+            .build()
+        workManager.enqueueUniqueWork(MODEL, ExistingWorkPolicy.REPLACE, request)
+    }
+
+    fun cancelModelTransfer() {
+        workManager.cancelUniqueWork(MODEL)
     }
 
     /**
@@ -159,5 +214,6 @@ class WorkScheduler(context: Context, private val settings: SettingsRepository) 
         const val SCAN_PERIODIC = "scan-periodic"
         const val MEDIA_TRIGGER = "media-trigger"
         const val ANALYSIS = "analysis"
+        const val MODEL = "model-download"
     }
 }

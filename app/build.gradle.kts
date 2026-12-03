@@ -127,6 +127,7 @@ dependencies {
     implementation(libs.mediapipe.tasks.vision) // Bild-Embeddings für Serien/Duplikate
     implementation(libs.mlkit.face.detection) // Gesichter + Augen offen/zu (gebündelt, offline)
     implementation(libs.kotlinx.coroutines.play.services) // Task.await() für ML Kit
+    implementation(libs.litertlm.android) // Gemma 4 E2B (Bild+Text) auf dem Gerät
 
     testImplementation(libs.junit)
 }

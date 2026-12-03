@@ -50,7 +50,7 @@
     <string name="settings_charging_only">Heavy analysis only while charging</string>
     <string name="settings_charging_only_desc">Image analysis and learning run in the background only while the phone is charging. You can always start them manually.</string>
     <string name="settings_section_privacy">Privacy</string>
-    <string name="settings_privacy_body">PostBuddy works completely offline. Photos, analyses and everything it learns from your decisions stay on this device. Nothing is uploaded.</string>
+    <string name="settings_privacy_body">PostBuddy works offline. The only exception: at your request, the AI model is downloaded once from Hugging Face. Photos, analyses and everything it learns from your decisions stay on this device. Nothing is uploaded.</string>
     <string name="settings_section_about">About</string>
     <string name="settings_version">Version %1$s</string>
 
@@ -121,4 +121,57 @@
     <string name="settings_window_all">All</string>
     <string name="settings_analysis_stats">%1$d analysed · %2$d skipped · %3$d failed</string>
     <string name="settings_retry_failed">Retry failed photos</string>
+
+    <!-- Etappe 3: KI-Modell -->
+    <string name="settings_section_ai">AI rating</string>
+    <string name="ai_notification_title">PostBuddy is rating photos with AI</string>
+    <string name="ai_running">AI rating … %1$d of %2$d</string>
+    <string name="ai_progress_count">AI rating: %1$d of %2$d candidates</string>
+    <string name="model_channel_name">AI model download</string>
+    <string name="model_notification_title">Downloading AI model</string>
+    <string name="model_notification_progress">%1$d %%</string>
+    <string name="model_verifying">Verifying file … %1$d %%</string>
+    <string name="model_cancel">Cancel</string>
+    <string name="model_title">AI model</string>
+    <string name="model_description">Rates impact, composition, light and hook, and suggests captions. Runs entirely on the device.</string>
+    <string name="model_progress">Downloading … %1$s of %2$s</string>
+    <string name="model_waiting_wifi">Waiting for Wi-Fi (the download only runs on Wi-Fi and resumes after interruptions).</string>
+    <string name="model_installed">Installed · %1$s</string>
+    <string name="model_not_installed">Not installed yet. One-time download of about 2.6 GB, Wi-Fi only. Or pick an existing .litertlm file.</string>
+    <string name="model_download">Download</string>
+    <string name="model_pick_file">Pick file</string>
+    <string name="model_failed">Failed: %1$s</string>
+    <string name="model_test">Test</string>
+    <string name="model_delete">Delete</string>
+    <string name="model_delete_title">Delete AI model?</string>
+    <string name="model_delete_text">Frees about 2.6 GB. Existing AI ratings are kept.</string>
+    <string name="dialog_cancel">Cancel</string>
+    <string name="model_enabled">AI rating</string>
+    <string name="model_enabled_desc">Let the model rate photos as well (like the analysis, only while charging or on request).</string>
+    <string name="model_language">Caption language</string>
+    <string name="model_language_desc">For description, caption and hashtags. Applies to newly rated photos.</string>
+    <string name="language_de">German</string>
+    <string name="language_en">English</string>
+    <string name="model_gpu_avoided">The GPU caused problems on this device, so the model runs on the CPU (slower).</string>
+    <string name="model_gpu_retry">Try GPU again</string>
+    <string name="model_retry_failed">Retry %1$d failed</string>
+    <string name="model_ai_progress">%1$d of %2$d candidates rated</string>
+    <string name="model_test_running">Loading the model and rating your best photo so far …</string>
+    <string name="model_test_busy">The model is busy with an analysis run. Please test later.</string>
+    <string name="model_test_no_photo">No analysed photo yet.</string>
+    <string name="model_test_failed">Test failed: %1$s</string>
+    <string name="model_test_done">%1$s\nBackend: %2$s · Time: %3$s s\nAesthetics %4$s · Hook %5$s\n“%6$s”</string>
+    <string name="detail_ai_none">No AI rating yet.</string>
+    <string name="detail_ai_failed">AI rating failed: %1$s</string>
+    <string name="detail_ai_title">AI rating</string>
+    <string name="detail_overall">Overall</string>
+    <string name="detail_ai_hook">Hook (stops the scroll)</string>
+    <string name="detail_ai_aesthetic">Aesthetics</string>
+    <string name="detail_ai_composition">Composition</string>
+    <string name="detail_ai_light">Light &amp; colour</string>
+    <string name="detail_ai_moment">Moment &amp; emotion</string>
+    <string name="detail_ai_intentional">Technical flaws look intentional – they barely count.</string>
+    <string name="detail_ai_caption">Caption suggestion</string>
+    <string name="detail_ai_copy">Copy caption + hashtags</string>
+    <string name="detail_ai_copied">Copied to clipboard</string>
 </resources>

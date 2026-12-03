@@ -4,6 +4,7 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.postbuddy.AppContainer
+import app.postbuddy.ai.AiCandidates
 import app.postbuddy.data.folder.ImageKind
 import app.postbuddy.data.db.AnalysisCounts
 import app.postbuddy.work.AnalysisRunState
@@ -32,6 +33,10 @@ data class HomeUiState(
     val scan: ScanState = ScanState.Idle,
     val analysisCounts: AnalysisCounts = AnalysisCounts(0, 0, 0, 0, 0),
     val analysis: AnalysisRunState = AnalysisRunState.Idle,
+    /** KI-Modell installiert (sonst Einrichtungs-Karte zeigen). */
+    val modelInstalled: Boolean = true,
+    /** Fortschritt der KI-Bewertung; null = KI aus oder Modell fehlt. */
+    val ai: AiCandidates.Selection? = null,
 ) {
     val photoCount get() = jpegCount + heicCount + rawCount
 }
@@ -41,10 +46,22 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
     /** Wird erhöht, wenn die App wieder sichtbar wird (Berechtigung neu prüfen). */
     private val refreshTick = MutableStateFlow(0)
 
+    private data class AnalysisInfo(
+        val counts: AnalysisCounts,
+        val state: AnalysisRunState,
+        val modelInstalled: Boolean,
+        val ai: AiCandidates.Selection?,
+    )
+
     private val analysisInfo = combine(
         container.analysisRepository.observeCounts(),
         container.workScheduler.analysisState,
-    ) { counts, state -> counts to state }
+        container.modelStore.installed,
+        container.analysisRepository.observeAiSelection(),
+        container.settingsRepository.settings,
+    ) { counts, state, installed, selection, settings ->
+        AnalysisInfo(counts, state, installed, selection.takeIf { installed && settings.aiEnabled })
+    }
 
     val uiState: StateFlow<HomeUiState> = combine(
         container.settingsRepository.settings,
@@ -52,7 +69,7 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
         container.workScheduler.scanState,
         analysisInfo,
         refreshTick,
-    ) { settings, counts, scan, (analysisCounts, analysisState), _ ->
+    ) { settings, counts, scan, info, _ ->
         val uri = settings.folderUri
         val folder = when {
             uri == null -> FolderStatus.NotSelected
@@ -67,8 +84,10 @@ class HomeViewModel(private val container: AppContainer) : ViewModel() {
             rawCount = byKind[ImageKind.RAW] ?: 0,
             lastScanAt = settings.lastScanAt,
             scan = scan,
-            analysisCounts = analysisCounts,
-            analysis = analysisState,
+            analysisCounts = info.counts,
+            analysis = info.state,
+            modelInstalled = info.modelInstalled,
+            ai = info.ai,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 

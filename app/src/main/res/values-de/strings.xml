@@ -48,7 +48,7 @@
     <string name="settings_charging_only">Schwere Analyse nur beim Laden</string>
     <string name="settings_charging_only_desc">Bildanalyse und Lernen laufen im Hintergrund nur, während das Handy lädt. Manuell starten kannst du sie jederzeit.</string>
     <string name="settings_section_privacy">Datenschutz</string>
-    <string name="settings_privacy_body">PostBuddy arbeitet komplett offline. Fotos, Analysen und alles, was die App aus deinen Entscheidungen lernt, bleiben auf diesem Gerät. Nichts wird hochgeladen.</string>
+    <string name="settings_privacy_body">PostBuddy arbeitet offline. Einzige Ausnahme: Das KI-Modell wird auf deinen Wunsch einmalig von Hugging Face heruntergeladen. Fotos, Analysen und alles, was die App aus deinen Entscheidungen lernt, bleiben auf diesem Gerät. Nichts wird hochgeladen.</string>
     <string name="settings_section_about">Über</string>
     <string name="settings_version">Version %1$s</string>
 
@@ -119,4 +119,57 @@
     <string name="settings_window_all">Alle</string>
     <string name="settings_analysis_stats">%1$d analysiert · %2$d übersprungen · %3$d fehlgeschlagen</string>
     <string name="settings_retry_failed">Fehlgeschlagene erneut versuchen</string>
+
+    <!-- Etappe 3: KI-Modell -->
+    <string name="settings_section_ai">KI-Bewertung</string>
+    <string name="ai_notification_title">PostBuddy bewertet Fotos mit KI</string>
+    <string name="ai_running">KI bewertet … %1$d von %2$d</string>
+    <string name="ai_progress_count">KI-Bewertung: %1$d von %2$d Kandidaten</string>
+    <string name="model_channel_name">KI-Modell laden</string>
+    <string name="model_notification_title">KI-Modell wird geladen</string>
+    <string name="model_notification_progress">%1$d %%</string>
+    <string name="model_verifying">Datei wird geprüft … %1$d %%</string>
+    <string name="model_cancel">Abbrechen</string>
+    <string name="model_title">KI-Modell</string>
+    <string name="model_description">Bewertet Wirkung, Komposition, Licht und Hook und schreibt Caption-Vorschläge. Läuft komplett auf dem Gerät.</string>
+    <string name="model_progress">Lädt … %1$s von %2$s</string>
+    <string name="model_waiting_wifi">Wartet auf WLAN (der Download läuft nur im WLAN und setzt nach Unterbrechungen fort).</string>
+    <string name="model_installed">Installiert · %1$s</string>
+    <string name="model_not_installed">Noch nicht installiert. Einmaliger Download von ca. 2,6 GB, nur im WLAN. Alternativ eine vorhandene .litertlm-Datei auswählen.</string>
+    <string name="model_download">Herunterladen</string>
+    <string name="model_pick_file">Datei auswählen</string>
+    <string name="model_failed">Fehlgeschlagen: %1$s</string>
+    <string name="model_test">Testen</string>
+    <string name="model_delete">Löschen</string>
+    <string name="model_delete_title">KI-Modell löschen?</string>
+    <string name="model_delete_text">Gibt ca. 2,6 GB frei. Bisherige KI-Bewertungen bleiben erhalten.</string>
+    <string name="dialog_cancel">Abbrechen</string>
+    <string name="model_enabled">KI-Bewertung</string>
+    <string name="model_enabled_desc">Fotos zusätzlich vom Modell bewerten lassen (läuft wie die Analyse nur beim Laden oder auf Knopfdruck).</string>
+    <string name="model_language">Sprache der Captions</string>
+    <string name="model_language_desc">Für Beschreibung, Caption und Hashtags. Gilt für neu bewertete Fotos.</string>
+    <string name="language_de">Deutsch</string>
+    <string name="language_en">Englisch</string>
+    <string name="model_gpu_avoided">Die Grafikeinheit (GPU) hat auf diesem Gerät Probleme gemacht, das Modell rechnet deshalb auf der CPU (langsamer).</string>
+    <string name="model_gpu_retry">GPU erneut versuchen</string>
+    <string name="model_retry_failed">%1$d fehlgeschlagene erneut bewerten</string>
+    <string name="model_ai_progress">%1$d von %2$d Kandidaten bewertet</string>
+    <string name="model_test_running">Modell lädt und bewertet dein bisher bestes Foto …</string>
+    <string name="model_test_busy">Das Modell arbeitet gerade im Analyse-Lauf. Bitte später testen.</string>
+    <string name="model_test_no_photo">Noch kein analysiertes Foto vorhanden.</string>
+    <string name="model_test_failed">Test fehlgeschlagen: %1$s</string>
+    <string name="model_test_done">%1$s\nRechenwerk: %2$s · Dauer: %3$s s\nÄsthetik %4$s · Hook %5$s\n„%6$s“</string>
+    <string name="detail_ai_none">Noch keine KI-Bewertung.</string>
+    <string name="detail_ai_failed">KI-Bewertung fehlgeschlagen: %1$s</string>
+    <string name="detail_ai_title">KI-Bewertung</string>
+    <string name="detail_overall">Gesamt</string>
+    <string name="detail_ai_hook">Hook (stoppt beim Scrollen)</string>
+    <string name="detail_ai_aesthetic">Ästhetik</string>
+    <string name="detail_ai_composition">Komposition</string>
+    <string name="detail_ai_light">Licht &amp; Farbe</string>
+    <string name="detail_ai_moment">Moment &amp; Emotion</string>
+    <string name="detail_ai_intentional">Technische Schwächen wirken gewollt – zählen kaum.</string>
+    <string name="detail_ai_caption">Caption-Vorschlag</string>
+    <string name="detail_ai_copy">Caption + Hashtags kopieren</string>
+    <string name="detail_ai_copied">In die Zwischenablage kopiert</string>
 </resources>

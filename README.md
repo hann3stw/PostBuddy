@@ -20,7 +20,7 @@ Beim ersten Mal fragt Android, ob der Browser Apps installieren darf. Das musst 
 |---|---|---|
 | 1 | Grundgerüst, Ordner-Auswahl, APK-Build per GitHub Actions | ✅ |
 | 2 | Technische Bewertung (Schärfe, Belichtung, Rauschen, Augen) und Duplikat-Erkennung | ✅ |
-| 3 | Lokales Vision-Modell, Scores inkl. Hook-Stärke, Captions | ⏳ |
+| 3 | Lokales Vision-Modell, Scores inkl. Hook-Stärke, Captions | ✅ |
 | 4 | Post-Regeln, Post-Vorschlag, Editor mit Post-Check, Teilen an Instagram | ⏳ |
 | 5 | TikTok-Version (9:16, Titel und Beschreibung) und Teilen an TikTok | ⏳ |
 | 6 | Lernen aus Entscheidungen und Caption-Stil pro Plattform | ⏳ |
@@ -33,13 +33,14 @@ Kotlin, Jetpack Compose (Material 3), MVVM, Room, DataStore, WorkManager, Coil.
 app/src/main/java/app/postbuddy/
 ├── PostBuddyApp.kt / AppContainer.kt   App-Start und manuelle Dependency Injection
 ├── MainActivity.kt
+├── ai/              Lokales Bild-Sprachmodell: Prompt, Auswertung, Gesamtwert, Modell-Ablage
 ├── analysis/        Bildanalyse: Messwerte, Scoring, Gesichter, Embeddings, Serien
 ├── data/
 │   ├── db/          Room: Fotos, Analyse (später Entscheidungen, Post-Historie)
 │   ├── folder/      Ordnerzugriff per Storage Access Framework (nur lesend) und Scan
 │   └── settings/    DataStore-Einstellungen
 ├── domain/          Abläufe über mehrere Repositories (z. B. Ordner gewählt → Scan)
-├── work/            Hintergrund-Jobs: Medien-Trigger, Scan, Bildanalyse
+├── work/            Hintergrund-Jobs: Medien-Trigger, Scan, Bildanalyse, Modell-Download
 └── ui/              Compose-Screens (Vorschläge, Galerie, Detail, Einstellungen) und Theme
 ```
 
@@ -64,6 +65,24 @@ Rohmesswerte und Scores werden getrennt gespeichert. Ändern sich die Schwellen 
 ohne die Bilder erneut zu laden. Ändert sich die Messung selbst (`PhotoAnalyzer.ANALYZER_VERSION`),
 werden betroffene Fotos beim nächsten App-Start neu in die Warteschlange gestellt. Die Analyse läuft standardmäßig nur beim Laden oder auf Knopfdruck.
 Vom Altbestand werden nur die letzten 30 Tage analysiert (einstellbar); neue Fotos immer.
+
+**KI-Bewertung (Etappe 3):** [Gemma 4 E2B](https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm)
+(Google, Apache 2.0) läuft über [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM) komplett auf
+dem Gerät, bevorzugt auf der GPU, sonst auf der CPU. Die Modelldatei (≈ 2,6 GB) ist nicht in der APK:
+Die App lädt sie auf Wunsch einmalig im WLAN (fortsetzbar, Prüfung per SHA-256) oder übernimmt
+eine ausgewählte `.litertlm`-Datei.
+
+- **Was das Modell liefert:** Noten von 1 bis 10 für Ästhetik, Komposition, Licht, Moment und Hook
+  (stoppt das Bild beim Scrollen?), außerdem ob technische Mängel gewollt wirken, eine kurze
+  Beschreibung, eine Caption, Hashtags und englische Schlagwörter. Die Ausgabe ist per JSON-Schema
+  erzwungen.
+- **Welche Fotos bewertet werden:** jedes Einzelfoto, auch technisch schwache, und aus jeder Serie
+  die drei technisch besten. So fällt kein ästhetisch starkes Foto vorher heraus.
+- **Gesamtwert:** 70 % KI-Urteil und 30 % Technik. Wirken die Mängel gewollt (Bewegungsunschärfe,
+  Silhouette), zählt die Technik nur noch 10 %. Nach dem Gesamtwert sortieren Galerie und Serien.
+  Der Hook geht nicht in den Gesamtwert ein; er bestimmt ab Etappe 4 das erste Bild eines Posts.
+- **Absicherung:** Stürzt die GPU ab, merkt die App das beim nächsten Start und rechnet nur noch
+  auf der CPU. In den Einstellungen lässt sich das zurücksetzen.
 
 ## Selbst bauen
 

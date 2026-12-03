@@ -34,6 +34,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.postbuddy.R
 import app.postbuddy.ui.common.PbCard
+import app.postbuddy.ui.model.ModelCard
 import app.postbuddy.ui.common.SectionLabel
 import app.postbuddy.ui.common.appViewModel
 import app.postbuddy.ui.common.rememberFolderPicker
@@ -68,7 +69,8 @@ fun HomeScreen(modifier: Modifier = Modifier) {
             is FolderStatus.AccessLost -> AccessLostCard(folder.name, onChoose = pickFolder)
             is FolderStatus.Ready -> {
                 FolderStatusCard(folder.name, state, onScan = vm::scanNow)
-                AnalysisCard(state.analysisCounts, state.analysis, onAnalyzeNow = vm::analyzeNow)
+                AnalysisCard(state.analysisCounts, state.analysis, state.ai, onAnalyzeNow = vm::analyzeNow)
+                if (!state.modelInstalled) ModelCard(full = false)
             }
         }
 

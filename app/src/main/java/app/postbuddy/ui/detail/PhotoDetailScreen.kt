@@ -44,6 +44,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.postbuddy.R
 import app.postbuddy.data.db.AnalysisState
+import android.widget.Toast
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import app.postbuddy.data.db.PhotoAiEntity
 import app.postbuddy.data.db.PhotoAnalysisEntity
 import app.postbuddy.data.db.PhotoWithAnalysis
 import app.postbuddy.ui.common.PbCard
@@ -107,6 +113,7 @@ fun PhotoDetailScreen(photoId: Long, onBack: () -> Unit, onOpenPhoto: (Long) -> 
                     if (photo.analysisState == AnalysisState.PENDING) {
                         InfoText(stringResource(R.string.detail_reanalysis_pending))
                     }
+                    AiCard(analysis, state.ai)
                     ScoreCard(analysis)
                     if (state.series.size > 1) SeriesStrip(state.series, currentId = photo.id, onOpenPhoto = onOpenPhoto)
                     MeasurementsCard(analysis)
@@ -176,6 +183,98 @@ private fun ScoreCard(a: PhotoAnalysisEntity) {
     }
 }
 
+/** KI-Urteil: Gesamtwert, Einzelnoten, Beschreibung, Caption mit Kopieren. */
+@Composable
+private fun AiCard(a: PhotoAnalysisEntity, ai: PhotoAiEntity?) {
+    if (ai == null) {
+        InfoText(stringResource(R.string.detail_ai_none))
+        return
+    }
+    if (!ai.ok) {
+        InfoText(stringResource(R.string.detail_ai_failed, ai.error.orEmpty()))
+        return
+    }
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    PbCard {
+        SectionLabel(stringResource(R.string.detail_ai_title))
+        Spacer(Modifier.height(6.dp))
+        Row(verticalAlignment = Alignment.Bottom) {
+            Text(formatScore(a.finalScore), style = MaterialTheme.typography.displaySmall)
+            Text(
+                " / 10 · " + stringResource(R.string.detail_overall),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(bottom = 6.dp),
+            )
+        }
+        if (ai.subject.isNotBlank()) {
+            Spacer(Modifier.height(4.dp))
+            Text(ai.subject, style = MaterialTheme.typography.bodyMedium)
+        }
+        if (ai.reason.isNotBlank()) {
+            Text(
+                ai.reason,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+        ScoreBar(stringResource(R.string.detail_ai_hook), ai.hook / 10f)
+        ScoreBar(stringResource(R.string.detail_ai_aesthetic), ai.aesthetic / 10f)
+        ScoreBar(stringResource(R.string.detail_ai_composition), ai.composition / 10f)
+        ScoreBar(stringResource(R.string.detail_ai_light), ai.light / 10f)
+        ScoreBar(stringResource(R.string.detail_ai_moment), ai.moment / 10f)
+        if (ai.flawsIntentional) {
+            Spacer(Modifier.height(6.dp))
+            Text(
+                stringResource(R.string.detail_ai_intentional),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.secondary,
+            )
+        }
+
+        val hashtags = ai.hashtags.split(' ').filter { it.isNotBlank() }.joinToString(" ") { "#$it" }
+        if (ai.caption.isNotBlank() || hashtags.isNotBlank()) {
+            Spacer(Modifier.height(16.dp))
+            SectionLabel(stringResource(R.string.detail_ai_caption))
+            Spacer(Modifier.height(6.dp))
+            SelectionContainer {
+                Column {
+                    if (ai.caption.isNotBlank()) Text(ai.caption, style = MaterialTheme.typography.bodyLarge)
+                    if (hashtags.isNotBlank()) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(hashtags, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+                    }
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            TextButton(
+                onClick = {
+                    clipboard.setText(AnnotatedString(listOf(ai.caption, hashtags).filter { it.isNotBlank() }.joinToString("\n\n")))
+                    Toast.makeText(context, R.string.detail_ai_copied, Toast.LENGTH_SHORT).show()
+                },
+            ) { Text(stringResource(R.string.detail_ai_copy)) }
+        }
+
+        val tags = ai.tags.split(',').filter { it.isNotBlank() }
+        if (tags.isNotEmpty()) {
+            Spacer(Modifier.height(4.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                tags.forEach { tag ->
+                    AssistChip(onClick = {}, label = { Text(tag, style = MaterialTheme.typography.labelSmall) })
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "%s · %s · %.1f s".format(Locale.getDefault(), ai.model, ai.backend, ai.durationMs / 1000f),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
 @Composable
 private fun ScoreBar(label: String, value: Float) {
     Column(Modifier.padding(vertical = 4.dp)) {
@@ -224,8 +323,8 @@ private fun SeriesStrip(series: List<PhotoWithAnalysis>, currentId: Long, onOpen
                     Text(
                         text = when {
                             a == null -> ""
-                            a.isGroupBest -> "${formatScore(a.technicalScore)} · ${stringResource(R.string.detail_best_in_series)}"
-                            else -> formatScore(a.technicalScore)
+                            a.isGroupBest -> "${formatScore(a.finalScore)} · ${stringResource(R.string.detail_best_in_series)}"
+                            else -> formatScore(a.finalScore)
                         },
                         style = MaterialTheme.typography.labelSmall,
                         color = if (a?.isGroupBest == true) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,

@@ -1,7 +1,13 @@
 package app.postbuddy.analysis
 
 import androidx.room.withTransaction
+import app.postbuddy.ai.AiCandidates
+import app.postbuddy.ai.AiPrompt
+import app.postbuddy.ai.AiScoring
+import app.postbuddy.ai.AiService
+import app.postbuddy.data.db.AiCandidateRow
 import app.postbuddy.data.db.AnalysisCounts
+import app.postbuddy.data.db.PhotoAiEntity
 import app.postbuddy.data.db.AnalysisState
 import app.postbuddy.data.db.PhotoAnalysisEntity
 import app.postbuddy.data.db.PhotoEntity
@@ -26,6 +32,12 @@ class AnalysisRepository(
 
     suspend fun countPending(): Int = dao.countPending(cutoff())
 
+    /** Gibt es technische Analyse oder (mit installiertem Modell) KI-Bewertung zu tun? */
+    suspend fun hasWork(ai: AiService): Boolean {
+        if (countPending() > 0) return true
+        return settings.current().aiEnabled && ai.store.isInstalled() && aiSelection().pending.isNotEmpty()
+    }
+
     /** Zähler für die Startseite; reagiert auch auf Änderungen des Analyse-Zeitraums. */
     @OptIn(ExperimentalCoroutinesApi::class)
     fun observeCounts(): Flow<AnalysisCounts> = settings.settings
@@ -37,7 +49,9 @@ class AnalysisRepository(
         }
 
     suspend fun saveResult(result: PhotoAnalysisEntity) = database.withTransaction {
-        dao.upsert(result)
+        // Ein vorhandenes KI-Urteil bleibt gültig und fließt in den Gesamtwert ein.
+        val ai = dao.ai(result.photoId)
+        dao.upsert(result.copy(finalScore = AiScoring.finalScore(result.technicalScore, ai?.scores())))
         dao.setState(result.photoId, AnalysisState.DONE, null)
     }
 
@@ -61,10 +75,12 @@ class AnalysisRepository(
         while (true) {
             val batch = dao.outdatedScores(TechnicalScoring.VERSION, 200)
             if (batch.isEmpty()) break
+            val ai = dao.aiFor(batch.map { it.photoId }).associateBy { it.photoId }
             database.withTransaction {
                 for (a in batch) {
                     val s = TechnicalScoring.score(a.toRawMetrics(), a.toFaceStats(), a.fromRawPreview)
-                    dao.updateScores(a.photoId, s.sharpness, s.exposure, s.noise, s.total, s.flags, TechnicalScoring.VERSION)
+                    val final = AiScoring.finalScore(s.total, ai[a.photoId]?.scores())
+                    dao.updateScores(a.photoId, s.sharpness, s.exposure, s.noise, s.total, s.flags, TechnicalScoring.VERSION, final)
                 }
             }
             total += batch.size
@@ -79,7 +95,7 @@ class AnalysisRepository(
     suspend fun regroup() {
         val rows = dao.groupingRows()
         val assignments = SeriesGrouper.group(
-            rows.map { SeriesGrouper.Input(it.photoId, it.capturedAt, EmbeddingCodec.decode(it.embedding), it.technicalScore) },
+            rows.map { SeriesGrouper.Input(it.photoId, it.capturedAt, EmbeddingCodec.decode(it.embedding), it.finalScore) },
         )
         database.withTransaction {
             for (row in rows) {
@@ -90,6 +106,45 @@ class AnalysisRepository(
             }
         }
     }
+
+    // --- KI-Bewertung (Etappe 3) ----------------------------------------------
+
+    /** Noch nicht bewertete KI-Kandidaten, neueste zuerst (siehe [AiCandidates]). */
+    suspend fun aiSelection(): AiCandidates.Selection =
+        AiCandidates.select(dao.aiCandidateRows(cutoff(), AiPrompt.VERSION).map { it.toRow() })
+
+    /** Fortschritt der KI-Bewertung für die Oberfläche. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    fun observeAiSelection(): Flow<AiCandidates.Selection> = settings.settings
+        .map { it.analysisWindowDays }
+        .distinctUntilChanged()
+        .flatMapLatest { days ->
+            val cutoff = if (days <= 0) 0L else System.currentTimeMillis() - days * 24L * 60 * 60 * 1000
+            dao.observeAiCandidateRows(cutoff, AiPrompt.VERSION)
+        }
+        .map { rows -> AiCandidates.select(rows.map { it.toRow() }) }
+
+    fun observeFailedAiCount(): Flow<Int> = dao.observeFailedAiCount()
+
+    suspend fun photo(photoId: Long): PhotoEntity? = dao.photo(photoId)
+
+    /** Das bisher am besten bewertete Foto (für den Modell-Test). */
+    suspend fun bestPhoto(): PhotoEntity? = dao.bestPhoto()
+
+    /** KI-Urteil speichern und den Gesamtwert des Fotos neu berechnen. */
+    suspend fun saveAi(ai: PhotoAiEntity) = database.withTransaction {
+        dao.upsertAi(ai)
+        val technical = dao.technicalScore(ai.photoId) ?: return@withTransaction
+        dao.setFinalScore(ai.photoId, AiScoring.finalScore(technical, ai.scores()))
+    }
+
+    /** Gescheiterte KI-Bewertungen erneut versuchen. */
+    suspend fun retryFailedAi(): Int = dao.deleteFailedAi()
+
+    private fun AiCandidateRow.toRow() = AiCandidates.Row(photoId, groupId, technicalScore, capturedAt, done)
+
+    private fun PhotoAiEntity.scores(): AiScoring.AiScores? =
+        if (!ok) null else AiScoring.AiScores(aesthetic, composition, light, moment, flawsIntentional)
 
     private fun PhotoAnalysisEntity.toRawMetrics() = RawMetrics(
         edgeRatio = edgeRatio,
