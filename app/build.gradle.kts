@@ -87,6 +87,11 @@ kotlin {
     }
 }
 
+tasks.withType<Test>().configureEach {
+    // Für CalibrationTest: Ordner mit echten Fotos (nur lokal, nie im Repository).
+    System.getenv("PB_CALIB_DIR")?.let { environment("PB_CALIB_DIR", it) }
+}
+
 ksp {
     // Room exportiert sein Schema, damit spätere Migrationen nachvollziehbar sind.
     arg("room.schemaLocation", "$projectDir/schemas")

@@ -53,15 +53,16 @@ komplett auf dem Gerät analysiert:
 
 | Merkmal | Verfahren |
 |---|---|
-| Schärfe | Varianz des Laplace-Filters; es zählen die 3 schärfsten Kacheln eines 4×4-Rasters, damit Porträts mit unscharfem Hintergrund nicht abgewertet werden |
-| Belichtung | Histogramm: ausgefressene Lichter (≥ 250), abgesoffene Tiefen (≤ 5), mittlere Helligkeit |
+| Schärfe | Kantenschärfe: Verhältnis aus 99.-Perzentil des Laplace-Betrags und des Gradienten pro Kachel eines 8×8-Rasters, die 3 schärfsten Kacheln zählen. Misst, wie steil Kanten sind, nicht wie viel Struktur es gibt: Glatte Haut oder Himmel zählen nicht als unscharf, Porträts mit Bokeh-Hintergrund werden nicht abgewertet |
+| Belichtung | Histogramm: ausgefressene Lichter (≥ 250), abgesoffene Tiefen (≤ 5), mittlere Helligkeit. Mit Gesicht zählt vor allem dessen Belichtung: Eine helle Wand hinter einem gut belichteten Gesicht kostet wenig, ein ausgefressenes oder zu dunkles Gesicht viel |
 | Rauschen | Schätzung nach Immerkær, starke Kanten ausgeklammert |
-| Augen | ML Kit Face Detection (gebündelt, offline); geschlossene Augen halbieren den Score |
+| Augen | ML Kit Face Detection (gebündelt, offline); geschlossene Augen halbieren den Score. Als geschlossen gilt nur ein Gesicht, das zur Kamera schaut (nicht stark gedreht, nicht nach unten blickend), denn ein gesenkter Blick sieht für das Modell wie geschlossene Augen aus |
 | Serien/Duplikate | MediaPipe Image Embedder (MobileNet V3 Large); Fotos ≤ 3 min auseinander und mit Kosinus-Ähnlichkeit ≥ 0,88 bilden eine Serie, das beste Bild repräsentiert sie |
 
 Rohmesswerte und Scores werden getrennt gespeichert. Ändern sich die Schwellen in
 `TechnicalScoring` (dabei `VERSION` erhöhen), berechnet die App alle Scores aus den Rohwerten neu,
-ohne die Bilder erneut zu laden. Die Analyse läuft standardmäßig nur beim Laden oder auf Knopfdruck.
+ohne die Bilder erneut zu laden. Ändert sich die Messung selbst (`PhotoAnalyzer.ANALYZER_VERSION`),
+werden betroffene Fotos beim nächsten App-Start neu in die Warteschlange gestellt. Die Analyse läuft standardmäßig nur beim Laden oder auf Knopfdruck.
 Vom Altbestand werden nur die letzten 30 Tage analysiert (einstellbar); neue Fotos immer.
 
 ## Selbst bauen
@@ -70,6 +71,10 @@ Vom Altbestand werden nur die letzten 30 Tage analysiert (einstellbar); neue Fot
 ./gradlew assembleDebug          # Debug-APK (parallel zur Release-Version installierbar)
 ./gradlew testDebugUnitTest      # Unit-Tests
 ```
+
+Zum Kalibrieren an eigenen Fotos (nur lokal, Fotos nie ins Repository): Bilder als PPM in einen
+Ordner legen und `PB_CALIB_DIR=/pfad ./gradlew testDebugUnitTest --tests '*CalibrationTest*' -i`
+ausführen. Die Ausgabe zeigt Messwerte und Scores je Bild.
 
 Signierte Release-Builds entstehen in GitHub Actions (`.github/workflows/build-apk.yml`).
 Den Signing-Key richtest du nach [docs/SIGNING.md](docs/SIGNING.md) ein.

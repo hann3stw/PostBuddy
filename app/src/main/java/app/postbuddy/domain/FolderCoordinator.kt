@@ -1,6 +1,7 @@
 package app.postbuddy.domain
 
 import android.net.Uri
+import app.postbuddy.analysis.AnalysisRepository
 import app.postbuddy.data.folder.PhotoFolderRepository
 import app.postbuddy.data.settings.SettingsRepository
 import app.postbuddy.work.WorkScheduler
@@ -13,6 +14,7 @@ class FolderCoordinator(
     private val settings: SettingsRepository,
     private val folderRepository: PhotoFolderRepository,
     private val scheduler: WorkScheduler,
+    private val analysisRepository: AnalysisRepository,
 ) {
     /** Neuer Ordner gewählt → Berechtigung sichern, Überwachung starten, sofort scannen. */
     suspend fun onFolderPicked(uri: Uri) {
@@ -25,6 +27,9 @@ class FolderCoordinator(
     suspend fun onAppForeground() {
         val uri = settings.current().folderUri ?: return
         if (!folderRepository.hasAccess(uri)) return
+        // Nach einem Update mit verbesserter Analyse: alte Ergebnisse neu einreihen.
+        // Der anschließende Scan plant dann die Analyse ein.
+        analysisRepository.requeueOutdated()
         scheduler.ensureBackgroundWatching()
         scheduler.requestScan()
     }

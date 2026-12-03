@@ -11,7 +11,15 @@ import kotlin.math.sqrt
  * Schwellenwerte später neu kalibrieren, ohne jedes Bild neu zu dekodieren.
  */
 data class RawMetrics(
-    /** Laplace-Varianz der schärfsten Bildbereiche (höher = schärfer). */
+    /**
+     * Kantenschärfe: Verhältnis Laplace/Gradient an den Kanten der schärfsten
+     * Bildbereiche. Misst die *Breite* von Kanten statt ihrer Stärke und ist
+     * dadurch weitgehend unabhängig von Kontrast und Motiv (glatte Haut,
+     * Bokeh). Scharf ≈ 2,5–4, leicht weich ≈ 1,5, unscharf < 1. −1 = nicht
+     * messbar (Bild ohne nennenswerte Kanten).
+     */
+    val edgeRatio: Float,
+    /** Laplace-Varianz der schärfsten Bildbereiche (nur zur Info). */
     val sharpness: Float,
     /** Laplace-Varianz über das ganze Bild (nur zur Info). */
     val sharpnessGlobal: Float,
@@ -29,7 +37,14 @@ data class RawMetrics(
     val meanB: Float,
     /** Mittlere Sättigung 0..1. */
     val meanSaturation: Float,
+    /** Anteil ausgefressener Pixel innerhalb der Gesichter, null ohne Gesicht. */
+    val faceHighlightsClipped: Float? = null,
+    /** Mittlere Helligkeit der Gesichter 0..255, null ohne Gesicht. */
+    val faceMeanLuma: Float? = null,
 )
+
+/** Rechteck in Pixelkoordinaten des analysierten Bildes (rechts/unten exklusiv). */
+data class Box(val left: Int, val top: Int, val right: Int, val bottom: Int)
 
 /**
  * Berechnet [RawMetrics] aus ARGB-Pixeln (wie von Bitmap.getPixels geliefert).
@@ -37,12 +52,25 @@ data class RawMetrics(
  */
 object TechnicalMetrics {
 
-    /** Rasterteilung für die lokale Schärfe (Motiv darf scharf, Hintergrund unscharf sein). */
+    /** Raster für die Laplace-Varianz (Info-Wert). */
     private const val GRID = 4
     /** Mittelwert der so vielen schärfsten Kacheln ergibt den Schärfewert. */
     private const val TOP_TILES = 3
 
-    fun compute(pixels: IntArray, width: Int, height: Int): RawMetrics {
+    /** Feineres Raster für die Kantenschärfe: Augenpartie o. Ä. bekommt eigene Kacheln. */
+    private const val EDGE_GRID = 8
+    /** Kacheln, deren stärkste Kanten (99. Perzentil des Gradienten) schwächer sind, zählen nicht. */
+    private const val MIN_EDGE_GRADIENT = 8f
+    private const val LAP_MAX = 1020f
+    private const val GRAD_MAX = 181f
+    private const val LAP_BINS = 2048
+    private const val GRAD_BINS = 1024
+
+    /**
+     * @param faces Gesichter im Bild; für sie werden Belichtungswerte separat
+     *   gemessen (ein gut belichtetes Gesicht vor weißer Wand ist kein Fehler).
+     */
+    fun compute(pixels: IntArray, width: Int, height: Int, faces: List<Box> = emptyList()): RawMetrics {
         require(pixels.size >= width * height && width >= 8 && height >= 8) { "Bild zu klein" }
         val n = width * height
         val luma = FloatArray(n)
@@ -69,7 +97,9 @@ object TechnicalMetrics {
         }
 
         val (sharpTop, sharpGlobal) = laplacianSharpness(luma, width, height)
+        val (faceClipped, faceMean) = faceExposure(luma, width, height, faces)
         return RawMetrics(
+            edgeRatio = edgeRatio(luma, width, height),
             sharpness = sharpTop,
             sharpnessGlobal = sharpGlobal,
             highlightsClipped = (250..255).sumOf { histogram[it] }.toFloat() / n,
@@ -80,7 +110,80 @@ object TechnicalMetrics {
             meanG = (sumG / n / 255.0).toFloat(),
             meanB = (sumB / n / 255.0).toFloat(),
             meanSaturation = (sumSat / n).toFloat(),
+            faceHighlightsClipped = faceClipped,
+            faceMeanLuma = faceMean,
         )
+    }
+
+    /** Belichtung nur innerhalb der Gesichter: (Anteil ≥ 250, mittlere Helligkeit). */
+    private fun faceExposure(luma: FloatArray, w: Int, h: Int, faces: List<Box>): Pair<Float?, Float?> {
+        var count = 0
+        var clipped = 0
+        var sum = 0.0
+        for (f in faces) {
+            for (y in f.top.coerceIn(0, h) until f.bottom.coerceIn(0, h)) {
+                for (x in f.left.coerceIn(0, w) until f.right.coerceIn(0, w)) {
+                    val v = luma[y * w + x]
+                    if (v >= 250f) clipped++
+                    sum += v
+                    count++
+                }
+            }
+        }
+        if (count == 0) return null to null
+        return clipped.toFloat() / count to (sum / count).toFloat()
+    }
+
+    /**
+     * Kantenschärfe nach Kantenbreite. Für eine weichgezeichnete Kante mit
+     * Kontrast C und Unschärfe σ gilt grob: Gradient ∝ C/σ, Laplace ∝ C/σ².
+     * Das Verhältnis der jeweils stärksten Antworten (99. Perzentil) einer
+     * Kachel ist daher ∝ 1/σ – der Kontrast kürzt sich heraus. Gewertet wird
+     * der Mittelwert der 3 schärfsten Kacheln eines 8×8-Rasters, damit ein
+     * scharfes Motiv vor unscharfem Hintergrund als scharf gilt.
+     */
+    internal fun edgeRatio(luma: FloatArray, w: Int, h: Int): Float {
+        val tiles = EDGE_GRID * EDGE_GRID
+        val lapHist = IntArray(tiles * LAP_BINS)
+        val gradHist = IntArray(tiles * GRAD_BINS)
+        val count = IntArray(tiles)
+        for (y in 1 until h - 1) {
+            val ty = min(EDGE_GRID - 1, (y - 1) * EDGE_GRID / (h - 2))
+            val row = y * w
+            for (x in 1 until w - 1) {
+                val i = row + x
+                val lap = abs(luma[i - 1] + luma[i + 1] + luma[i - w] + luma[i + w] - 4f * luma[i])
+                val gx = (luma[i + 1] - luma[i - 1]) * 0.5f
+                val gy = (luma[i + w] - luma[i - w]) * 0.5f
+                val grad = sqrt(gx * gx + gy * gy)
+                val t = ty * EDGE_GRID + min(EDGE_GRID - 1, (x - 1) * EDGE_GRID / (w - 2))
+                lapHist[t * LAP_BINS + min(LAP_BINS - 1, (lap / LAP_MAX * LAP_BINS).toInt())]++
+                gradHist[t * GRAD_BINS + min(GRAD_BINS - 1, (grad / GRAD_MAX * GRAD_BINS).toInt())]++
+                count[t]++
+            }
+        }
+        val ratios = ArrayList<Float>(tiles)
+        for (t in 0 until tiles) {
+            if (count[t] == 0) continue
+            val gradP99 = histPercentile(gradHist, t * GRAD_BINS, GRAD_BINS, count[t], 0.99f) * GRAD_MAX / GRAD_BINS
+            if (gradP99 < MIN_EDGE_GRADIENT) continue
+            val lapP99 = histPercentile(lapHist, t * LAP_BINS, LAP_BINS, count[t], 0.99f) * LAP_MAX / LAP_BINS
+            ratios += lapP99 / gradP99
+        }
+        if (ratios.size < TOP_TILES) return -1f
+        ratios.sortDescending()
+        return ratios.take(TOP_TILES).average().toFloat()
+    }
+
+    /** Perzentil aus einem Histogramm-Abschnitt, in Bin-Einheiten (Bin-Mitte). */
+    private fun histPercentile(hist: IntArray, offset: Int, bins: Int, total: Int, p: Float): Float {
+        val target = total * p
+        var acc = 0
+        for (b in 0 until bins) {
+            acc += hist[offset + b]
+            if (acc >= target) return b + 0.5f
+        }
+        return bins.toFloat()
     }
 
     /**

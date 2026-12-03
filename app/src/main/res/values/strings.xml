@@ -88,6 +88,7 @@
     <string name="detail_not_analyzed">Not analysed yet.</string>
     <string name="detail_skipped">Skipped: %1$s</string>
     <string name="detail_failed">Analysis failed: %1$s</string>
+    <string name="detail_reanalysis_pending">Will be re-analysed with improved rules. Showing previous values.</string>
     <string name="detail_technical_score">Technical quality</string>
     <string name="detail_sharpness">Sharpness</string>
     <string name="detail_exposure">Exposure</string>

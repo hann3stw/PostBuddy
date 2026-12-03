@@ -86,6 +86,7 @@
     <string name="detail_not_analyzed">Noch nicht analysiert.</string>
     <string name="detail_skipped">Übersprungen: %1$s</string>
     <string name="detail_failed">Analyse fehlgeschlagen: %1$s</string>
+    <string name="detail_reanalysis_pending">Wird mit verbesserten Regeln neu analysiert. Angezeigt werden die bisherigen Werte.</string>
     <string name="detail_technical_score">Technische Qualität</string>
     <string name="detail_sharpness">Schärfe</string>
     <string name="detail_exposure">Belichtung</string>

@@ -51,6 +51,16 @@ interface AnalysisDao {
     @Query("UPDATE photos SET analysis_state = 'PENDING', analysis_error = NULL WHERE analysis_state = 'FAILED'")
     suspend fun retryFailed(): Int
 
+    /**
+     * Mit älterer Pipeline analysierte Fotos erneut einreihen. Die alte
+     * Analyse bleibt bis zur Neu-Analyse sichtbar.
+     */
+    @Query(
+        "UPDATE photos SET analysis_state = 'PENDING' WHERE analysis_state = 'DONE' AND id IN " +
+            "(SELECT photo_id FROM photo_analysis WHERE analyzer_version < :version)",
+    )
+    suspend fun requeueOutdated(version: Int): Int
+
     // --- Neu-Bewertung bei geänderten Regeln ----------------------------------
 
     @Query("SELECT COUNT(*) FROM photo_analysis WHERE scoring_version < :version")

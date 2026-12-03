@@ -47,6 +47,9 @@ class AnalysisRepository(
 
     suspend fun retryFailed(): Int = dao.retryFailed()
 
+    /** Fotos, die mit einer älteren Analyse-Pipeline bewertet wurden, neu einreihen. */
+    suspend fun requeueOutdated(): Int = dao.requeueOutdated(PhotoAnalyzer.ANALYZER_VERSION)
+
     /**
      * Wurden die Bewertungsregeln geändert ([TechnicalScoring.VERSION]),
      * werden die Scores aus den gespeicherten Rohwerten neu berechnet –
@@ -89,6 +92,7 @@ class AnalysisRepository(
     }
 
     private fun PhotoAnalysisEntity.toRawMetrics() = RawMetrics(
+        edgeRatio = edgeRatio,
         sharpness = sharpnessRaw,
         sharpnessGlobal = sharpnessGlobalRaw,
         highlightsClipped = highlightsClipped,
@@ -99,7 +103,10 @@ class AnalysisRepository(
         meanG = meanG,
         meanB = meanB,
         meanSaturation = meanSaturation,
+        faceHighlightsClipped = faceHighlightsClipped,
+        faceMeanLuma = faceMeanLuma,
     )
 
-    private fun PhotoAnalysisEntity.toFaceStats() = FaceStats(faceCount, closedEyesCount, maxSmile, largestFaceArea)
+    private fun PhotoAnalysisEntity.toFaceStats() =
+        FaceStats(faceCount, closedEyesCount, maxSmile, largestFaceArea, eyeOpenMin, headPitch)
 }

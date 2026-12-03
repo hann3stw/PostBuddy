@@ -16,12 +16,13 @@ import androidx.room.RoomDatabase
  * Versionen:
  *  1 – Etappe 1: Fotos
  *  2 – Etappe 2: technische Analyse, Embeddings, Serien
+ *  3 – Kalibrierung: Kantenschärfe, Gesichtsbelichtung, Augen-Diagnose
  */
 @Database(
     entities = [PhotoEntity::class, PhotoAnalysisEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 abstract class PostBuddyDatabase : RoomDatabase() {
     abstract fun photoDao(): PhotoDao

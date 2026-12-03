@@ -6,6 +6,7 @@ import com.google.mlkit.vision.face.FaceDetection
 import com.google.mlkit.vision.face.FaceDetectorOptions
 import kotlinx.coroutines.tasks.await
 import java.io.Closeable
+import kotlin.math.abs
 import kotlin.math.max
 
 /**
@@ -32,15 +33,35 @@ class FaceAnalyzer : Closeable {
         }
         if (prominent.isEmpty()) return FaceStats.NONE
 
-        val closed = prominent.count { f ->
+        // Augen-offen-Wahrscheinlichkeit (Mittel beider Augen) pro Gesicht.
+        val withEyes = prominent.mapNotNull { f ->
             val l = f.leftEyeOpenProbability
             val r = f.rightEyeOpenProbability
-            // Beide Augen müssen erkannt sein; Mittelwert unter der Schwelle = zu.
-            l != null && r != null && (l + r) / 2f < EYES_CLOSED_BELOW
+            if (l == null || r == null) null else f to (l + r) / 2f
         }
+        // "Augen zu" nur, wenn ML Kit sich sicher sein kann: Gesicht frontal und
+        // Blick nicht gesenkt. Wer aufs Handy oder in ein Buch schaut, hat
+        // halb verdeckte Lider – das ist ein natürlicher Moment, kein Blinzeln.
+        val closed = withEyes.count { (f, open) ->
+            open < EYES_CLOSED_BELOW &&
+                abs(f.headEulerAngleY) <= MAX_YAW &&
+                f.headEulerAngleX >= MIN_PITCH
+        }
+        val weakest = withEyes.minByOrNull { it.second }
         val smile = prominent.mapNotNull { it.smilingProbability }.maxOrNull()
         val largest = prominent.maxOf { it.boundingBox.width().toFloat() * it.boundingBox.height() } / imageArea
-        return FaceStats(prominent.size, closed, smile, max(0f, largest))
+        return FaceStats(
+            faceCount = prominent.size,
+            closedEyesCount = closed,
+            maxSmile = smile,
+            largestFaceArea = max(0f, largest),
+            minEyeOpen = weakest?.second,
+            headPitch = weakest?.first?.headEulerAngleX,
+            boxes = prominent.map { f ->
+                val b = f.boundingBox
+                Box(b.left, b.top, b.right, b.bottom)
+            },
+        )
     }
 
     override fun close() = detector.close()
@@ -50,6 +71,11 @@ class FaceAnalyzer : Closeable {
         const val MIN_FACE_SIZE = 0.05f
         /** Gesicht zählt ab 1 % der Bildfläche (ca. 10 % der Bildbreite). */
         const val PROMINENT_AREA = 0.01f
-        const val EYES_CLOSED_BELOW = 0.3f
+        /** Mittel beider Augen darunter = geschlossen (vorher 0,3 – zu empfindlich). */
+        const val EYES_CLOSED_BELOW = 0.15f
+        /** Kopf höchstens so weit seitlich gedreht (Grad), sonst unsicher. */
+        const val MAX_YAW = 25f
+        /** Kopf höchstens so weit gesenkt (Grad, ML Kit: negativ = nach unten). */
+        const val MIN_PITCH = -10f
     }
 }

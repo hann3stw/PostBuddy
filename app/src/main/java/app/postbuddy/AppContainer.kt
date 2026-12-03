@@ -24,6 +24,6 @@ class AppContainer(context: Context) {
     val workScheduler: WorkScheduler by lazy { WorkScheduler(appContext, settingsRepository) }
     val analysisRepository: AnalysisRepository by lazy { AnalysisRepository(database, settingsRepository) }
     val folderCoordinator: FolderCoordinator by lazy {
-        FolderCoordinator(settingsRepository, folderRepository, workScheduler)
+        FolderCoordinator(settingsRepository, folderRepository, workScheduler, analysisRepository)
     }
 }

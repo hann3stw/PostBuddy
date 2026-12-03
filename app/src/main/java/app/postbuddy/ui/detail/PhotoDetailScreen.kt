@@ -102,7 +102,11 @@ fun PhotoDetailScreen(photoId: Long, onBack: () -> Unit, onOpenPhoto: (Long) -> 
 
             val analysis = state.analysis
             when {
-                analysis != null && photo.analysisState == AnalysisState.DONE -> {
+                // Auch während einer anstehenden Neu-Analyse die bisherigen Werte zeigen.
+                analysis != null && photo.analysisState in setOf(AnalysisState.DONE, AnalysisState.PENDING) -> {
+                    if (photo.analysisState == AnalysisState.PENDING) {
+                        InfoText(stringResource(R.string.detail_reanalysis_pending))
+                    }
                     ScoreCard(analysis)
                     if (state.series.size > 1) SeriesStrip(state.series, currentId = photo.id, onOpenPhoto = onOpenPhoto)
                     MeasurementsCard(analysis)
@@ -239,11 +243,18 @@ private fun MeasurementsCard(a: PhotoAnalysisEntity) {
     PbCard {
         SectionLabel(stringResource(R.string.detail_measurements))
         Spacer(Modifier.height(8.dp))
-        val lines = listOf(
+        val lines = listOfNotNull(
+            if (a.edgeRatio >= 0f) "Kantenschärfe: %.2f".format(l, a.edgeRatio) else "Kantenschärfe: –",
             "Laplace: %.0f (gesamt %.0f)".format(l, a.sharpnessRaw, a.sharpnessGlobalRaw),
             "Lichter ≥250: %.1f %% · Tiefen ≤5: %.1f %%".format(l, a.highlightsClipped * 100, a.shadowsCrushed * 100),
             "Helligkeit Ø: %.0f · Rauschen σ: %.1f".format(l, a.meanLuma, a.noiseSigma),
             "Sättigung Ø: %.2f · Lächeln: %s".format(l, a.meanSaturation, a.maxSmile?.let { "%.2f".format(l, it) } ?: "–"),
+            a.faceMeanLuma?.let {
+                "Gesicht: Helligkeit %.0f · Lichter %.1f %%".format(l, it, (a.faceHighlightsClipped ?: 0f) * 100)
+            },
+            a.eyeOpenMin?.let {
+                "Augen offen: %.2f · Kopfneigung: %.0f°".format(l, it, a.headPitch ?: 0f)
+            },
             "Original: %d × %d%s".format(l, a.width, a.height, if (a.fromRawPreview) " (RAW-Vorschau)" else ""),
         )
         lines.forEach {

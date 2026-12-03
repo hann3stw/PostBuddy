@@ -30,8 +30,9 @@ class PhotoAnalyzer(context: Context) : Closeable {
         try {
             val pixels = IntArray(bmp.width * bmp.height)
             bmp.getPixels(pixels, 0, bmp.width, 0, 0, bmp.width, bmp.height)
-            val metrics = TechnicalMetrics.compute(pixels, bmp.width, bmp.height)
+            // Gesichter zuerst: ihre Position fließt in die Belichtungsmessung ein.
             val faceStats = faces.analyze(bmp)
+            val metrics = TechnicalMetrics.compute(pixels, bmp.width, bmp.height, faceStats.boxes)
             val embedding = embedder.embed(bmp)
             val score = TechnicalScoring.score(metrics, faceStats, image.fromRawPreview)
             if (image.fromRawPreview) rawPreviews.save(photo.id, bmp)
@@ -44,6 +45,7 @@ class PhotoAnalyzer(context: Context) : Closeable {
                 capturedAt = image.capturedAt ?: photo.lastModified,
                 width = image.originalWidth,
                 height = image.originalHeight,
+                edgeRatio = metrics.edgeRatio,
                 sharpnessRaw = metrics.sharpness,
                 sharpnessGlobalRaw = metrics.sharpnessGlobal,
                 highlightsClipped = metrics.highlightsClipped,
@@ -59,6 +61,10 @@ class PhotoAnalyzer(context: Context) : Closeable {
                 maxSmile = faceStats.maxSmile,
                 largestFaceArea = faceStats.largestFaceArea,
                 fromRawPreview = image.fromRawPreview,
+                faceHighlightsClipped = metrics.faceHighlightsClipped,
+                faceMeanLuma = metrics.faceMeanLuma,
+                eyeOpenMin = faceStats.minEyeOpen,
+                headPitch = faceStats.headPitch,
                 sharpnessScore = score.sharpness,
                 exposureScore = score.exposure,
                 noiseScore = score.noise,
@@ -78,8 +84,13 @@ class PhotoAnalyzer(context: Context) : Closeable {
     }
 
     companion object {
-        /** Erhöhen, wenn sich Dekodierung oder Modelle ändern → alles wird neu analysiert. */
-        const val ANALYZER_VERSION = 1
+        /**
+         * Erhöhen, wenn sich Dekodierung, Modelle oder gespeicherte Rohwerte
+         * ändern → bereits analysierte Fotos werden neu analysiert.
+         *  1 – Erstversion
+         *  2 – Kantenschärfe, Gesichtsbelichtung, Augen-Diagnose
+         */
+        const val ANALYZER_VERSION = 2
         const val ANALYSIS_SIDE = 1024
     }
 }

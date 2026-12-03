@@ -38,6 +38,8 @@ data class PhotoAnalysisEntity(
     val height: Int,
 
     // --- Rohmesswerte ------------------------------------------------------
+    /** Kantenschärfe (siehe RawMetrics.edgeRatio); −1 = nicht gemessen (vor Version 2). */
+    @ColumnInfo(name = "edge_ratio", defaultValue = "-1") val edgeRatio: Float,
     @ColumnInfo(name = "sharpness_raw") val sharpnessRaw: Float,
     @ColumnInfo(name = "sharpness_global_raw") val sharpnessGlobalRaw: Float,
     @ColumnInfo(name = "highlights_clipped") val highlightsClipped: Float,
@@ -53,6 +55,12 @@ data class PhotoAnalysisEntity(
     @ColumnInfo(name = "max_smile") val maxSmile: Float?,
     @ColumnInfo(name = "largest_face_area") val largestFaceArea: Float,
     @ColumnInfo(name = "from_raw_preview") val fromRawPreview: Boolean,
+    @ColumnInfo(name = "face_highlights_clipped") val faceHighlightsClipped: Float? = null,
+    @ColumnInfo(name = "face_mean_luma") val faceMeanLuma: Float? = null,
+    /** Diagnose der Augen-Erkennung: kleinste Augen-offen-Wahrscheinlichkeit … */
+    @ColumnInfo(name = "eye_open_min") val eyeOpenMin: Float? = null,
+    /** … und die Kopfneigung dieses Gesichts in Grad (negativ = nach unten). */
+    @ColumnInfo(name = "head_pitch") val headPitch: Float? = null,
 
     // --- Scores 0..1 -------------------------------------------------------
     @ColumnInfo(name = "sharpness_score") val sharpnessScore: Float,

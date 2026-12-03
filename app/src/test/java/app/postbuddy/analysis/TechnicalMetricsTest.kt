@@ -29,8 +29,14 @@ class TechnicalMetricsTest {
         return img
     }
 
-    /** Box-Blur mit Radius r (simuliert Fehlfokus/Verwacklung). */
-    private fun blur(src: IntArray, r: Int): IntArray {
+    /**
+     * Unschärfe wie bei Fehlfokus: dreifacher Box-Blur ≈ Gauß. Ein einfacher
+     * Box-Blur erzeugt lineare Rampen mit harten Knicken, die echte Optik
+     * nicht hat.
+     */
+    private fun blur(src: IntArray, r: Int): IntArray = boxBlur(boxBlur(boxBlur(src, r), r), r)
+
+    private fun boxBlur(src: IntArray, r: Int): IntArray {
         val out = IntArray(w * h)
         for (y in 0 until h) for (x in 0 until w) {
             var s = 0; var n = 0
@@ -52,7 +58,7 @@ class TechnicalMetricsTest {
         val sharpImg = texture()
         val (mSharp, sSharp) = score(sharpImg)
         val (mBlur, sBlur) = score(blur(sharpImg, 4))
-        assertTrue("Laplace scharf ${mSharp.sharpness} > unscharf ${mBlur.sharpness}", mSharp.sharpness > 5 * mBlur.sharpness)
+        assertTrue("Kanten scharf ${mSharp.edgeRatio} > unscharf ${mBlur.edgeRatio}", mSharp.edgeRatio > 3 * mBlur.edgeRatio)
         assertTrue("Schärfe-Score scharf=${sSharp.sharpness}", sSharp.sharpness > 0.8f)
         assertTrue("Schärfe-Score unscharf=${sBlur.sharpness}", sBlur.sharpness < 0.35f)
         assertTrue(TechFlags.has(sBlur.flags, TechFlags.BLURRY))
@@ -73,9 +79,77 @@ class TechnicalMetricsTest {
     fun `ausgefressenes Bild wird als ueberbelichtet erkannt`() {
         val img = texture().map { gray(((it and 0xFF) * 2.2).toInt()) }.toIntArray()
         val (m, s) = score(img)
-        assertTrue("Lichter=${m.highlightsClipped}", m.highlightsClipped > 0.2f)
+        assertTrue("Lichter=${m.highlightsClipped}", m.highlightsClipped > 0.4f)
         assertTrue(TechFlags.has(s.flags, TechFlags.OVEREXPOSED))
         assertTrue("Belichtung=${s.exposure}", s.exposure < 0.4f)
+    }
+
+    /** Fall vom S24+: Selfie vor weißer Wand, ~19 % ausgefressen, Gesicht gut belichtet. */
+    @Test
+    fun `weisse Wand hinter gut belichtetem Gesicht ist keine Ueberbelichtung`() {
+        val img = texture()
+        // Linkes Fünftel: strukturlose weiße Wand (≈ 20 % der Fläche)
+        for (y in 0 until h) for (x in 0 until w / 5) img[y * w + x] = gray(255)
+        val face = Box(w / 3, h / 4, 2 * w / 3, 3 * h / 4)
+        val m = TechnicalMetrics.compute(img, w, h, listOf(face))
+        assertTrue("Lichter=${m.highlightsClipped}", m.highlightsClipped in 0.15f..0.25f)
+        assertEquals(0f, m.faceHighlightsClipped!!, 0.001f)
+        val s = TechnicalScoring.score(m, FaceStats(1, 0, null, 0.1f, boxes = listOf(face)), false)
+        assertFalse(TechFlags.has(s.flags, TechFlags.OVEREXPOSED))
+        assertTrue("Belichtung=${s.exposure}", s.exposure > 0.85f)
+    }
+
+    @Test
+    fun `ausgefressenes Gesicht wird als ueberbelichtet erkannt`() {
+        val img = texture()
+        val face = Box(w / 3, h / 4, 2 * w / 3, 3 * h / 4)
+        for (y in face.top until face.bottom) for (x in face.left until face.right) img[y * w + x] = gray(255)
+        val m = TechnicalMetrics.compute(img, w, h, listOf(face))
+        val s = TechnicalScoring.score(m, FaceStats(1, 0, null, 0.25f, boxes = listOf(face)), false)
+        assertTrue(TechFlags.has(s.flags, TechFlags.OVEREXPOSED))
+    }
+
+    @Test
+    fun `Gesicht im Gegenlicht wird als unterbelichtet erkannt`() {
+        val img = texture()
+        val face = Box(w / 3, h / 4, 2 * w / 3, 3 * h / 4)
+        for (y in face.top until face.bottom) for (x in face.left until face.right) img[y * w + x] = gray(35)
+        val m = TechnicalMetrics.compute(img, w, h, listOf(face))
+        val s = TechnicalScoring.score(m, FaceStats(1, 0, null, 0.25f, boxes = listOf(face)), false)
+        assertTrue(TechFlags.has(s.flags, TechFlags.UNDEREXPOSED))
+    }
+
+    /**
+     * Fall vom S24+: Nahaufnahme mit viel glatter Haut. Wenige feine, kontrast-
+     * arme, aber scharfe Details (Wimpern) – Laplace-Varianz niedrig, das Bild
+     * ist trotzdem scharf.
+     */
+    @Test
+    fun `glattes Motiv mit feinen scharfen Details gilt als scharf`() {
+        val img = IntArray(w * h) { i -> gray(150 + (i % w) * 30 / w) } // glatte "Haut"
+        for (k in 0 until 12) { // ein paar feine Linien mit wenig Kontrast
+            val y0 = h / 3 + k * 3
+            for (x in w / 3 until w / 3 + 60) img[y0 * w + x] = gray(110)
+        }
+        val (m, s) = score(img)
+        assertFalse("Kanten=${m.edgeRatio} Schärfe=${s.sharpness}", TechFlags.has(s.flags, TechFlags.BLURRY))
+        assertTrue("Schärfe=${s.sharpness}", s.sharpness > 0.7f)
+    }
+
+    @Test
+    fun `Kantenschaerfe ist weitgehend kontrastunabhaengig`() {
+        val full = texture()
+        val low = full.map { gray(128 + ((it and 0xFF) - 128) / 3) }.toIntArray()
+        val a = TechnicalMetrics.compute(blur(full, 1), w, h).edgeRatio
+        val b = TechnicalMetrics.compute(blur(low, 1), w, h).edgeRatio
+        assertEquals(a, b, a * 0.25f)
+    }
+
+    @Test
+    fun `Bild ohne Kanten ist nicht messbar und bekommt keinen Unschaerfe-Abzug`() {
+        val (m, s) = score(IntArray(w * h) { gray(128) })
+        assertEquals(-1f, m.edgeRatio, 0f)
+        assertFalse(TechFlags.has(s.flags, TechFlags.BLURRY))
     }
 
     @Test
