@@ -82,7 +82,7 @@
         <item quantity="one">%d Gesicht</item>
         <item quantity="other">%d Gesichter</item>
     </plurals>
-    <string name="detail_no_faces">Keine Gesichter</string>
+    <string name="detail_no_faces">Kein Gesicht im Vordergrund</string>
     <string name="detail_eyes_open">Augen offen</string>
     <string name="detail_eyes_closed">Augen geschlossen</string>
     <string name="detail_series_title">Serie · %1$d Bilder</string>

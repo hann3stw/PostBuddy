@@ -92,6 +92,7 @@ class SettingsRepository(private val context: Context) {
         val AI_AVOID_GPU = booleanPreferencesKey("ai_avoid_gpu")
         val AI_GPU_ATTEMPT = booleanPreferencesKey("ai_gpu_attempt")
         val ME_EMBEDDING = stringPreferencesKey("me_embedding")
+        val AI_FAILURE_RETRY = intPreferencesKey("ai_failure_retry")
     }
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data.map { p ->
@@ -156,6 +157,12 @@ class SettingsRepository(private val context: Context) {
             )
         }
     }
+
+    /** Stand, bis zu dem gescheiterte KI-Bewertungen automatisch neu versucht wurden. */
+    suspend fun aiFailureRetry(): Int = context.settingsDataStore.data.first()[Keys.AI_FAILURE_RETRY] ?: 0
+
+    suspend fun setAiFailureRetry(value: Int) =
+        context.settingsDataStore.edit { it[Keys.AI_FAILURE_RETRY] = value }
 
     suspend fun setLastScanAt(value: Long) =
         context.settingsDataStore.edit { it[Keys.LAST_SCAN_AT] = value }

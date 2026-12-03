@@ -166,6 +166,17 @@ class AnalysisRepository(
     /** Gescheiterte KI-Bewertungen erneut versuchen. */
     suspend fun retryFailedAi(): Int = dao.deleteFailedAi()
 
+    /**
+     * Nach einem Update mit robusterer KI-Auswertung: gescheiterte Bewertungen
+     * einmalig automatisch neu versuchen. @return Anzahl neu eingereihter Fotos
+     */
+    suspend fun retryFailedAiAfterUpdate(): Int {
+        if (settings.aiFailureRetry() >= AI_FAILURE_RETRY_VERSION) return 0
+        val n = dao.deleteFailedAi()
+        settings.setAiFailureRetry(AI_FAILURE_RETRY_VERSION)
+        return n
+    }
+
     // --- "Das bin ich" ------------------------------------------------------------
 
     /** Alle Gesichter, nach Person gruppiert (größte Gruppen zuerst). */
@@ -216,7 +227,7 @@ class AnalysisRepository(
         return withMe.size
     }
 
-    private fun AiCandidateRow.toRow() = AiCandidates.Row(photoId, groupId, technicalScore, capturedAt, done, hasMe)
+    private fun AiCandidateRow.toRow() = AiCandidates.Row(photoId, groupId, technicalScore, capturedAt, done, hasMe, isGroupBest, rated)
 
     private fun PhotoAiEntity.scores(): AiScoring.AiScores? =
         if (!ok) null else AiScoring.AiScores(aesthetic, composition, light, moment, flawsIntentional)
@@ -243,5 +254,8 @@ class AnalysisRepository(
     private companion object {
         /** Obergrenze fürs Gruppieren (die größten, also verlässlichsten Gesichter). */
         const val MAX_FACES_TO_CLUSTER = 4000
+
+        /** Erhöhen, wenn eine neue Version Fehlschläge der KI-Auswertung behebt. */
+        const val AI_FAILURE_RETRY_VERSION = 1
     }
 }

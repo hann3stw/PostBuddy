@@ -84,6 +84,7 @@ class EventCoordinator(
         // Nach einem Update mit verbesserter Analyse: alte Ergebnisse neu einreihen.
         // Der anschließende Scan plant dann die Analyse ein.
         analysisRepository.requeueOutdated()
+        if (analysisRepository.retryFailedAiAfterUpdate() > 0) scheduler.requestAnalysis(manual = false)
         scheduler.ensureBackgroundWatching()
         scheduler.requestScan()
     }

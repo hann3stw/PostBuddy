@@ -2,6 +2,7 @@ package app.postbuddy.posts
 
 import android.util.Log
 import androidx.room.withTransaction
+import app.postbuddy.ai.AiParseException
 import app.postbuddy.ai.AiScoring
 import app.postbuddy.ai.AiService
 import app.postbuddy.analysis.AnalysisRepository
@@ -131,8 +132,14 @@ class PostPlanner(
             )
         }
         val eventName = eventDao.get(post.eventId)?.name.orEmpty()
-        val raw = session.generateText(PostPrompt.SYSTEM, PostPrompt.user(eventName, infos, language), PostPrompt.SCHEMA)
-        val texts = PostPrompt.parse(raw)
+        val prompt = PostPrompt.user(eventName, infos, language)
+        val texts = try {
+            PostPrompt.parse(session.generateText(PostPrompt.SYSTEM, prompt, PostPrompt.SCHEMA))
+        } catch (e: AiParseException) {
+            // Wie bei der Bildbewertung: ohne erzwungenes Schema noch einmal.
+            Log.w(TAG, "Post-Texte unlesbar, zweiter Versuch ohne Schema: ${e.message}")
+            PostPrompt.parse(session.generateText(PostPrompt.SYSTEM, prompt, PostPrompt.SCHEMA, noSchema = true))
+        }
         postDao.setCaptions(
             post.id, texts.short, texts.story, texts.funny, texts.hashtags.joinToString(" "), texts.music, language.code,
         )

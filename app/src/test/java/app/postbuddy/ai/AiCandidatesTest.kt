@@ -36,4 +36,42 @@ class AiCandidatesTest {
         val rows = listOf(Row(1, 1, 0.80f, 1, false), Row(2, 1, 0.75f, 2, false, hasMe = true))
         assertEquals(listOf(2L), AiCandidates.select(rows).pending)
     }
+
+    @Test
+    fun `the photo shown as series best is rated, even on a tie`() {
+        val rows = listOf(Row(1, 1, 1f, 5, false), Row(2, 1, 1f, 3, false, isGroupBest = true))
+        assertEquals(listOf(2L), AiCandidates.select(rows).pending)
+    }
+
+    @Test
+    fun `a failed rating hands over to the next photo of the series`() {
+        val rows = listOf(
+            Row(1, 1, 0.9f, 1, done = true, rated = false, isGroupBest = true),
+            Row(2, 1, 0.8f, 2, false),
+            Row(3, 1, 0.7f, 3, false),
+        )
+        val sel = AiCandidates.select(rows)
+        assertEquals(listOf(2L), sel.pending)
+        assertEquals(0, sel.done)
+    }
+
+    @Test
+    fun `a series stops after two failed attempts`() {
+        val rows = listOf(
+            Row(1, 1, 0.9f, 1, done = true, rated = false),
+            Row(2, 1, 0.8f, 2, done = true, rated = false),
+            Row(3, 1, 0.7f, 3, false),
+        )
+        val sel = AiCandidates.select(rows)
+        assertEquals(emptyList<Long>(), sel.pending)
+        assertEquals(1, sel.done)
+    }
+
+    @Test
+    fun `a rated series is done`() {
+        val rows = listOf(Row(1, 1, 0.9f, 1, false, isGroupBest = true), Row(2, 1, 0.8f, 2, true))
+        val sel = AiCandidates.select(rows)
+        assertEquals(emptyList<Long>(), sel.pending)
+        assertEquals(1, sel.done)
+    }
 }

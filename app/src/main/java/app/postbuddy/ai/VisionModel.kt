@@ -44,10 +44,26 @@ class VisionModel private constructor(
         }
         val output = try {
             AiPrompt.parse(raw)
-        } catch (e: AiParseException) {
-            throw AiParseException("${e.message}: ${raw.take(200)}")
+        } catch (first: AiParseException) {
+            // Die erzwungene JSON-Ausgabe verliert sich manchmal in Leerzeilen und
+            // bricht am Token-Limit ab. Ein zweiter Versuch ohne Schema (das Modell
+            // schreibt dann kompaktes JSON) klappt fast immer.
+            if (!useResponseFormat) throw parseError(first, raw)
+            val retry = ask(jpeg, language, false)
+            try {
+                return AiEvaluation(AiPrompt.parse(retry), retry, System.currentTimeMillis() - start)
+            } catch (second: AiParseException) {
+                throw parseError(second, retry)
+            }
         }
         return AiEvaluation(output, raw, System.currentTimeMillis() - start)
+    }
+
+    /** Fehlertext mit Anfang und Ende der Antwort (das Ende zeigt, wo sie abbrach). */
+    private fun parseError(e: AiParseException, raw: String): AiParseException {
+        val compact = raw.replace(Regex("\\s+"), " ").trim()
+        val excerpt = if (compact.length <= 240) compact else compact.take(160) + " … " + compact.takeLast(80)
+        return AiParseException("${e.message} (${raw.length} Zeichen): $excerpt")
     }
 
     private fun ask(jpeg: ByteArray, language: CaptionLanguage, withSchema: Boolean): String {
@@ -74,7 +90,7 @@ class VisionModel private constructor(
      * Reine Textanfrage (ohne Bild), z. B. Post-Captions aus den
      * Bildbeschreibungen. Etwas höhere Temperatur: Texte sollen lebendig sein.
      */
-    fun generateText(system: String, prompt: String, schema: String): Pair<String, Long> {
+    fun generateText(system: String, prompt: String, schema: String, noSchema: Boolean = false): Pair<String, Long> {
         val start = System.currentTimeMillis()
         fun run(withSchema: Boolean): String {
             val config = ConversationConfig(
@@ -94,10 +110,11 @@ class VisionModel private constructor(
                 return reply.text()
             }
         }
+        val withSchema = useResponseFormat && !noSchema
         val raw = try {
-            run(useResponseFormat)
+            run(withSchema)
         } catch (e: Exception) {
-            if (!useResponseFormat) throw e
+            if (!withSchema) throw e
             useResponseFormat = false
             run(false)
         }
@@ -107,7 +124,7 @@ class VisionModel private constructor(
     override fun close() = engine.close()
 
     companion object {
-        const val MAX_OUTPUT_TOKENS = 600
+        const val MAX_OUTPUT_TOKENS = 800
         const val MAX_TEXT_OUTPUT_TOKENS = 700
         private const val MAX_TOKENS = 2048
 

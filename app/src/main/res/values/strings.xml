@@ -84,7 +84,7 @@
         <item quantity="one">%d face</item>
         <item quantity="other">%d faces</item>
     </plurals>
-    <string name="detail_no_faces">No faces</string>
+    <string name="detail_no_faces">No prominent face</string>
     <string name="detail_eyes_open">eyes open</string>
     <string name="detail_eyes_closed">eyes closed</string>
     <string name="detail_series_title">Series · %1$d photos</string>

@@ -142,8 +142,9 @@ interface AnalysisDao {
      * Analyse-Zeitraum, mit Kennzeichen, ob sie schon bewertet sind.
      */
     @Query(
-        "SELECT a.photo_id, a.group_id, a.technical_score, a.captured_at, a.has_me, " +
-            "(ai.photo_id IS NOT NULL AND ai.ai_version >= :aiVersion) AS done " +
+        "SELECT a.photo_id, a.group_id, a.technical_score, a.captured_at, a.has_me, a.is_group_best, " +
+            "(ai.photo_id IS NOT NULL AND ai.ai_version >= :aiVersion) AS done, " +
+            "(ai.photo_id IS NOT NULL AND ai.ai_version >= :aiVersion AND ai.ok = 1) AS rated " +
             "FROM photo_analysis a JOIN photos p ON p.id = a.photo_id " +
             "LEFT JOIN photo_ai ai ON ai.photo_id = a.photo_id " +
             "WHERE p.missing = 0 AND p.analysis_state IN ('DONE', 'PENDING') AND $ELIGIBLE",
@@ -151,8 +152,9 @@ interface AnalysisDao {
     suspend fun aiCandidateRows(cutoff: Long, aiVersion: Int): List<AiCandidateRow>
 
     @Query(
-        "SELECT a.photo_id, a.group_id, a.technical_score, a.captured_at, a.has_me, " +
-            "(ai.photo_id IS NOT NULL AND ai.ai_version >= :aiVersion) AS done " +
+        "SELECT a.photo_id, a.group_id, a.technical_score, a.captured_at, a.has_me, a.is_group_best, " +
+            "(ai.photo_id IS NOT NULL AND ai.ai_version >= :aiVersion) AS done, " +
+            "(ai.photo_id IS NOT NULL AND ai.ai_version >= :aiVersion AND ai.ok = 1) AS rated " +
             "FROM photo_analysis a JOIN photos p ON p.id = a.photo_id " +
             "LEFT JOIN photo_ai ai ON ai.photo_id = a.photo_id " +
             "WHERE p.missing = 0 AND p.analysis_state IN ('DONE', 'PENDING') AND $ELIGIBLE",

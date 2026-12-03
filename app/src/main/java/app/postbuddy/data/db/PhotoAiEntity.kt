@@ -60,5 +60,9 @@ data class AiCandidateRow(
     @ColumnInfo(name = "technical_score") val technicalScore: Float,
     @ColumnInfo(name = "captured_at") val capturedAt: Long,
     @ColumnInfo(name = "has_me") val hasMe: Boolean,
+    @ColumnInfo(name = "is_group_best") val isGroupBest: Boolean,
+    /** Mit aktueller Prompt-Version bewertet oder dabei gescheitert. */
     val done: Boolean,
+    /** Mit aktueller Prompt-Version erfolgreich bewertet. */
+    val rated: Boolean,
 )

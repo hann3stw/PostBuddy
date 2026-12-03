@@ -97,14 +97,14 @@ class AiService(
          * bei der Bildbewertung.
          * @return Rohantwort des Modells
          */
-        suspend fun generateText(system: String, prompt: String, schema: String): String {
+        suspend fun generateText(system: String, prompt: String, schema: String, noSchema: Boolean = false): String {
             val m = model ?: try {
                 open().also { model = it }
             } catch (e: Throwable) {
                 throw ModelLoadException(e)
             }
             val raw = try {
-                withContext(Dispatchers.Default) { m.generateText(system, prompt, schema).first }
+                withContext(Dispatchers.Default) { m.generateText(system, prompt, schema, noSchema).first }
             } catch (e: Exception) {
                 if (m.backend != AiBackend.GPU) throw e
                 Log.w(TAG, "GPU-Text fehlgeschlagen, wechsle auf CPU", e)
@@ -112,7 +112,7 @@ class AiService(
                 settings.setAiGpuAttemptPending(false)
                 close()
                 val cpu = open().also { model = it }
-                withContext(Dispatchers.Default) { cpu.generateText(system, prompt, schema).first }
+                withContext(Dispatchers.Default) { cpu.generateText(system, prompt, schema, noSchema).first }
             }
             if (model?.backend == AiBackend.GPU && !gpuConfirmed) {
                 gpuConfirmed = true
