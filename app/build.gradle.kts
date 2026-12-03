@@ -34,10 +34,13 @@ android {
     signingConfigs {
         if (keystorePath != null) {
             create("release") {
+                val storePw = System.getenv("PB_KEYSTORE_PASSWORD")
                 storeFile = file(keystorePath)
-                storePassword = System.getenv("PB_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("PB_KEY_ALIAS")
-                keyPassword = System.getenv("PB_KEY_PASSWORD")
+                storePassword = storePw
+                // Alias und Schlüssel-Passwort sind optional: Standard ist "postbuddy"
+                // bzw. dasselbe Passwort wie der Keystore (bei PKCS12 üblich).
+                keyAlias = System.getenv("PB_KEY_ALIAS")?.takeIf { it.isNotBlank() } ?: "postbuddy"
+                keyPassword = System.getenv("PB_KEY_PASSWORD")?.takeIf { it.isNotBlank() } ?: storePw
             }
         }
     }

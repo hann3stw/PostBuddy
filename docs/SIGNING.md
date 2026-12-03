@@ -45,14 +45,15 @@ GitHub Secrets können nur Text speichern, deshalb wandelst du die Datei in Base
 ## 3. Secrets in GitHub anlegen
 
 Öffne im Repository **Settings → Secrets and variables → Actions → New repository secret**
-und lege diese vier Secrets an:
+und lege diese zwei Secrets an:
 
 | Name | Wert |
 |---|---|
 | `SIGNING_KEYSTORE_BASE64` | der Base64-Text aus Schritt 2 |
 | `SIGNING_KEYSTORE_PASSWORD` | dein Keystore-Passwort |
-| `SIGNING_KEY_ALIAS` | `postbuddy` (der Alias aus Schritt 1) |
-| `SIGNING_KEY_PASSWORD` | das Schlüssel-Passwort (in der Regel dasselbe) |
+
+Nur falls dein Schlüssel einen anderen Alias als `postbuddy` oder ein eigenes
+Schlüssel-Passwort hat, legst du zusätzlich `SIGNING_KEY_ALIAS` bzw. `SIGNING_KEY_PASSWORD` an.
 
 Secrets sind auch in einem öffentlichen Repository geschützt: Niemand kann sie lesen, auch
 nicht in den Build-Logs. Builds aus fremden Forks bekommen sie nicht.

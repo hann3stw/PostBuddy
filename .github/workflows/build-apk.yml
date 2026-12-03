@@ -5,7 +5,9 @@
 #  - Manuell über "Run workflow" (z. B. nachdem die Secrets angelegt wurden)
 #
 # Benötigte Secrets (Einrichtung: docs/SIGNING.md):
-#   SIGNING_KEYSTORE_BASE64, SIGNING_KEYSTORE_PASSWORD, SIGNING_KEY_ALIAS, SIGNING_KEY_PASSWORD
+#   SIGNING_KEYSTORE_BASE64, SIGNING_KEYSTORE_PASSWORD
+# Optional (nur bei abweichendem Schlüssel): SIGNING_KEY_ALIAS (Standard "postbuddy"),
+#   SIGNING_KEY_PASSWORD (Standard: gleich dem Keystore-Passwort)
 name: Build APK
 
 on:
@@ -38,19 +40,16 @@ jobs:
         env:
           KEYSTORE_B64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
           missing=""
           [ -z "$KEYSTORE_B64" ] && missing="$missing SIGNING_KEYSTORE_BASE64"
           [ -z "$KEYSTORE_PASSWORD" ] && missing="$missing SIGNING_KEYSTORE_PASSWORD"
-          [ -z "$KEY_ALIAS" ] && missing="$missing SIGNING_KEY_ALIAS"
-          [ -z "$KEY_PASSWORD" ] && missing="$missing SIGNING_KEY_PASSWORD"
           if [ -n "$missing" ]; then
             echo "::error title=Signing-Secrets fehlen::Fehlende Secrets:$missing – Anleitung: docs/SIGNING.md. Danach den Workflow über 'Run workflow' erneut starten."
             exit 1
           fi
-          echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          # tr entfernt Zeilenumbrüche/Leerzeichen, die beim Kopieren am Handy entstehen können.
+          echo "$KEYSTORE_B64" | tr -d ' \r\n' | base64 --decode > "$RUNNER_TEMP/release.jks"
           echo "PB_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
 
       - name: Version bestimmen
