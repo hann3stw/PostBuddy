@@ -22,7 +22,7 @@ Beim ersten Mal fragt Android, ob der Browser Apps installieren darf. Das musst 
 | 2 | Technische Bewertung (Schärfe, Belichtung, Rauschen, Augen) und Duplikat-Erkennung | ✅ |
 | 3 | Lokales Vision-Modell, Scores inkl. Hook-Stärke, Captions | ✅ |
 | 4a | Ereignisse, mehrere Post-Vorschläge mit Alternativen, 4:5-Zuschnitt, Captions, Teilen an Instagram | ✅ |
-| 4b | Editor (Zuschnitt, Reihenfolge, Fotos tauschen), Post-Check, anpassbare Post-Regeln | 🧪 |
+| 4b | Editor (Zuschnitt, Reihenfolge, Fotos tauschen), Post-Check, anpassbare Post-Regeln | ✅ |
 | 5 | TikTok-Version (9:16, Titel und Beschreibung) und Teilen an TikTok | ⏳ |
 | 6 | Lernen aus Entscheidungen und Caption-Stil pro Plattform | ⏳ |
 
@@ -131,7 +131,8 @@ weiter der Analyse-Zeitraum für ältere Fotos.
 **Editor, Post-Check und Post-Regeln (Etappe 4b):**
 
 - **Editor:** Reihenfolge per Ziehen (lange drücken), Foto tauschen, hinzufügen oder entfernen und
-  den 4:5-Ausschnitt verschieben oder vergrößern/verkleinern. Beim Tauschen stehen passende
+  den Ausschnitt wie bei Instagram anpassen (fester 4:5-Rahmen, Bild mit zwei Fingern zoomen und
+  mit einem verschieben). Beim Tauschen stehen passende
   Alternativen oben (gleiche Serie oder ähnliches Motiv); Fotos aus anderen Posts sind markiert.
   Ein bearbeiteter Post wird beim Neubau der Vorschläge nicht überschrieben, seine Fotos werden
   nicht anderweitig vorgeschlagen. Ändert sich die Foto-Auswahl, schreibt die KI die Texte neu.
@@ -140,9 +141,12 @@ weiter der Analyse-Zeitraum für ältere Fotos.
   3:4-Profilraster, Auflösung des Ausschnitts (≥ 1080 px), Länge der ersten Caption-Zeile
   (Feed-Vorschau ≈ 125 Zeichen), Anzahl Hashtags, Engagement-Floskeln, höchstens eine Frage.
 - **Post-Regeln** (Einstellungen → Post-Regeln, gespeichert als `post_rules.json`, export- und
-  importierbar): Bilder pro Post, Posts pro Ereignis, Alternativen, Mindestwert, Hashtags sowie
+  importierbar): Bilder pro Post, Posts pro Ereignis, Alternativen, Mindestwert, Caption-Sprache,
+  Hashtags sowie
   Schalter für „stärkstes Bild zuerst“, „ruhiger Abschluss“, „keine fast gleichen Bilder“ und
   „einheitliche Farbstimmung“. Bearbeitete und gepostete Posts bleiben bei Änderungen erhalten.
+- **App-Sprache** (Einstellungen → Sprache): System, Deutsch oder Englisch, unabhängig von der
+  Caption-Sprache.
 
 ## Selbst bauen
 
