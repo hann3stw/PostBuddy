@@ -19,9 +19,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,7 +34,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.postbuddy.R
-import app.postbuddy.ai.CaptionLanguage
 import app.postbuddy.ai.ModelSpec
 import app.postbuddy.ui.common.PbCard
 import app.postbuddy.ui.common.SectionLabel
@@ -165,27 +161,6 @@ fun ModelCard(full: Boolean) {
                 }
                 Spacer(Modifier.width(16.dp))
                 Switch(checked = s.aiEnabled, onCheckedChange = vm::setAiEnabled)
-            }
-            Spacer(Modifier.height(14.dp))
-            Text(stringResource(R.string.model_language), style = MaterialTheme.typography.titleMedium)
-            Text(
-                stringResource(R.string.model_language_desc),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(8.dp))
-            val languages = CaptionLanguage.entries
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                languages.forEachIndexed { i, lang ->
-                    SegmentedButton(
-                        selected = s.captionLanguage == lang,
-                        onClick = { vm.setCaptionLanguage(lang) },
-                        shape = SegmentedButtonDefaults.itemShape(i, languages.size),
-                        icon = {},
-                    ) {
-                        Text(stringResource(if (lang == CaptionLanguage.DE) R.string.language_de else R.string.language_en))
-                    }
-                }
             }
             if (s.aiAvoidGpu) {
                 Spacer(Modifier.height(12.dp))

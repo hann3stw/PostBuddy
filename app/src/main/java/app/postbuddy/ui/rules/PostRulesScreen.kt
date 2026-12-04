@@ -24,6 +24,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RangeSlider
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -44,6 +47,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.postbuddy.R
+import app.postbuddy.ai.CaptionLanguage
 import app.postbuddy.posts.PostRules
 import app.postbuddy.posts.PostRulesConfig
 import app.postbuddy.ui.common.PbCard
@@ -57,6 +61,7 @@ import kotlin.math.roundToInt
 fun PostRulesScreen(onBack: () -> Unit) {
     val vm = appViewModel { PostRulesViewModel(it) }
     val rules by vm.rules.collectAsStateWithLifecycle()
+    val captionLanguage by vm.captionLanguage.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val exportedText = stringResource(R.string.rules_exported)
     val importedText = stringResource(R.string.rules_imported)
@@ -146,6 +151,27 @@ fun PostRulesScreen(onBack: () -> Unit) {
 
             SectionLabel(stringResource(R.string.rules_section_texts), Modifier.padding(top = 8.dp))
             PbCard {
+                Text(stringResource(R.string.model_language), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    stringResource(R.string.model_language_desc),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                val languages = CaptionLanguage.entries
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    languages.forEachIndexed { i, lang ->
+                        SegmentedButton(
+                            selected = captionLanguage == lang,
+                            onClick = { vm.setCaptionLanguage(lang) },
+                            shape = SegmentedButtonDefaults.itemShape(i, languages.size),
+                            icon = {},
+                        ) {
+                            Text(stringResource(if (lang == CaptionLanguage.DE) R.string.language_de else R.string.language_en))
+                        }
+                    }
+                }
+                Divider()
                 IntRange(
                     title = stringResource(R.string.rules_hashtags),
                     value = rules.minHashtags..rules.maxHashtags,

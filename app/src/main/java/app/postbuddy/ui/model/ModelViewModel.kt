@@ -73,10 +73,6 @@ class ModelViewModel(private val container: AppContainer) : ViewModel() {
         if (value) container.workScheduler.requestAnalysis(manual = false)
     }
 
-    fun setCaptionLanguage(value: app.postbuddy.ai.CaptionLanguage) = viewModelScope.launch {
-        container.settingsRepository.setCaptionLanguage(value)
-    }
-
     /** GPU wieder erlauben, nachdem sie automatisch gemieden wurde. */
     fun allowGpuAgain() = viewModelScope.launch {
         container.settingsRepository.setAiAvoidGpu(false)

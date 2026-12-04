@@ -69,8 +69,12 @@ data class AppSettings(
         const val DEFAULT_ANALYSIS_WINDOW_DAYS = 30
         val ANALYSIS_WINDOW_OPTIONS = listOf(7, 30, 90, 0)
 
-        fun defaultCaptionLanguage(): CaptionLanguage =
-            if (java.util.Locale.getDefault().language == "de") CaptionLanguage.DE else CaptionLanguage.EN
+        /** Nach der Systemsprache, nicht nach der (umstellbaren) App-Sprache. */
+        fun defaultCaptionLanguage(): CaptionLanguage {
+            val system = android.content.res.Resources.getSystem().configuration.locales
+            val language = if (system.isEmpty) java.util.Locale.getDefault().language else system[0].language
+            return if (language == "de") CaptionLanguage.DE else CaptionLanguage.EN
+        }
     }
 }
 

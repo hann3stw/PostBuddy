@@ -23,6 +23,10 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -32,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.postbuddy.BuildConfig
 import app.postbuddy.R
 import app.postbuddy.data.settings.AppSettings
+import app.postbuddy.ui.common.AppLanguage
 import app.postbuddy.ui.common.PbCard
 import app.postbuddy.ui.common.SectionLabel
 import app.postbuddy.ui.common.appViewModel
@@ -56,6 +61,12 @@ fun SettingsScreen(onOpenMe: () -> Unit, onOpenRules: () -> Unit, modifier: Modi
     ) {
         Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium)
         Spacer(Modifier.height(4.dp))
+
+        // --- App-Sprache ------------------------------------------------------
+        if (AppLanguage.isSupported) {
+            SectionLabel(stringResource(R.string.settings_section_language))
+            PbCard { AppLanguageChooser() }
+        }
 
         // --- Ereignisse -------------------------------------------------------
         SectionLabel(stringResource(R.string.settings_section_events))
@@ -181,6 +192,42 @@ fun SettingsScreen(onOpenMe: () -> Unit, onOpenRules: () -> Unit, modifier: Modi
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+    }
+}
+
+@Composable
+private fun AppLanguageChooser() {
+    val context = LocalContext.current
+    var selected by remember { mutableStateOf(AppLanguage.current(context)) }
+    Text(
+        stringResource(R.string.settings_language_desc),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Spacer(Modifier.height(8.dp))
+    val choices = AppLanguage.choices
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        choices.forEachIndexed { i, tag ->
+            SegmentedButton(
+                selected = selected == tag,
+                onClick = {
+                    selected = tag
+                    AppLanguage.set(context, tag)
+                },
+                shape = SegmentedButtonDefaults.itemShape(i, choices.size),
+                icon = {},
+            ) {
+                // Sprachnamen in ihrer eigenen Sprache, damit man zurückfindet.
+                Text(
+                    when (tag) {
+                        "de" -> "Deutsch"
+                        "en" -> "English"
+                        else -> stringResource(R.string.settings_language_system)
+                    },
+                    maxLines = 1,
+                )
+            }
         }
     }
 }

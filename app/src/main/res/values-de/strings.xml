@@ -134,7 +134,7 @@
     <string name="model_enabled">KI-Bewertung</string>
     <string name="model_enabled_desc">Fotos zusätzlich vom Modell bewerten lassen (läuft wie die Analyse nur beim Laden oder auf Knopfdruck).</string>
     <string name="model_language">Sprache der Captions</string>
-    <string name="model_language_desc">Für Beschreibung, Caption und Hashtags. Gilt für neu bewertete Fotos.</string>
+    <string name="model_language_desc">Für Captions, Hashtags und Bildbeschreibungen. Offene Vorschläge werden in der neuen Sprache neu geschrieben.</string>
     <string name="language_de">Deutsch</string>
     <string name="language_en">Englisch</string>
     <string name="model_gpu_avoided">Die Grafikeinheit (GPU) hat auf diesem Gerät Probleme gemacht, das Modell rechnet deshalb auf der CPU (langsamer).</string>
@@ -376,4 +376,7 @@
     <string name="rules_exported">Regeln gespeichert</string>
     <string name="rules_imported">Regeln übernommen</string>
     <string name="rules_file_failed">Datei konnte nicht gelesen oder geschrieben werden</string>
+    <string name="settings_section_language">Sprache</string>
+    <string name="settings_language_desc">App-Sprache für Menüs und Hinweise. Die Sprache der Captions stellst du in den Post-Regeln ein.</string>
+    <string name="settings_language_system">System</string>
 </resources>

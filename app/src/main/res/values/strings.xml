@@ -136,7 +136,7 @@
     <string name="model_enabled">AI rating</string>
     <string name="model_enabled_desc">Let the model rate photos as well (like the analysis, only while charging or on request).</string>
     <string name="model_language">Caption language</string>
-    <string name="model_language_desc">For description, caption and hashtags. Applies to newly rated photos.</string>
+    <string name="model_language_desc">For captions, hashtags and photo descriptions. Open suggestions are rewritten in the new language.</string>
     <string name="language_de">German</string>
     <string name="language_en">English</string>
     <string name="model_gpu_avoided">The GPU caused problems on this device, so the model runs on the CPU (slower).</string>
@@ -378,4 +378,7 @@
     <string name="rules_exported">Rules saved</string>
     <string name="rules_imported">Rules applied</string>
     <string name="rules_file_failed">The file could not be read or written</string>
+    <string name="settings_section_language">Language</string>
+    <string name="settings_language_desc">App language for menus and hints. The caption language is set in the post rules.</string>
+    <string name="settings_language_system">System</string>
 </resources>
