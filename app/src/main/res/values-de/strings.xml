@@ -329,9 +329,9 @@
     <string name="editor_swap">Foto tauschen</string>
     <string name="editor_remove">Entfernen</string>
 
-    <string name="crop_hint">Rahmen mit einem Finger verschieben, mit zwei Fingern größer oder kleiner ziehen. Zwischen den gelben Linien liegt, was im Profilraster (3:4) zu sehen ist.</string>
+    <string name="crop_hint">Mit zwei Fingern zoomen, mit einem Finger verschieben. Zwischen den gelben Linien liegt, was im Profilraster (3:4) zu sehen ist.</string>
     <string name="crop_auto">Automatisch</string>
-    <string name="crop_full">Maximal</string>
+    <string name="crop_full">Ganzes Bild</string>
     <string name="crop_apply">Übernehmen</string>
 
     <string name="picker_add_title">Foto hinzufügen</string>

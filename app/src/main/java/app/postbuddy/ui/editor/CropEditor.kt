@@ -5,15 +5,19 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import coil3.request.ImageRequest
+import kotlin.math.roundToInt
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -24,7 +28,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -46,8 +49,9 @@ import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
 
 /**
- * Zuschnitt bearbeiten: Das ganze Foto wird gezeigt, darüber der
- * 4:5-Rahmen. Ein Finger verschiebt ihn, zwei Finger ändern seine Größe.
+ * Zuschnitt bearbeiten wie bei Instagram: Der 4:5-Rahmen bleibt fest, das
+ * Foto darunter wird mit zwei Fingern gezoomt und mit einem Finger
+ * verschoben. Außerhalb des Rahmens ist das Foto abgedunkelt zu sehen.
  * Die gestrichelten Linien zeigen, was im 3:4-Profilraster sichtbar bleibt.
  */
 @Composable
@@ -64,10 +68,14 @@ fun CropEditor(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val ratio = if (imageWidth > 0 && imageHeight > 0) imageWidth.toFloat() / imageHeight else 3f / 4f
-    // Breite des Rahmens (normiert) bei voller Höhe bzw. voller Breite.
+    // Breite des Ausschnitts (normiert) ganz herausgezoomt bzw. maximal hineingezoomt.
     val maxW = if (ratio > PostRules.ASPECT) PostRules.ASPECT / ratio else 1f
     val minW = maxW * MIN_SCALE
     var crop by remember(photo.id) { mutableStateOf(fit(initial, ratio, minW, maxW)) }
+    // Einmal in fester Größe laden, nicht bei jedem Zoomschritt neu.
+    val request = remember(photo.id) {
+        ImageRequest.Builder(context).data(imageModel(context, photo)).size(DECODE_SIZE).build()
+    }
 
     Column(
         Modifier
@@ -78,90 +86,122 @@ fun CropEditor(
             Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .padding(16.dp),
-            contentAlignment = Alignment.Center,
+                .clipToBounds(),
         ) {
-            val density = LocalDensity.current
-            val availW = constraints.maxWidth.toFloat()
-            val availH = constraints.maxHeight.toFloat()
-            val dispW = minOf(availW, availH * ratio)
-            val dispH = dispW / ratio
+            val boxW = constraints.maxWidth.toFloat()
+            val boxH = constraints.maxHeight.toFloat()
+            val pad = with(LocalDensity.current) { 16.dp.toPx() }
+            // Fester 4:5-Rahmen, mittig.
+            val frameW = minOf(boxW - 2 * pad, (boxH - 2 * pad) * PostRules.ASPECT)
+            val frameH = frameW / PostRules.ASPECT
+            val frameL = (boxW - frameW) / 2f
+            val frameT = (boxH - frameH) / 2f
             val current by rememberUpdatedState(crop)
-            Box(Modifier.size(with(density) { dispW.toDp() }, with(density) { dispH.toDp() })) {
-                AsyncImage(
-                    model = imageModel(context, photo),
-                    contentDescription = null,
-                    contentScale = ContentScale.FillBounds,
-                    modifier = Modifier.fillMaxSize(),
-                )
-                Canvas(
-                    Modifier
-                        .fillMaxSize()
-                        .pointerInput(ratio) {
-                            detectTransformGestures { _, pan, zoom, _ ->
-                                val c = current
-                                val w = ((c.right - c.left) * zoom).coerceIn(minW, maxW)
-                                val h = w * ratio / PostRules.ASPECT
-                                val cx = (c.left + c.right) / 2f + pan.x / size.width
-                                val cy = (c.top + c.bottom) / 2f + pan.y / size.height
-                                crop = place(cx, cy, w, h)
-                            }
-                        },
-                ) {
-                    val l = crop.left * size.width
-                    val t = crop.top * size.height
-                    val r = crop.right * size.width
-                    val b = crop.bottom * size.height
-                    val shade = Color.Black.copy(alpha = 0.6f)
-                    drawRect(shade, Offset.Zero, Size(size.width, t))
-                    drawRect(shade, Offset(0f, b), Size(size.width, size.height - b))
-                    drawRect(shade, Offset(0f, t), Size(l, b - t))
-                    drawRect(shade, Offset(r, t), Size(size.width - r, b - t))
-                    // Drittel-Linien
-                    val thin = Color.White.copy(alpha = 0.35f)
-                    for (k in 1..2) {
-                        val x = l + (r - l) * k / 3f
-                        val y = t + (b - t) * k / 3f
-                        drawLine(thin, Offset(x, t), Offset(x, b), strokeWidth = 1.dp.toPx())
-                        drawLine(thin, Offset(l, y), Offset(r, y), strokeWidth = 1.dp.toPx())
+
+            AsyncImage(
+                model = request,
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier.layout { measurable, constraints ->
+                    val c = crop
+                    val imgW = (frameW / (c.right - c.left)).roundToInt().coerceAtLeast(1)
+                    val imgH = (frameH / (c.bottom - c.top)).roundToInt().coerceAtLeast(1)
+                    val placeable = measurable.measure(Constraints.fixed(imgW, imgH))
+                    layout(constraints.maxWidth, constraints.maxHeight) {
+                        placeable.place(
+                            (frameL - c.left * imgW).roundToInt(),
+                            (frameT - c.top * imgH).roundToInt(),
+                        )
                     }
-                    // 3:4-Profilraster
-                    val margin = (r - l) * (1f - GRID_WIDTH) / 2f
-                    val dash = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx()))
-                    val amber = Color(0xFFFFC857)
-                    drawLine(amber, Offset(l + margin, t), Offset(l + margin, b), strokeWidth = 1.5.dp.toPx(), pathEffect = dash)
-                    drawLine(amber, Offset(r - margin, t), Offset(r - margin, b), strokeWidth = 1.5.dp.toPx(), pathEffect = dash)
-                    drawRect(Color.White, Offset(l, t), Size(r - l, b - t), style = Stroke(2.dp.toPx()))
+                },
+            )
+            Canvas(
+                Modifier
+                    .fillMaxSize()
+                    .pointerInput(ratio, frameW) {
+                        detectTransformGestures { centroid, pan, zoom, _ ->
+                            val c = current
+                            val w = c.right - c.left
+                            val h = c.bottom - c.top
+                            // Zoomen: Der Bildpunkt unter den Fingern bleibt, wo er ist.
+                            val newW = (w / zoom).coerceIn(minW, maxW)
+                            val newH = newW * ratio / PostRules.ASPECT
+                            val fx = (centroid.x - frameL) / frameW
+                            val fy = (centroid.y - frameT) / frameH
+                            var left = c.left + fx * w - fx * newW
+                            var top = c.top + fy * h - fy * newH
+                            // Verschieben: Das Bild folgt dem Finger, der Ausschnitt also entgegengesetzt.
+                            left -= pan.x / frameW * newW
+                            top -= pan.y / frameH * newH
+                            crop = place(left + newW / 2f, top + newH / 2f, newW, newH)
+                        }
+                    },
+            ) {
+                val l = frameL
+                val t = frameT
+                val r = frameL + frameW
+                val b = frameT + frameH
+                val shade = Color.Black.copy(alpha = 0.65f)
+                drawRect(shade, Offset.Zero, Size(size.width, t))
+                drawRect(shade, Offset(0f, b), Size(size.width, size.height - b))
+                drawRect(shade, Offset(0f, t), Size(l, b - t))
+                drawRect(shade, Offset(r, t), Size(size.width - r, b - t))
+                // Drittel-Linien
+                val thin = Color.White.copy(alpha = 0.35f)
+                for (k in 1..2) {
+                    val x = l + (r - l) * k / 3f
+                    val y = t + (b - t) * k / 3f
+                    drawLine(thin, Offset(x, t), Offset(x, b), strokeWidth = 1.dp.toPx())
+                    drawLine(thin, Offset(l, y), Offset(r, y), strokeWidth = 1.dp.toPx())
                 }
+                // 3:4-Profilraster
+                val margin = (r - l) * (1f - GRID_WIDTH) / 2f
+                val dash = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx()))
+                val amber = Color(0xFFFFC857)
+                drawLine(amber, Offset(l + margin, t), Offset(l + margin, b), strokeWidth = 1.5.dp.toPx(), pathEffect = dash)
+                drawLine(amber, Offset(r - margin, t), Offset(r - margin, b), strokeWidth = 1.5.dp.toPx(), pathEffect = dash)
+                drawRect(Color.White, Offset(l, t), Size(r - l, b - t), style = Stroke(2.dp.toPx()))
             }
         }
         Text(
             stringResource(R.string.crop_hint),
             style = MaterialTheme.typography.bodySmall,
             color = Color.White.copy(alpha = 0.8f),
-            modifier = Modifier.padding(horizontal = 20.dp),
+            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp),
         )
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             TextButton(onClick = { scope.launch { crop = fit(autoCrop(), ratio, minW, maxW) } }) {
-                Text(stringResource(R.string.crop_auto), color = Color.White)
+                Text(stringResource(R.string.crop_auto), color = Color.White, maxLines = 1)
             }
             TextButton(onClick = { crop = place(0.5f, 0.5f, maxW, maxW * ratio / PostRules.ASPECT) }) {
-                Text(stringResource(R.string.crop_full), color = Color.White)
+                Text(stringResource(R.string.crop_full), color = Color.White, maxLines = 1)
             }
-            Box(Modifier.weight(1f))
-            TextButton(onClick = onCancel) { Text(stringResource(R.string.dialog_cancel), color = Color.White) }
-            Button(onClick = { onDone(crop) }) { Text(stringResource(R.string.crop_apply)) }
+        }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            OutlinedButton(onClick = onCancel, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.dialog_cancel), color = Color.White, maxLines = 1)
+            }
+            Button(onClick = { onDone(crop) }, modifier = Modifier.weight(1f)) {
+                Text(stringResource(R.string.crop_apply), maxLines = 1)
+            }
         }
     }
 }
 
-/** Kleinster Rahmen: Anteil des größtmöglichen. */
+/** Beim Laden: längste Kante in Pixeln (scharf genug für 3-fachen Zoom). */
+private const val DECODE_SIZE = 2400
+
+/** Stärkster Zoom: Ausschnitt = dieser Anteil des größtmöglichen. */
 private const val MIN_SCALE = 0.35f
 
 /** Das 3:4-Profilraster zeigt von einem 4:5-Bild die mittleren 93,75 % der Breite. */

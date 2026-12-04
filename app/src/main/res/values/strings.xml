@@ -331,9 +331,9 @@
     <string name="editor_swap">Swap photo</string>
     <string name="editor_remove">Remove</string>
 
-    <string name="crop_hint">Move the frame with one finger, pinch with two to make it larger or smaller. The yellow lines show what stays visible in the profile grid (3:4).</string>
+    <string name="crop_hint">Pinch with two fingers to zoom, drag with one to move. The yellow lines show what stays visible in the profile grid (3:4).</string>
     <string name="crop_auto">Automatic</string>
-    <string name="crop_full">Maximum</string>
+    <string name="crop_full">Whole image</string>
     <string name="crop_apply">Apply</string>
 
     <string name="picker_add_title">Add photo</string>
