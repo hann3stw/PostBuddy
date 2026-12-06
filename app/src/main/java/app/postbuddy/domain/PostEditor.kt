@@ -61,7 +61,10 @@ class PostEditor(
         val post = postDao.get(postId) ?: return
         if (!post.edited) return
         val now = postDao.rawPhotos(postId).map { it.photoId }
-        if (now.toSet() != photosBefore) postDao.clearCaptions(postId)
+        if (now.toSet() != photosBefore) {
+            postDao.clearCaptions(postId)
+            if (!post.postedOnTikTok) postDao.clearTikTokTexts(postId)
+        }
         postDao.setSignature(postId, now.joinToString(","))
         planner.planAll()
         scheduler.requestAnalysis(manual = true)

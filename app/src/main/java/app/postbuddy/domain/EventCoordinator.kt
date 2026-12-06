@@ -65,6 +65,21 @@ class EventCoordinator(
 
     suspend fun chooseCaption(postId: Long, index: Int) = database.postDao().chooseCaption(postId, index)
 
+    /**
+     * Auf TikTok gepostet (oder zurücknehmen). Der Post bleibt danach erhalten,
+     * seine Fotos werden nicht mehr anderweitig vorgeschlagen.
+     */
+    suspend fun setTikTokPosted(postId: Long, posted: Boolean) {
+        database.postDao().setTikTokPosted(postId, if (posted) System.currentTimeMillis() else null)
+        replan()
+    }
+
+    /** TikTok-Texte eines Posts neu schreiben lassen. */
+    suspend fun rewriteTikTokTexts(postId: Long) {
+        database.postDao().clearTikTokTexts(postId)
+        scheduler.requestAnalysis(manual = true)
+    }
+
     /** Texte eines Posts neu schreiben lassen. */
     suspend fun rewriteCaptions(postId: Long) {
         database.postDao().clearCaptions(postId)

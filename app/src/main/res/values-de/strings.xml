@@ -228,14 +228,14 @@
     <string name="event_remove_title">„%1$s“ entfernen?</string>
     <string name="event_remove_body">PostBuddy vergisst die Analyse und die Vorschläge dieses Ereignisses. Deine Fotos im Ordner bleiben unverändert.</string>
     <string name="event_new_suggestions">Neue Vorschläge</string>
-    <string name="event_posted_title">Gepostet</string>
+    <string name="event_posted_title">Auf Instagram gepostet</string>
     <string name="event_empty_no_photos">In diesem Ordner sind (noch) keine Fotos.</string>
     <string name="event_empty_analyzing">Die Vorschläge erscheinen, sobald alle Fotos dieses Ereignisses analysiert sind.</string>
     <string name="event_empty_planning">Die Vorschläge werden gerade zusammengestellt.</string>
 
     <!-- Posts -->
     <string name="post_title">Post %1$d</string>
-    <string name="post_title_posted">Geposteter Post</string>
+    <string name="post_title_posted">Auf Instagram gepostet</string>
     <plurals name="post_photo_count">
         <item quantity="one">%1$d Foto</item>
         <item quantity="other">%1$d Fotos</item>
@@ -264,12 +264,12 @@
     <string name="post_caption_copied">Caption kopiert – in Instagram einfügen</string>
     <string name="post_share_no_app">Keine App zum Teilen gefunden.</string>
     <string name="post_export_failed">Die Bilder konnten nicht vorbereitet werden.</string>
-    <string name="post_mark_posted">Als gepostet markieren</string>
-    <string name="post_marked_posted">Als gepostet markiert</string>
+    <string name="post_mark_posted">Als auf Instagram gepostet markieren</string>
+    <string name="post_marked_posted">Als auf Instagram gepostet markiert</string>
     <string name="post_undo">Rückgängig</string>
     <string name="post_unmark">Doch nicht gepostet</string>
-    <string name="post_posted_at">Gepostet %1$s</string>
-    <string name="post_ask_posted_title">Gepostet?</string>
+    <string name="post_posted_at">Auf Instagram gepostet %1$s</string>
+    <string name="post_ask_posted_title">Auf Instagram gepostet?</string>
     <string name="post_ask_posted_body">Hast du den Post veröffentlicht? Dann schlägt PostBuddy diese Fotos nicht noch einmal vor.</string>
     <string name="post_not_yet">Noch nicht</string>
 
@@ -379,4 +379,29 @@
     <string name="settings_section_language">Sprache</string>
     <string name="settings_language_desc">App-Sprache für Menüs und Hinweise. Die Sprache der Captions stellst du in den Post-Regeln ein.</string>
     <string name="settings_language_system">System</string>
+    <!-- TikTok (Etappe 5) -->
+    <string name="platform_instagram">Instagram</string>
+    <string name="platform_tiktok">TikTok</string>
+    <string name="tiktok_share">An TikTok teilen</string>
+    <string name="tiktok_mark_posted">Als auf TikTok gepostet markieren</string>
+    <string name="tiktok_marked_posted">Als auf TikTok gepostet markiert</string>
+    <string name="tiktok_posted_at">Auf TikTok gepostet %1$s</string>
+    <string name="tiktok_yes_posted">Ja, gepostet</string>
+    <string name="tiktok_ask_posted_title">Auf TikTok gepostet?</string>
+    <string name="tiktok_ask_posted_body">Dann schlägt PostBuddy diese Fotos nicht noch einmal vor. Für Instagram bleibt der Post erhalten.</string>
+    <string name="post_title_tiktok">Auf TikTok gepostet</string>
+    <string name="event_tiktok_title">Auf TikTok gepostet</string>
+    <string name="tiktok_texts_title">Texte für TikTok</string>
+    <string name="tiktok_title_label">Titel</string>
+    <string name="tiktok_title_count">%1$d/%2$d Zeichen</string>
+    <string name="tiktok_description_label">Beschreibung</string>
+    <string name="tiktok_copy">Kopieren</string>
+    <string name="tiktok_copied">Kopiert</string>
+    <string name="tiktok_texts_copied">Titel und Beschreibung kopiert – beide stehen im Zwischenablage-Verlauf deiner Tastatur</string>
+    <string name="tiktok_texts_pending">TikTok-Texte werden geschrieben …</string>
+    <string name="tiktok_texts_waiting">Erst die Instagram-Texte, dann die TikTok-Texte …</string>
+    <string name="tiktok_texts_failed">Die TikTok-Texte konnten nicht geschrieben werden.</string>
+    <string name="tiktok_frame_hint">So erscheint der Post auf TikTok (9:16): Hochformat füllt das Bild, Querformat bleibt ganz sichtbar mit unscharfem Hintergrund. Reihenfolge und Ausschnitt änderst du im Editor.</string>
+    <string name="tiktok_too_many">TikTok zeigt höchstens %d Fotos pro Post.</string>
+    <string name="tiktok_share_hint">TikTok übernimmt keinen Text. Beim Teilen kopiert PostBuddy erst den Titel, dann Beschreibung und Hashtags – beide findest du im Zwischenablage-Verlauf deiner Tastatur. In TikTok wählst du Foto-Modus und Musik.</string>
 </resources>

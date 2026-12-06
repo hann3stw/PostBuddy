@@ -33,7 +33,7 @@ object PostPrompt {
     private val GENERIC_TAGS = setOf(
         "photooftheday", "picoftheday", "instagood", "instadaily", "instagram", "fyp", "foryou", "foryoupage",
         "love", "photography", "photo", "explore", "explorepage", "viral", "follow", "like4like", "likeforlike",
-        "followme", "tbt", "happy", "beautiful", "nofilter",
+        "followme", "tbt", "happy", "beautiful", "nofilter", "tiktok", "fy", "foryourpage", "trending",
     )
 
     fun user(

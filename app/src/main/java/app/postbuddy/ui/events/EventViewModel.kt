@@ -28,7 +28,7 @@ data class EventUiState(
     /** null = lädt noch oder gelöscht. */
     val event: EventItem? = null,
     val slots: List<SlotUi> = emptyList(),
-    /** Im Editor geänderte Posts (bleiben beim Neubau erhalten). */
+    /** Im Editor geänderte oder auf TikTok gepostete Posts (bleiben beim Neubau erhalten). */
     val edited: List<PostUi> = emptyList(),
     val posted: List<PostUi> = emptyList(),
     val scan: ScanState = ScanState.Idle,
@@ -58,8 +58,8 @@ class EventViewModel(private val container: AppContainer, private val eventId: L
     ) { summary, posts, scan, analysis ->
         EventUiState(
             event = summary?.let { toItem(it) },
-            edited = posts.filter { it.post.status == PostStatus.SUGGESTED && it.post.edited && it.photos.isNotEmpty() },
-            slots = posts.filter { it.post.status == PostStatus.SUGGESTED && !it.post.edited && it.photos.isNotEmpty() }
+            edited = posts.filter { it.post.status == PostStatus.SUGGESTED && it.post.kept && it.photos.isNotEmpty() },
+            slots = posts.filter { it.post.status == PostStatus.SUGGESTED && !it.post.kept && it.photos.isNotEmpty() }
                 .groupBy { it.post.slot }
                 .toSortedMap()
                 .map { (slot, list) -> SlotUi(slot, list.sortedBy { it.post.variant }) },

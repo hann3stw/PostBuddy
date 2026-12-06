@@ -28,7 +28,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PhotoEntity::class, PhotoAnalysisEntity::class, PhotoAiEntity::class, PhotoFaceEntity::class,
         EventEntity::class, PostEntity::class, PostPhotoEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -37,6 +37,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AutoMigration(from = 4, to = 5),
         AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7),
+        AutoMigration(from = 7, to = 8),
     ],
 )
 abstract class PostBuddyDatabase : RoomDatabase() {

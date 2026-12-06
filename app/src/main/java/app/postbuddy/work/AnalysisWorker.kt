@@ -11,6 +11,7 @@ import androidx.work.ForegroundInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
+import app.postbuddy.data.db.PostEntity
 import app.postbuddy.PostBuddyApp
 import app.postbuddy.R
 import app.postbuddy.ai.ModelLoadException
@@ -59,32 +60,37 @@ class AnalysisWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val settings = container.settingsRepository.current()
         if (!settings.aiEnabled || !ai.store.isInstalled()) return Result.success()
 
-        var posts = planner.postsWithoutCaptions()
-        if (posts.isEmpty()) return Result.success()
+        // Erst alle Instagram-Texte, dann die TikTok-Versionen.
+        suspend fun nextJobs(): List<Pair<PostEntity, Boolean>> =
+            planner.postsWithoutCaptions().map { it to false }.ifEmpty { planner.postsWithoutTikTokTexts().map { it to true } }
+
+        var jobs = nextJobs()
+        if (jobs.isEmpty()) return Result.success()
         var done = 0
-        if (!isForeground) tryStartForeground(PHASE_POSTS, 0, posts.size)
-        report(PHASE_POSTS, 0, posts.size)
+        if (!isForeground) tryStartForeground(PHASE_POSTS, 0, jobs.size)
+        report(PHASE_POSTS, 0, jobs.size)
         ai.gate.lock()
         try {
             ai.Session().use { session ->
-                while (!isStopped && posts.isNotEmpty()) {
-                    for (post in posts) {
+                while (!isStopped && jobs.isNotEmpty()) {
+                    for ((i, job) in jobs.withIndex()) {
                         if (isStopped) break
+                        val (post, tiktok) = job
                         try {
-                            planner.writeCaptions(session, post)
+                            if (tiktok) planner.writeTikTokTexts(session, post) else planner.writeCaptions(session, post)
                         } catch (e: CancellationException) {
                             throw e
                         } catch (e: ModelLoadException) {
                             Log.e(TAG, "KI-Modell nicht ladbar", e)
                             return Result.failure(workDataOf(KEY_ERROR to "KI-Modell: ${e.message}"))
                         } catch (e: Throwable) {
-                            Log.e(TAG, "Post-Texte fehlgeschlagen: ${post.id}", e)
-                            planner.markCaptionFailed(post, e)
+                            Log.e(TAG, "Post-Texte fehlgeschlagen: ${post.id} (TikTok: $tiktok)", e)
+                            if (tiktok) planner.markTikTokFailed(post, e) else planner.markCaptionFailed(post, e)
                         }
                         done++
-                        report(PHASE_POSTS, done, done + posts.size - posts.indexOf(post) - 1)
+                        report(PHASE_POSTS, done, done + jobs.size - i - 1)
                     }
-                    posts = planner.postsWithoutCaptions()
+                    jobs = nextJobs()
                 }
             }
         } finally {

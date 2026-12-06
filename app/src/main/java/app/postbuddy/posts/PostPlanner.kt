@@ -59,6 +59,7 @@ class PostPlanner(
         val aiPending = if (aiActive) analysis.aiSelection().pending.toSet() else emptySet()
         // Sprache geändert → Texte der offenen Vorschläge neu schreiben lassen.
         postDao.clearCaptionsNotIn(s.captionLanguage.code)
+        postDao.clearTikTokTextsNotIn(s.captionLanguage.code)
         var planned = 0
         for (event in eventDao.all()) {
             if (analysis.countPendingForEvent(event.id) > 0) continue
@@ -82,11 +83,14 @@ class PostPlanner(
 
         database.withTransaction {
             // Fertige Captions gleich gebliebener Posts weiterverwenden.
-            val oldTexts = postDao.suggested(event.id, platform).filter { it.hasCaptions }.associateBy { it.signature }
+            val oldPosts = postDao.suggested(event.id, platform)
+            val oldTexts = oldPosts.filter { it.hasCaptions }.associateBy { it.signature }
+            val oldTikTok = oldPosts.filter { it.hasTikTokTexts }.associateBy { it.signature }
             postDao.deleteSuggested(event.id, platform)
             for (p in planned) {
                 val sig = p.photoIds.joinToString(",")
                 val old = oldTexts[sig]
+                val oldTt = oldTikTok[sig]
                 val id = postDao.insertPost(
                     PostEntity(
                         eventId = event.id,
@@ -102,6 +106,10 @@ class PostPlanner(
                         music = old?.music,
                         captionLanguage = old?.captionLanguage,
                         chosenCaption = old?.chosenCaption ?: 0,
+                        tiktokTitle = oldTt?.tiktokTitle,
+                        tiktokDescription = oldTt?.tiktokDescription,
+                        tiktokHashtags = oldTt?.tiktokHashtags,
+                        tiktokLanguage = oldTt?.tiktokLanguage,
                     ),
                 )
                 postDao.insertPhotos(
@@ -124,16 +132,7 @@ class PostPlanner(
      */
     suspend fun writeCaptions(session: AiService.Session, post: PostEntity) {
         val language = settings.current().captionLanguage
-        val photos = postDao.photosOf(post.id)
-        val ai = analysis.aiFor(photos.map { it.photo.id }).associateBy { it.photoId }
-        val infos = photos.map { p ->
-            val a = ai[p.photo.id]?.takeIf { it.ok }
-            PostPhotoInfo(
-                subject = a?.subject.orEmpty(),
-                tags = a?.tags?.split(',')?.filter { it.isNotBlank() }.orEmpty(),
-                note = a?.caption.orEmpty(),
-            )
-        }
+        val infos = photoInfos(post.id)
         val eventName = eventDao.get(post.eventId)?.name.orEmpty()
         val r = rules.current()
         val prompt = PostPrompt.user(eventName, infos, language, r)
@@ -150,6 +149,60 @@ class PostPlanner(
     }
 
     suspend fun postsWithoutCaptions(): List<PostEntity> = postDao.withoutCaptions()
+
+    /** Titel, Beschreibung und Hashtags der TikTok-Version (in offener Session). */
+    suspend fun writeTikTokTexts(session: AiService.Session, post: PostEntity) {
+        val language = settings.current().captionLanguage
+        val infos = photoInfos(post.id)
+        if (infos.isEmpty()) {
+            postDao.setTikTokError(post.id, "Keine Fotos")
+            return
+        }
+        val eventName = eventDao.get(post.eventId)?.name.orEmpty()
+        val r = rules.current()
+        val prompt = TikTokPrompt.user(eventName, infos, language, r)
+        val texts = try {
+            TikTokPrompt.parse(session.generateText(TikTokPrompt.SYSTEM, prompt, TikTokPrompt.SCHEMA), r.maxHashtags)
+        } catch (e: AiParseException) {
+            Log.w(TAG, "TikTok-Texte unlesbar, zweiter Versuch ohne Schema: ${e.message}")
+            TikTokPrompt.parse(session.generateText(TikTokPrompt.SYSTEM, prompt, TikTokPrompt.SCHEMA, noSchema = true), r.maxHashtags)
+        }
+        postDao.setTikTokTexts(post.id, texts.title, texts.description, texts.hashtags.joinToString(" "), language.code)
+    }
+
+    suspend fun postsWithoutTikTokTexts(): List<PostEntity> = postDao.withoutTikTokTexts()
+
+    suspend fun markTikTokFailed(post: PostEntity, error: Throwable) =
+        postDao.setTikTokError(post.id, "${error::class.simpleName}: ${error.message}".take(300))
+
+    /** Die Bilder eines Posts, wie das Sprachmodell sie sieht. */
+    private suspend fun photoInfos(postId: Long): List<PostPhotoInfo> {
+        val photos = postDao.photosOf(postId)
+        val ai = analysis.aiFor(photos.map { it.photo.id }).associateBy { it.photoId }
+        return photos.map { p ->
+            val a = ai[p.photo.id]?.takeIf { it.ok }
+            PostPhotoInfo(
+                subject = a?.subject.orEmpty(),
+                tags = a?.tags?.split(',')?.filter { it.isNotBlank() }.orEmpty(),
+                note = a?.caption.orEmpty(),
+            )
+        }
+    }
+
+    /** 9:16-Darstellung jedes Bilds (in Post-Reihenfolge) für Vorschau und Export. */
+    suspend fun tiktokLayouts(photos: List<PostPhotoWithPhoto>): List<TikTokFrame.Layout> {
+        val sorted = photos.sortedBy { it.position }
+        val faces = postDao.faceBoxes(sorted.map { it.photo.id }.distinct()).groupBy { it.photoId }
+        return sorted.map { p ->
+            val size = postDao.photoSize(p.photo.id) ?: return@map TikTokFrame.Layout.Blur
+            TikTokFrame.layout(
+                size.width,
+                size.height,
+                SmartCrop.Rect(p.cropLeft, p.cropTop, p.cropRight, p.cropBottom),
+                faceRects(size.width, size.height, faces[p.photo.id].orEmpty()),
+            )
+        }
+    }
 
     suspend fun markCaptionFailed(post: PostEntity, error: Throwable) =
         postDao.setCaptionError(post.id, "${error::class.simpleName}: ${error.message}".take(300))

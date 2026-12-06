@@ -38,6 +38,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -65,6 +68,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.postbuddy.R
+import app.postbuddy.data.db.Platform
+import app.postbuddy.data.db.PostEntity
 import app.postbuddy.data.db.PostStatus
 import app.postbuddy.posts.PostExporter
 import app.postbuddy.ui.common.CroppedPhoto
@@ -82,15 +87,15 @@ fun PostScreen(postId: Long, onBack: () -> Unit, onEdit: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
-    /** Nach dem Teilen zurück in der App → fragen, ob gepostet wurde. */
-    var sharedAwaitingAnswer by rememberSaveable { mutableStateOf(false) }
-    var askPosted by rememberSaveable { mutableStateOf(false) }
+    /** Nach dem Teilen zurück in der App → fragen, ob gepostet wurde (Plattform-Name). */
+    var sharedAwaitingAnswer by rememberSaveable { mutableStateOf<String?>(null) }
+    var askPosted by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
-        if (sharedAwaitingAnswer) {
-            sharedAwaitingAnswer = false
-            askPosted = true
+        if (sharedAwaitingAnswer != null) {
+            askPosted = sharedAwaitingAnswer
+            sharedAwaitingAnswer = null
         }
     }
 
@@ -120,7 +125,36 @@ fun PostScreen(postId: Long, onBack: () -> Unit, onEdit: () -> Unit) {
             }
             try {
                 context.startActivity(PostExporter.shareIntent(context, uris, state.shareText))
-                if (post?.status == PostStatus.SUGGESTED) sharedAwaitingAnswer = true
+                if (post?.status == PostStatus.SUGGESTED) sharedAwaitingAnswer = Platform.INSTAGRAM.name
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(context, R.string.post_share_no_app, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    val tiktokMarkedText = stringResource(R.string.tiktok_marked_posted)
+    val markTikTokPosted = {
+        vm.setTikTokPosted(true)
+        scope.launch {
+            if (snackbar.showSnackbar(tiktokMarkedText, undoText, withDismissAction = true) == SnackbarResult.ActionPerformed) {
+                vm.setTikTokPosted(false)
+            }
+        }
+    }
+    val textsCopied = stringResource(R.string.tiktok_texts_copied)
+    val copied = stringResource(R.string.tiktok_copied)
+    val shareTikTok = {
+        vm.exportTikTok { uris ->
+            val p = state.post
+            if (p?.hasTikTokTexts == true) {
+                // Erst Titel, dann Beschreibung: Beide stehen danach im Zwischenablage-Verlauf der Tastatur.
+                PostExporter.copyCaption(context, p.tiktokTitle.orEmpty(), "TikTok-Titel")
+                PostExporter.copyCaption(context, state.tiktokDescriptionText, "TikTok-Beschreibung")
+                Toast.makeText(context, textsCopied, Toast.LENGTH_LONG).show()
+            }
+            try {
+                context.startActivity(PostExporter.tiktokShareIntent(context, uris))
+                if (p?.postedOnTikTok == false) sharedAwaitingAnswer = Platform.TIKTOK.name
             } catch (_: ActivityNotFoundException) {
                 Toast.makeText(context, R.string.post_share_no_app, Toast.LENGTH_LONG).show()
             }
@@ -138,6 +172,8 @@ fun PostScreen(postId: Long, onBack: () -> Unit, onEdit: () -> Unit) {
                             stringResource(R.string.post_title_posted)
                         } else if (post?.edited == true) {
                             stringResource(R.string.post_title_edited)
+                        } else if (post?.postedOnTikTok == true) {
+                            stringResource(R.string.post_title_tiktok)
                         } else {
                             stringResource(R.string.post_title, (post?.slot ?: 0) + 1)
                         },
@@ -168,6 +204,57 @@ fun PostScreen(postId: Long, onBack: () -> Unit, onEdit: () -> Unit) {
                 .padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            // --- Plattform ---------------------------------------------------
+            val platforms = Platform.entries
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
+                platforms.forEachIndexed { i, p ->
+                    SegmentedButton(
+                        selected = state.platform == p,
+                        onClick = { vm.setPlatform(p) },
+                        shape = SegmentedButtonDefaults.itemShape(i, platforms.size),
+                        icon = {},
+                    ) {
+                        Text(stringResource(if (p == Platform.INSTAGRAM) R.string.platform_instagram else R.string.platform_tiktok))
+                    }
+                }
+            }
+            if (state.platform == Platform.TIKTOK) {
+                if (state.photos.isNotEmpty()) {
+                    TikTokPager(state)
+                    Text(
+                        stringResource(R.string.tiktok_frame_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                    )
+                }
+                Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    TikTokShare(
+                        state,
+                        onShare = { shareTikTok() },
+                        onMarkPosted = { markTikTokPosted() },
+                        onUnmark = { vm.setTikTokPosted(false) },
+                    )
+                    if (state.exportFailed) {
+                        Text(
+                            stringResource(R.string.post_export_failed),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    SectionLabel(stringResource(R.string.tiktok_texts_title), Modifier.padding(top = 8.dp))
+                    TikTokTexts(
+                        state,
+                        onCopy = { text ->
+                            PostExporter.copyCaption(context, text, "TikTok")
+                            Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
+                        },
+                        onRewrite = vm::rewriteTikTokTexts,
+                    )
+                    MusicTip(post)
+                }
+                return@Column
+            }
             // --- Bilder (so, wie sie gepostet werden) ------------------------
             if (state.photos.isNotEmpty()) {
                 val pager = rememberPagerState { state.photos.size }
@@ -264,27 +351,7 @@ fun PostScreen(postId: Long, onBack: () -> Unit, onEdit: () -> Unit) {
                 }
 
                 // --- Musik-Tipp ----------------------------------------------
-                PbCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            painterResource(R.drawable.ic_music_note),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary,
-                            modifier = Modifier.size(20.dp),
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(R.string.post_music_tip), style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                post.music?.takeIf { it.isNotBlank() }
-                                    ?.let { stringResource(R.string.post_music_mood, it) }
-                                    ?: stringResource(R.string.post_music_tip_body),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
+                MusicTip(post)
             }
         }
     }
@@ -303,18 +370,56 @@ fun PostScreen(postId: Long, onBack: () -> Unit, onEdit: () -> Unit) {
         )
     }
 
-    if (askPosted && post?.status == PostStatus.SUGGESTED) {
+    if (askPosted == Platform.INSTAGRAM.name && post?.status == PostStatus.SUGGESTED) {
         AlertDialog(
-            onDismissRequest = { askPosted = false },
+            onDismissRequest = { askPosted = null },
             title = { Text(stringResource(R.string.post_ask_posted_title)) },
             text = { Text(stringResource(R.string.post_ask_posted_body)) },
             confirmButton = {
-                TextButton(onClick = { askPosted = false; markPosted() }) { Text(stringResource(R.string.post_mark_posted)) }
+                TextButton(onClick = { askPosted = null; markPosted() }) { Text(stringResource(R.string.post_mark_posted)) }
             },
             dismissButton = {
-                TextButton(onClick = { askPosted = false }) { Text(stringResource(R.string.post_not_yet)) }
+                TextButton(onClick = { askPosted = null }) { Text(stringResource(R.string.post_not_yet)) }
             },
         )
+    }
+    if (askPosted == Platform.TIKTOK.name && post?.postedOnTikTok == false) {
+        AlertDialog(
+            onDismissRequest = { askPosted = null },
+            title = { Text(stringResource(R.string.tiktok_ask_posted_title)) },
+            text = { Text(stringResource(R.string.tiktok_ask_posted_body)) },
+            confirmButton = {
+                TextButton(onClick = { askPosted = null; markTikTokPosted() }) { Text(stringResource(R.string.tiktok_yes_posted)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { askPosted = null }) { Text(stringResource(R.string.post_not_yet)) }
+            },
+        )
+    }
+}
+
+@Composable
+private fun MusicTip(post: PostEntity) {
+    PbCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                painterResource(R.drawable.ic_music_note),
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.secondary,
+                modifier = Modifier.size(20.dp),
+            )
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.post_music_tip), style = MaterialTheme.typography.titleSmall)
+                Text(
+                    post.music?.takeIf { it.isNotBlank() }
+                        ?.let { stringResource(R.string.post_music_mood, it) }
+                        ?: stringResource(R.string.post_music_tip_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 

@@ -42,7 +42,8 @@ class AnalysisRepository(
     suspend fun hasWork(ai: AiService): Boolean {
         if (countPending() > 0) return true
         if (!settings.current().aiEnabled || !ai.store.isInstalled()) return false
-        return aiSelection().pending.isNotEmpty() || database.postDao().countWithoutCaptions() > 0
+        return aiSelection().pending.isNotEmpty() || database.postDao().countWithoutCaptions() > 0 ||
+            database.postDao().countWithoutTikTokTexts() > 0
     }
 
     /** Zähler für die Startseite; reagiert auch auf Änderungen des Analyse-Zeitraums. */

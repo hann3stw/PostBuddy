@@ -54,8 +54,26 @@ data class PostEntity(
      * seine Fotos werden nicht anderweitig vorgeschlagen.
      */
     @ColumnInfo(defaultValue = "0") val edited: Boolean = false,
+    // --- TikTok-Version (gleiche Fotos, 9:16, eigene Texte) ------------------
+    /** Titel des Foto-Posts (höchstens 90 Zeichen, ohne Hashtags). */
+    @ColumnInfo(name = "tiktok_title") val tiktokTitle: String? = null,
+    /** Längere Beschreibung (Geschichte, Suchbegriffe), ohne Hashtags. */
+    @ColumnInfo(name = "tiktok_description") val tiktokDescription: String? = null,
+    /** Leerzeichen-getrennt, ohne #. */
+    @ColumnInfo(name = "tiktok_hashtags") val tiktokHashtags: String? = null,
+    @ColumnInfo(name = "tiktok_language") val tiktokLanguage: String? = null,
+    @ColumnInfo(name = "tiktok_error") val tiktokError: String? = null,
+    /**
+     * Auf TikTok gepostet. Der Post bleibt dann erhalten (wie ein bearbeiteter)
+     * und seine Fotos werden nicht anderweitig vorgeschlagen.
+     */
+    @ColumnInfo(name = "tiktok_posted_at") val tiktokPostedAt: Long? = null,
 ) {
     val hasCaptions get() = captionShort != null
+    val hasTikTokTexts get() = tiktokTitle != null
+    val postedOnTikTok get() = tiktokPostedAt != null
+    /** Bleibt beim Neubau der Vorschläge erhalten. */
+    val kept get() = edited || postedOnTikTok
 }
 
 /** Ein Bild eines Posts samt Zuschnitt (normiert 0..1 im gedrehten Originalbild). */
@@ -160,7 +178,7 @@ interface PostDao {
     @Query("SELECT * FROM posts WHERE event_id = :eventId AND platform = :platform AND status = 'SUGGESTED'")
     suspend fun suggested(eventId: Long, platform: Platform): List<PostEntity>
 
-    @Query("DELETE FROM posts WHERE event_id = :eventId AND platform = :platform AND status = 'SUGGESTED' AND edited = 0")
+    @Query("DELETE FROM posts WHERE event_id = :eventId AND platform = :platform AND status = 'SUGGESTED' AND edited = 0 AND tiktok_posted_at IS NULL")
     suspend fun deleteSuggested(eventId: Long, platform: Platform)
 
     @Query("SELECT * FROM posts WHERE event_id = :eventId ORDER BY status DESC, slot, variant")
@@ -232,6 +250,39 @@ interface PostDao {
     )
     suspend fun clearCaptionsNotIn(language: String)
 
+    // --- TikTok-Texte ------------------------------------------------------------
+
+    /** Erst wenn die Instagram-Texte stehen; Vorschläge vor Geposteten. */
+    @Query(
+        "SELECT * FROM posts WHERE tiktok_title IS NULL AND tiktok_error IS NULL AND tiktok_posted_at IS NULL " +
+            "ORDER BY status DESC, variant, slot, id",
+    )
+    suspend fun withoutTikTokTexts(): List<PostEntity>
+
+    @Query("SELECT COUNT(*) FROM posts WHERE tiktok_title IS NULL AND tiktok_error IS NULL AND tiktok_posted_at IS NULL")
+    suspend fun countWithoutTikTokTexts(): Int
+
+    @Query(
+        "UPDATE posts SET tiktok_title = :title, tiktok_description = :description, tiktok_hashtags = :hashtags, " +
+            "tiktok_language = :language, tiktok_error = NULL WHERE id = :id",
+    )
+    suspend fun setTikTokTexts(id: Long, title: String, description: String, hashtags: String, language: String)
+
+    @Query("UPDATE posts SET tiktok_error = :error WHERE id = :id")
+    suspend fun setTikTokError(id: Long, error: String)
+
+    @Query("UPDATE posts SET tiktok_title = NULL, tiktok_description = NULL, tiktok_hashtags = NULL, tiktok_error = NULL WHERE id = :id")
+    suspend fun clearTikTokTexts(id: Long)
+
+    @Query(
+        "UPDATE posts SET tiktok_title = NULL, tiktok_description = NULL, tiktok_hashtags = NULL, tiktok_error = NULL " +
+            "WHERE tiktok_posted_at IS NULL AND tiktok_language IS NOT NULL AND tiktok_language != :language",
+    )
+    suspend fun clearTikTokTextsNotIn(language: String)
+
+    @Query("UPDATE posts SET tiktok_posted_at = :at WHERE id = :id")
+    suspend fun setTikTokPosted(id: Long, at: Long?)
+
     @Query("UPDATE posts SET chosen_caption = :index WHERE id = :id")
     suspend fun chooseCaption(id: Long, index: Int)
 
@@ -266,7 +317,7 @@ interface PostDao {
             "CASE WHEN ai.ok = 1 THEN ai.subject END AS subject, CASE WHEN ai.ok = 1 THEN ai.caption END AS caption, " +
             "CASE WHEN ai.ok = 1 THEN ai.tags END AS tags, " +
             "EXISTS(SELECT 1 FROM post_photos pp JOIN posts s ON s.id = pp.post_id " +
-            " WHERE pp.photo_id = a.photo_id AND (s.status = 'POSTED' OR s.edited = 1) AND s.platform = :platform) AS posted " +
+            " WHERE pp.photo_id = a.photo_id AND (s.status = 'POSTED' OR s.edited = 1 OR s.tiktok_posted_at IS NOT NULL) AND s.platform = :platform) AS posted " +
             "FROM photo_analysis a JOIN photos p ON p.id = a.photo_id LEFT JOIN photo_ai ai ON ai.photo_id = a.photo_id " +
             "WHERE p.event_id = :eventId AND p.missing = 0 AND p.analysis_state = 'DONE'",
     )

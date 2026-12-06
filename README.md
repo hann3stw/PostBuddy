@@ -23,7 +23,7 @@ Beim ersten Mal fragt Android, ob der Browser Apps installieren darf. Das musst 
 | 3 | Lokales Vision-Modell, Scores inkl. Hook-Stärke, Captions | ✅ |
 | 4a | Ereignisse, mehrere Post-Vorschläge mit Alternativen, 4:5-Zuschnitt, Captions, Teilen an Instagram | ✅ |
 | 4b | Editor (Zuschnitt, Reihenfolge, Fotos tauschen), Post-Check, anpassbare Post-Regeln | ✅ |
-| 5 | TikTok-Version (9:16, Titel und Beschreibung) und Teilen an TikTok | ⏳ |
+| 5 | TikTok-Version (9:16, Titel und Beschreibung) und Teilen an TikTok | 🧪 |
 | 6 | Lernen aus Entscheidungen und Caption-Stil pro Plattform | ⏳ |
 
 ## Architektur
@@ -147,6 +147,22 @@ weiter der Analyse-Zeitraum für ältere Fotos.
   „einheitliche Farbstimmung“. Bearbeitete und gepostete Posts bleiben bei Änderungen erhalten.
 - **App-Sprache** (Einstellungen → Sprache): System, Deutsch oder Englisch, unabhängig von der
   Caption-Sprache.
+
+**TikTok-Version (Etappe 5):** Jeder Post hat einen Umschalter Instagram / TikTok. Die TikTok-Version
+nutzt dieselben Fotos in derselben Reihenfolge als Foto-Slideshow (1080×1920, höchstens 35 Bilder):
+
+- **9:16-Bild** (`TikTokFrame`): Hochformat füllt das Bild; der Ausschnitt liegt im Instagram-Ausschnitt,
+  so wirken Zoom und Verschieben aus dem Editor auch hier, Gesichter bleiben im Bild. Querformat und
+  fast quadratische Fotos bleiben ganz sichtbar, oben und unten mit einer abgedunkelten, unscharfen
+  Version des Fotos.
+- **Texte** (`TikTokPrompt`, nach TikToks Empfehlungen für Foto-Posts): ein kurzer Titel als Hook
+  (höchstens 90 Zeichen), eine längere Beschreibung (2–4 Sätze), die Ort, Anlass und Motiv gleich im
+  ersten Satz mit suchbaren Worten nennt, und 3–5 gezielte Hashtags. Sie entstehen nach den
+  Instagram-Texten im selben Hintergrund-Job.
+- **Teilen:** Die Bilder gehen direkt an TikTok (Foto-Modus oder Video und Musik wählst du dort).
+  Titel und Beschreibung werden nacheinander kopiert und stehen im Zwischenablage-Verlauf der Tastatur.
+  „Auf TikTok gepostet“ hält den Post fest; seine Fotos werden nicht erneut vorgeschlagen, für
+  Instagram bleibt er erhalten.
 
 ## Selbst bauen
 

@@ -165,7 +165,13 @@ fun EventScreen(eventId: Long, onBack: () -> Unit, onOpenPost: (Long) -> Unit) {
             }
 
             if (state.edited.isNotEmpty()) {
-                item { SectionLabel(stringResource(R.string.event_edited_title)) }
+                item {
+                    SectionLabel(
+                        stringResource(
+                            if (state.edited.none { it.post.edited }) R.string.event_tiktok_title else R.string.event_edited_title,
+                        ),
+                    )
+                }
                 items(state.edited, key = { "edited_${it.post.id}" }) { p ->
                     EditedCard(p, onOpen = { onOpenPost(p.post.id) })
                 }
@@ -293,7 +299,13 @@ private fun SlotCard(slot: SlotUi, onOpenPost: (Long) -> Unit) {
 @Composable
 private fun EditedCard(p: PostUi, onOpen: () -> Unit) {
     PbCard {
-        Text(stringResource(R.string.post_title_edited), style = MaterialTheme.typography.titleMedium)
+        Text(
+            stringResource(if (p.post.edited) R.string.post_title_edited else R.string.post_title_tiktok),
+            style = MaterialTheme.typography.titleMedium,
+        )
+        if (p.post.edited && p.post.postedOnTikTok) {
+            Text(stringResource(R.string.post_title_tiktok), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
+        }
         Text(
             pluralStringResource(R.plurals.post_photo_count, p.photos.size, p.photos.size),
             style = MaterialTheme.typography.bodySmall,
@@ -349,6 +361,13 @@ private fun PostedRow(p: PostUi, onClick: () -> Unit) {
                     pluralStringResource(R.plurals.post_photo_count, p.photos.size, p.photos.size),
                     style = MaterialTheme.typography.titleSmall,
                 )
+                if (p.post.postedOnTikTok) {
+                    Text(
+                        stringResource(R.string.post_title_tiktok),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
+                }
                 p.post.postedAt?.let {
                     Text(
                         stringResource(

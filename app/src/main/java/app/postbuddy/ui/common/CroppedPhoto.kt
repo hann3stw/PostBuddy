@@ -31,17 +31,23 @@ fun CroppedPhoto(item: PostPhotoWithPhoto, modifier: Modifier = Modifier, conten
     )
 
 /**
- * Ein 4:5-Ausschnitt eines Fotos: Das ganze Bild wird so groß gezeichnet,
+ * Ein Ausschnitt eines Fotos (Standard 4:5): Das ganze Bild wird so groß gezeichnet,
  * dass der Ausschnitt genau die Box füllt, und entsprechend verschoben.
  */
 @Composable
-fun CroppedPhoto(photo: PhotoEntity, crop: SmartCrop.Rect, modifier: Modifier = Modifier, contentDescription: String? = null) {
+fun CroppedPhoto(
+    photo: PhotoEntity,
+    crop: SmartCrop.Rect,
+    modifier: Modifier = Modifier,
+    contentDescription: String? = null,
+    aspect: Float = PostRules.ASPECT,
+) {
     val context = LocalContext.current
     val cw = (crop.right - crop.left).coerceIn(0.01f, 1f)
     val ch = (crop.bottom - crop.top).coerceIn(0.01f, 1f)
     Box(
         modifier
-            .aspectRatio(PostRules.ASPECT)
+            .aspectRatio(aspect)
             .clipToBounds()
             .background(MaterialTheme.colorScheme.surfaceContainerHighest),
     ) {

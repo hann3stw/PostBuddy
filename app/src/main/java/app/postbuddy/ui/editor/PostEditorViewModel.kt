@@ -70,7 +70,7 @@ class PostEditorViewModel(private val container: AppContainer, private val postI
                 val use = when {
                     p.id == postId -> PhotoUse.ThisPost
                     p.status == PostStatus.POSTED -> PhotoUse.Posted
-                    p.edited -> PhotoUse.OtherEdited
+                    p.kept -> PhotoUse.OtherEdited
                     p.variant == 0 -> PhotoUse.Suggestion(p.slot)
                     else -> null
                 } ?: continue

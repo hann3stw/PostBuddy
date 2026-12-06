@@ -23,6 +23,8 @@
     <!-- Nur prüfen, ob Instagram installiert ist (direktes Teilen), keine weitere Paketsicht -->
     <queries>
         <package android:name="com.instagram.android" />
+        <package android:name="com.zhiliaoapp.musically" />
+        <package android:name="com.ss.android.ugc.trill" />
     </queries>
 
     <application
