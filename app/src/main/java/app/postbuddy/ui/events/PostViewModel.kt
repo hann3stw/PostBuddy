@@ -52,10 +52,10 @@ data class PostScreenState(
     val hashtags: List<String>
         get() = post?.hashtags?.split(' ')?.filter { it.isNotBlank() }.orEmpty()
 
-    /** Was in die Zwischenablage kommt: gewählte Caption + Hashtags. */
+    /** Was in die Zwischenablage kommt: gewählte Caption (oder eigene Fassung) + Hashtags. */
     val shareText: String
         get() {
-            val caption = captions.getOrNull(post?.chosenCaption ?: 0) ?: captions.firstOrNull().orEmpty()
+            val caption = post?.chosenCaptionText.orEmpty()
             val tags = hashtags.joinToString(" ") { "#$it" }
             return listOf(caption, tags).filter { it.isNotBlank() }.joinToString("\n\n")
         }
@@ -107,6 +107,13 @@ class PostViewModel(private val container: AppContainer, private val postId: Lon
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PostScreenState())
 
     fun chooseCaption(index: Int) = viewModelScope.launch { container.eventCoordinator.chooseCaption(postId, index) }
+
+    fun setCustomCaption(text: String) = viewModelScope.launch { container.postEditor.setCustomCaption(postId, text) }
+
+    fun setHashtags(raw: String) = viewModelScope.launch { container.postEditor.setHashtags(postId, raw) }
+
+    fun setTikTokTexts(title: String, description: String, hashtags: String) =
+        viewModelScope.launch { container.postEditor.setTikTokTexts(postId, title, description, hashtags) }
 
     fun rewriteCaptions() = viewModelScope.launch { container.eventCoordinator.rewriteCaptions(postId) }
 

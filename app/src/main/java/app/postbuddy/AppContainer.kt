@@ -36,12 +36,15 @@ class AppContainer(context: Context) {
     val aiService: AiService by lazy { AiService(appContext, settingsRepository, modelStore) }
     val postRules: PostRulesStore by lazy { PostRulesStore(appContext) }
     val postPlanner: PostPlanner by lazy {
-        PostPlanner(database, settingsRepository, analysisRepository, aiService, postRules)
+        PostPlanner(database, settingsRepository, analysisRepository, aiService, postRules, learning)
     }
     /** Für kurze Arbeiten, die einen Screen überdauern sollen (z. B. nach dem Editor neu planen). */
     val appScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val postExporter: PostExporter by lazy { PostExporter(appContext) }
-    val postEditor: PostEditor by lazy { PostEditor(database, postPlanner, workScheduler) }
+    val learning: app.postbuddy.learning.LearningRepository by lazy {
+        app.postbuddy.learning.LearningRepository(database, settingsRepository)
+    }
+    val postEditor: PostEditor by lazy { PostEditor(database, postPlanner, workScheduler, learning) }
     val eventCoordinator: EventCoordinator by lazy {
         EventCoordinator(settingsRepository, folderRepository, workScheduler, analysisRepository, database, postPlanner)
     }

@@ -2,6 +2,7 @@ package app.postbuddy.posts
 
 import app.postbuddy.ai.AiParseException
 import app.postbuddy.ai.CaptionLanguage
+import app.postbuddy.learning.CaptionStyle
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 
@@ -28,6 +29,7 @@ object TikTokPrompt {
         photos: List<PostPhotoInfo>,
         language: CaptionLanguage,
         rules: PostRulesConfig = PostRulesConfig(),
+        style: CaptionStyle = CaptionStyle.NONE,
     ): String {
         val tags = if (rules.minHashtags == rules.maxHashtags) "${rules.maxHashtags}" else "${rules.minHashtags} to ${rules.maxHashtags}"
         val lang = language.promptName
@@ -48,7 +50,17 @@ object TikTokPrompt {
             "description": 2 to 4 short sentences (about 150 to 400 characters) that tell the story behind the photos; name the place, activity or subject in the first sentence with the plain words people would type into TikTok search; no hashtags, at most one emoji, at most one casual question
             "hashtags": $tags specific hashtags without the # sign, a mix of place, subject or niche, and theme; no generic giant tags like fyp, foryou, viral or photooftheday
             Never use engagement bait such as "like if", "follow for more" or "tag a friend".
-        """.trimIndent()
+        """.trimIndent() + styleBlock(style)
+    }
+
+    /** Gelernter Stil: frühere TikTok-Texte als Vorbild für Ton und Länge, nie für den Inhalt. */
+    fun styleBlock(style: CaptionStyle): String {
+        if (style.examples.isEmpty()) return ""
+        return buildString {
+            append("\n\nTikTok texts this person posted or wrote before. Match their tone, length, emoji use and wording, ")
+            append("but never copy their content:\n")
+            style.examples.forEach { append("---\n").append(it).append('\n') }
+        }.trimEnd()
     }
 
     val SCHEMA: String = """

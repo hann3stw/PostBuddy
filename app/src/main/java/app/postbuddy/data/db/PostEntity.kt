@@ -68,7 +68,29 @@ data class PostEntity(
      * und seine Fotos werden nicht anderweitig vorgeschlagen.
      */
     @ColumnInfo(name = "tiktok_posted_at") val tiktokPostedAt: Long? = null,
+    // --- Eigene Texte (Etappe 6) ----------------------------------------------
+    /** Eigene Fassung der Instagram-Caption (gewählt mit [chosenCaption] = [CUSTOM_CAPTION]). */
+    @ColumnInfo(name = "caption_custom") val captionCustom: String? = null,
+    /** Zeitpunkt der letzten eigenen Änderung an Caption oder Hashtags (Instagram). */
+    @ColumnInfo(name = "caption_edited_at") val captionEditedAt: Long? = null,
+    /** Hashtags von dir geändert → werden nicht neu erzeugt. */
+    @ColumnInfo(name = "hashtags_edited", defaultValue = "0") val hashtagsEdited: Boolean = false,
+    /** TikTok-Texte von dir geändert (Zeitpunkt) → werden nicht neu erzeugt. */
+    @ColumnInfo(name = "tiktok_edited_at") val tiktokEditedAt: Long? = null,
 ) {
+    /** Die Caption, die geteilt wird. */
+    val chosenCaptionText: String?
+        get() = if (chosenCaption == CUSTOM_CAPTION && captionCustom != null) {
+            captionCustom
+        } else {
+            listOf(captionShort, captionStory, captionFunny).getOrNull(chosenCaption) ?: captionShort
+        }
+
+    companion object {
+        /** [chosenCaption] für die eigene Fassung. */
+        const val CUSTOM_CAPTION = 3
+    }
+
     val hasCaptions get() = captionShort != null
     val hasTikTokTexts get() = tiktokTitle != null
     val postedOnTikTok get() = tiktokPostedAt != null
@@ -247,7 +269,8 @@ interface PostDao {
 
     @Query(
         "UPDATE posts SET caption_short = :short, caption_story = :story, caption_funny = :funny, " +
-            "hashtags = :hashtags, music = :music, caption_language = :language, caption_error = NULL WHERE id = :id",
+            "hashtags = CASE WHEN hashtags_edited = 1 THEN hashtags ELSE :hashtags END, music = :music, " +
+            "caption_language = :language, caption_error = NULL WHERE id = :id",
     )
     suspend fun setCaptions(id: Long, short: String, story: String, funny: String, hashtags: String, music: String, language: String)
 
@@ -255,13 +278,16 @@ interface PostDao {
     suspend fun setCaptionError(id: Long, error: String)
 
     /** Captions neu erzeugen lassen (z. B. nach Sprachwechsel). */
-    @Query("UPDATE posts SET caption_short = NULL, caption_story = NULL, caption_funny = NULL, hashtags = NULL, music = NULL, caption_error = NULL WHERE id = :id")
+    @Query(
+        "UPDATE posts SET caption_short = NULL, caption_story = NULL, caption_funny = NULL, " +
+            "hashtags = CASE WHEN hashtags_edited = 1 THEN hashtags END, music = NULL, caption_error = NULL WHERE id = :id",
+    )
     suspend fun clearCaptions(id: Long)
 
     @Query(
         "UPDATE posts SET caption_short = NULL, caption_story = NULL, caption_funny = NULL, hashtags = NULL, " +
             "music = NULL, caption_error = NULL WHERE status = 'SUGGESTED' AND caption_language IS NOT NULL " +
-            "AND caption_language != :language",
+            "AND caption_language != :language AND caption_custom IS NULL AND hashtags_edited = 0",
     )
     suspend fun clearCaptionsNotIn(language: String)
 
@@ -286,17 +312,39 @@ interface PostDao {
     @Query("UPDATE posts SET tiktok_error = :error WHERE id = :id")
     suspend fun setTikTokError(id: Long, error: String)
 
-    @Query("UPDATE posts SET tiktok_title = NULL, tiktok_description = NULL, tiktok_hashtags = NULL, tiktok_error = NULL WHERE id = :id")
+    @Query(
+        "UPDATE posts SET tiktok_title = NULL, tiktok_description = NULL, tiktok_hashtags = NULL, tiktok_error = NULL, " +
+            "tiktok_edited_at = NULL WHERE id = :id",
+    )
     suspend fun clearTikTokTexts(id: Long)
 
     @Query(
         "UPDATE posts SET tiktok_title = NULL, tiktok_description = NULL, tiktok_hashtags = NULL, tiktok_error = NULL " +
-            "WHERE tiktok_posted_at IS NULL AND tiktok_language IS NOT NULL AND tiktok_language != :language",
+            "WHERE tiktok_posted_at IS NULL AND tiktok_edited_at IS NULL AND tiktok_language IS NOT NULL " +
+            "AND tiktok_language != :language",
     )
     suspend fun clearTikTokTextsNotIn(language: String)
 
     @Query("UPDATE posts SET tiktok_posted_at = :at WHERE id = :id")
     suspend fun setTikTokPosted(id: Long, at: Long?)
+
+    // --- Eigene Texte ----------------------------------------------------------
+
+    @Query("UPDATE posts SET caption_custom = :text, chosen_caption = 3, caption_edited_at = :at WHERE id = :id")
+    suspend fun setCustomCaption(id: Long, text: String, at: Long)
+
+    /** Eigene Fassung löschen und zur ersten Variante zurück. */
+    @Query("UPDATE posts SET caption_custom = NULL, caption_edited_at = NULL, chosen_caption = 0 WHERE id = :id")
+    suspend fun clearCustomCaption(id: Long)
+
+    @Query("UPDATE posts SET hashtags = :hashtags, hashtags_edited = 1, caption_edited_at = :at WHERE id = :id")
+    suspend fun setHashtags(id: Long, hashtags: String, at: Long)
+
+    @Query(
+        "UPDATE posts SET tiktok_title = :title, tiktok_description = :description, tiktok_hashtags = :hashtags, " +
+            "tiktok_error = NULL, tiktok_edited_at = :at WHERE id = :id",
+    )
+    suspend fun setTikTokTextsEdited(id: Long, title: String, description: String, hashtags: String, at: Long)
 
     @Query("UPDATE posts SET chosen_caption = :index WHERE id = :id")
     suspend fun chooseCaption(id: Long, index: Int)

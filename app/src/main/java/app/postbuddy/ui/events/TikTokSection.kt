@@ -134,7 +134,7 @@ fun TikTokShare(
 
 /** Titel, Beschreibung und Hashtags der TikTok-Version. */
 @Composable
-fun TikTokTexts(state: PostScreenState, onCopy: (String) -> Unit, onRewrite: () -> Unit) {
+fun TikTokTexts(state: PostScreenState, onCopy: (String) -> Unit, onRewrite: () -> Unit, onEdit: () -> Unit) {
     val post = state.post ?: return
     when {
         post.hasTikTokTexts -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -151,22 +151,31 @@ fun TikTokTexts(state: PostScreenState, onCopy: (String) -> Unit, onRewrite: () 
                 text = state.tiktokDescriptionText,
                 onCopy = { onCopy(state.tiktokDescriptionText) },
             )
-            if (!post.postedOnTikTok) {
-                TextButton(onClick = onRewrite) { Text(stringResource(R.string.post_caption_rewrite)) }
+            Row {
+                TextButton(onClick = onEdit) { Text(stringResource(R.string.text_edit)) }
+                if (!post.postedOnTikTok && state.aiReady) {
+                    TextButton(onClick = onRewrite) { Text(stringResource(R.string.post_caption_rewrite)) }
+                }
             }
         }
-        !state.aiReady -> Text(
-            stringResource(R.string.post_caption_no_ai),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        !state.aiReady -> Column {
+            Text(
+                stringResource(R.string.post_caption_no_ai),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            TextButton(onClick = onEdit) { Text(stringResource(R.string.text_write_own)) }
+        }
         post.tiktokError != null -> Column {
             Text(
                 stringResource(R.string.tiktok_texts_failed),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
             )
-            TextButton(onClick = onRewrite) { Text(stringResource(R.string.post_caption_retry)) }
+            Row {
+                TextButton(onClick = onRewrite) { Text(stringResource(R.string.post_caption_retry)) }
+                TextButton(onClick = onEdit) { Text(stringResource(R.string.text_write_own)) }
+            }
         }
         else -> Row(verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)

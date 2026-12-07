@@ -408,4 +408,28 @@
     <string name="editor_title_tiktok">TikTok-Version bearbeiten</string>
     <string name="editor_hint_tiktok">Reihenfolge, Tauschen und Entfernen gelten für Instagram und TikTok. Der 9:16-Ausschnitt gilt nur für TikTok – tippe aufs Bild, um ihn zu ändern.</string>
     <string name="post_edit_tiktok">TikTok-Version bearbeiten</string>
+    <!-- Etappe 6: Lernen und eigene Texte -->
+    <string name="text_edit">Bearbeiten</string>
+    <string name="text_write_own">Selbst schreiben</string>
+    <string name="text_edit_caption">Caption bearbeiten</string>
+    <string name="text_edit_hashtags">Hashtags bearbeiten</string>
+    <string name="text_edit_tiktok">TikTok-Texte bearbeiten</string>
+    <string name="text_edit_learn_hint">Deine Fassung wird geteilt. PostBuddy lernt daraus deinen Stil für neue Texte.</string>
+    <string name="text_edit_hashtags_hint">Mit Leerzeichen getrennt, # ist optional. Höchstens 5.</string>
+    <string name="post_caption_custom">Deine Fassung</string>
+    <string name="learn_section">Was PostBuddy gelernt hat</string>
+    <string name="learn_intro">PostBuddy lernt aus deinen Entscheidungen – nur auf diesem Gerät.</string>
+    <string name="learn_photos">Fotoauswahl lernen</string>
+    <string name="learn_photos_desc">Fotos, die denen ähneln, die du postest, hinzufügst oder eintauschst, rücken nach vorn; ähnliche wie ersetzte oder entfernte nach hinten.</string>
+    <string name="learn_photos_counts">%1$d gepostete Fotos · %2$d bevorzugt · %3$d aussortiert</string>
+    <string name="learn_photos_too_few">Noch zu wenig Entscheidungen, um viel zu bewirken.</string>
+    <string name="learn_photos_strength">Wirkung: %d %%</string>
+    <string name="learn_captions">Caption-Stil lernen</string>
+    <string name="learn_captions_desc">Neue Texte orientieren sich an Captions, die du gepostet oder selbst geschrieben hast – getrennt für Instagram und TikTok.</string>
+    <string name="learn_instagram_examples">Instagram: %d Beispiele</string>
+    <string name="learn_tiktok_examples">TikTok: %d Beispiele</string>
+    <string name="learn_preferred_kind">meist gewählt: %s</string>
+    <string name="learn_reset">Gelerntes zurücksetzen</string>
+    <string name="learn_reset_title">Gelerntes zurücksetzen?</string>
+    <string name="learn_reset_body">PostBuddy vergisst deine bisherigen Entscheidungen und Stil-Beispiele. Deine Posts und Texte bleiben erhalten.</string>
 </resources>

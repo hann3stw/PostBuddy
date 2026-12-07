@@ -2,6 +2,7 @@ package app.postbuddy.posts
 
 import app.postbuddy.ai.AiParseException
 import app.postbuddy.ai.CaptionLanguage
+import app.postbuddy.learning.CaptionStyle
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 
@@ -41,6 +42,7 @@ object PostPrompt {
         photos: List<PostPhotoInfo>,
         language: CaptionLanguage,
         rules: PostRulesConfig = PostRulesConfig(),
+        style: CaptionStyle = CaptionStyle.NONE,
     ): String {
         val tags = if (rules.minHashtags == rules.maxHashtags) "${rules.maxHashtags}" else "${rules.minHashtags} to ${rules.maxHashtags}"
         val lang = language.promptName
@@ -63,7 +65,27 @@ object PostPrompt {
             "hashtags": $tags specific hashtags without the # sign, a mix of place, subject or niche, and theme; no generic giant tags like photooftheday, instagood, fyp or love
             "music": a music mood for the post in $lang, 2 to 5 words (for example "calm, lo-fi" or "upbeat summer pop")
             Rules for all captions: no hashtags inside the captions, at most one emoji each, at most one casual question to invite comments, no engagement bait such as "like if" or "tag a friend".
-        """.trimIndent()
+        """.trimIndent() + styleBlock(style)
+    }
+
+    /** Gelernter Stil: frühere Captions als Vorbild für Ton und Länge, nie für den Inhalt. */
+    fun styleBlock(style: CaptionStyle): String {
+        if (style.isEmpty) return ""
+        return buildString {
+            if (style.examples.isNotEmpty()) {
+                append("\n\nCaptions this person posted or wrote before. Match their tone, length, emoji use and wording, ")
+                append("but never copy their content:\n")
+                style.examples.forEach { append("- ").append(it.replace("\n", " ")).append('\n') }
+            }
+            style.preferredKind?.let { kind ->
+                val name = when (kind) {
+                    0 -> "caption_short"
+                    1 -> "caption_story"
+                    else -> "caption_funny"
+                }
+                append("\nThey usually pick $name, so make that one especially good.")
+            }
+        }.trimEnd()
     }
 
     val SCHEMA: String = """

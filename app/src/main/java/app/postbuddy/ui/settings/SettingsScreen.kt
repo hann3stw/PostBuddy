@@ -37,6 +37,13 @@ import app.postbuddy.BuildConfig
 import app.postbuddy.R
 import app.postbuddy.data.settings.AppSettings
 import app.postbuddy.ui.common.AppLanguage
+import app.postbuddy.learning.TasteModel
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.TextOverflow
+import kotlin.math.roundToInt
 import app.postbuddy.ui.common.PbCard
 import app.postbuddy.ui.common.SectionLabel
 import app.postbuddy.ui.common.appViewModel
@@ -50,6 +57,7 @@ fun SettingsScreen(onOpenMe: () -> Unit, onOpenRules: () -> Unit, modifier: Modi
     val counts by vm.analysisCounts.collectAsStateWithLifecycle()
     val hasLegacy by vm.hasLegacyFolder.collectAsStateWithLifecycle()
     val rules by vm.rules.collectAsStateWithLifecycle()
+    val learning by vm.learning.collectAsStateWithLifecycle()
     val s = settings ?: return
 
     Column(
@@ -184,6 +192,18 @@ fun SettingsScreen(onOpenMe: () -> Unit, onOpenRules: () -> Unit, modifier: Modi
             )
         }
 
+        // --- Lernen (Etappe 6) -------------------------------------------------
+        SectionLabel(stringResource(R.string.learn_section), Modifier.padding(top = 8.dp))
+        PbCard {
+            LearningCard(
+                settings = s,
+                learning = learning,
+                onLearnPhotos = vm::setLearnPhotos,
+                onLearnCaptions = vm::setLearnCaptions,
+                onReset = vm::resetLearning,
+            )
+        }
+
         // --- Über -----------------------------------------------------------
         SectionLabel(stringResource(R.string.settings_section_about), Modifier.padding(top = 8.dp))
         PbCard {
@@ -194,6 +214,99 @@ fun SettingsScreen(onOpenMe: () -> Unit, onOpenRules: () -> Unit, modifier: Modi
             )
         }
     }
+}
+
+@Composable
+private fun LearningCard(
+    settings: AppSettings,
+    learning: LearningUi?,
+    onLearnPhotos: (Boolean) -> Unit,
+    onLearnCaptions: (Boolean) -> Unit,
+    onReset: () -> Unit,
+) {
+    var confirmReset by rememberSaveable { mutableStateOf(false) }
+    Text(
+        stringResource(R.string.learn_intro),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    // Fotoauswahl
+    SwitchRow(
+        title = stringResource(R.string.learn_photos),
+        description = stringResource(R.string.learn_photos_desc),
+        checked = settings.learnPhotos,
+        onCheckedChange = onLearnPhotos,
+    )
+    if (learning != null && settings.learnPhotos) {
+        val c = learning.counts
+        val total = c.posted + c.preferred + c.rejected
+        LearnFact(stringResource(R.string.learn_photos_counts, c.posted, c.preferred, c.rejected))
+        LearnFact(
+            if (total < TasteModel.VERSION_STEP) {
+                stringResource(R.string.learn_photos_too_few)
+            } else {
+                stringResource(R.string.learn_photos_strength, (minOf(1f, total.toFloat() / TasteModel.FULL_CONFIDENCE_AT) * 100).roundToInt())
+            },
+        )
+    }
+    // Caption-Stil
+    SwitchRow(
+        title = stringResource(R.string.learn_captions),
+        description = stringResource(R.string.learn_captions_desc),
+        checked = settings.learnCaptions,
+        onCheckedChange = onLearnCaptions,
+    )
+    if (learning != null && settings.learnCaptions) {
+        val kinds = listOf(R.string.post_caption_short, R.string.post_caption_story, R.string.post_caption_funny)
+        LearnFact(
+            buildString {
+                append(stringResource(R.string.learn_instagram_examples, learning.instagramCount))
+                learning.instagram.preferredKind?.let {
+                    append(" · ").append(stringResource(R.string.learn_preferred_kind, stringResource(kinds[it])))
+                }
+            },
+        )
+        learning.instagram.examples.take(2).forEach { LearnExample(it) }
+        LearnFact(stringResource(R.string.learn_tiktok_examples, learning.tiktokCount))
+        learning.tiktok.examples.take(1).forEach { LearnExample(it) }
+    }
+    Spacer(Modifier.height(12.dp))
+    OutlinedButton(onClick = { confirmReset = true }) { Text(stringResource(R.string.learn_reset)) }
+
+    if (confirmReset) {
+        AlertDialog(
+            onDismissRequest = { confirmReset = false },
+            title = { Text(stringResource(R.string.learn_reset_title)) },
+            text = { Text(stringResource(R.string.learn_reset_body)) },
+            confirmButton = {
+                TextButton(onClick = { confirmReset = false; onReset() }) { Text(stringResource(R.string.learn_reset)) }
+            },
+            dismissButton = { TextButton(onClick = { confirmReset = false }) { Text(stringResource(R.string.dialog_cancel)) } },
+        )
+    }
+}
+
+@Composable
+private fun LearnFact(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.secondary,
+        modifier = Modifier.padding(top = 4.dp),
+    )
+}
+
+@Composable
+private fun LearnExample(text: String) {
+    Text(
+        "„${text.replace('\n', ' ')}“",
+        style = MaterialTheme.typography.bodySmall,
+        fontStyle = FontStyle.Italic,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(start = 8.dp, top = 2.dp),
+    )
 }
 
 @Composable

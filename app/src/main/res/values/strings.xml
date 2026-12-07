@@ -410,4 +410,28 @@
     <string name="editor_title_tiktok">Edit TikTok version</string>
     <string name="editor_hint_tiktok">Order, swapping and removing apply to Instagram and TikTok. The 9:16 framing only applies to TikTok – tap a photo to change it.</string>
     <string name="post_edit_tiktok">Edit TikTok version</string>
+    <!-- Stage 6: learning and own texts -->
+    <string name="text_edit">Edit</string>
+    <string name="text_write_own">Write my own</string>
+    <string name="text_edit_caption">Edit caption</string>
+    <string name="text_edit_hashtags">Edit hashtags</string>
+    <string name="text_edit_tiktok">Edit TikTok texts</string>
+    <string name="text_edit_learn_hint">Your version is what gets shared. PostBuddy learns your style from it for new texts.</string>
+    <string name="text_edit_hashtags_hint">Separated by spaces, # is optional. At most 5.</string>
+    <string name="post_caption_custom">Your version</string>
+    <string name="learn_section">What PostBuddy has learned</string>
+    <string name="learn_intro">PostBuddy learns from your decisions – only on this device.</string>
+    <string name="learn_photos">Learn photo choice</string>
+    <string name="learn_photos_desc">Photos similar to the ones you post, add or swap in move up; ones similar to replaced or removed photos move down.</string>
+    <string name="learn_photos_counts">%1$d posted photos · %2$d preferred · %3$d sorted out</string>
+    <string name="learn_photos_too_few">Too few decisions yet to make much difference.</string>
+    <string name="learn_photos_strength">Effect: %d %%</string>
+    <string name="learn_captions">Learn caption style</string>
+    <string name="learn_captions_desc">New texts follow captions you posted or wrote yourself – separately for Instagram and TikTok.</string>
+    <string name="learn_instagram_examples">Instagram: %d examples</string>
+    <string name="learn_tiktok_examples">TikTok: %d examples</string>
+    <string name="learn_preferred_kind">usually picked: %s</string>
+    <string name="learn_reset">Reset what was learned</string>
+    <string name="learn_reset_title">Reset what was learned?</string>
+    <string name="learn_reset_body">PostBuddy forgets your past decisions and style examples. Your posts and texts stay.</string>
 </resources>

@@ -18,6 +18,8 @@ import app.postbuddy.data.db.PostEntity
 import app.postbuddy.data.db.PostPhotoEntity
 import app.postbuddy.data.db.PostBuddyDatabase
 import app.postbuddy.data.settings.SettingsRepository
+import app.postbuddy.learning.LearningRepository
+import app.postbuddy.learning.TasteModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -42,6 +44,7 @@ class PostPlanner(
     private val analysis: AnalysisRepository,
     private val ai: AiService,
     private val rules: PostRulesStore,
+    private val learning: LearningRepository,
 ) {
     private val postDao get() = database.postDao()
     private val eventDao get() = database.eventDao()
@@ -60,22 +63,23 @@ class PostPlanner(
         // Sprache geändert → Texte der offenen Vorschläge neu schreiben lassen.
         postDao.clearCaptionsNotIn(s.captionLanguage.code)
         postDao.clearTikTokTextsNotIn(s.captionLanguage.code)
+        val taste = learning.taste()
         var planned = 0
         for (event in eventDao.all()) {
             if (analysis.countPendingForEvent(event.id) > 0) continue
             val rows = postDao.planRows(event.id, platform)
             if (rows.any { it.photoId in aiPending }) continue
-            if (plan(event, rows, platform)) planned++
+            if (plan(event, rows, platform, taste)) planned++
         }
         return planned
     }
 
-    private suspend fun plan(event: EventEntity, rows: List<PlanRow>, platform: Platform): Boolean {
+    private suspend fun plan(event: EventEntity, rows: List<PlanRow>, platform: Platform, taste: TasteModel): Boolean {
         val pool = rows.filter { it.isGroupBest && !it.posted }
-        val signature = signature(event, pool)
+        val signature = signature(event, pool, taste)
         if (signature == event.planSignature) return false
 
-        val candidates = pool.map { it.toCandidate() }
+        val candidates = pool.map { it.toCandidate(taste) }
         val planned = PostBuilder.plan(candidates, event.planSeed, rules.current())
         val faces = postDao.faceBoxes(planned.flatMap { it.photoIds }.distinct()).groupBy { it.photoId }
         val rowById = pool.associateBy { it.photoId }
@@ -135,7 +139,8 @@ class PostPlanner(
         val infos = photoInfos(post.id)
         val eventName = eventDao.get(post.eventId)?.name.orEmpty()
         val r = rules.current()
-        val prompt = PostPrompt.user(eventName, infos, language, r)
+        val style = learning.instagramStyle(excludePostId = post.id)
+        val prompt = PostPrompt.user(eventName, infos, language, r, style)
         val texts = try {
             PostPrompt.parse(session.generateText(PostPrompt.SYSTEM, prompt, PostPrompt.SCHEMA), r.maxHashtags)
         } catch (e: AiParseException) {
@@ -146,6 +151,9 @@ class PostPlanner(
         postDao.setCaptions(
             post.id, texts.short, texts.story, texts.funny, texts.hashtags.joinToString(" "), texts.music, language.code,
         )
+        // Meistgewählte Caption-Art vorauswählen (eine eigene Fassung bleibt gewählt).
+        val preferred = style.preferredKind
+        if (preferred != null && post.chosenCaption == 0) postDao.chooseCaption(post.id, preferred)
     }
 
     suspend fun postsWithoutCaptions(): List<PostEntity> = postDao.withoutCaptions()
@@ -160,7 +168,7 @@ class PostPlanner(
         }
         val eventName = eventDao.get(post.eventId)?.name.orEmpty()
         val r = rules.current()
-        val prompt = TikTokPrompt.user(eventName, infos, language, r)
+        val prompt = TikTokPrompt.user(eventName, infos, language, r, learning.tiktokStyle(excludePostId = post.id))
         val texts = try {
             TikTokPrompt.parse(session.generateText(TikTokPrompt.SYSTEM, prompt, TikTokPrompt.SCHEMA), r.maxHashtags)
         } catch (e: AiParseException) {
@@ -229,22 +237,24 @@ class PostPlanner(
     // --- Hilfen -----------------------------------------------------------------
 
     /** Ändert sich etwas davon, werden die Vorschläge neu gebaut. */
-    private fun signature(event: EventEntity, pool: List<PlanRow>): String {
+    private fun signature(event: EventEntity, pool: List<PlanRow>, taste: TasteModel): String {
         val parts = pool.sortedBy { it.photoId }.joinToString(";") {
             "${it.photoId}:${(it.finalScore * 100).roundToInt()}:${it.hook?.roundToInt() ?: -1}:${if (it.hasMe) 1 else 0}"
         }
-        return "v${PostRules.VERSION}|${rules.current().hashCode()}|${event.planSeed}|${event.name}|${parts.hashCode()}|${pool.size}"
+        return "v${PostRules.VERSION}|t${taste.version}|${rules.current().hashCode()}|${event.planSeed}|${event.name}|${parts.hashCode()}|${pool.size}"
     }
 
-    private fun PlanRow.toCandidate(): PostBuilder.Candidate {
-        val rank = AiScoring.rankScore(finalScore, hasMe)
+    private fun PlanRow.toCandidate(taste: TasteModel): PostBuilder.Candidate {
+        val vector = EmbeddingCodec.decode(embedding)
+        // Persönlicher Geschmack (Etappe 6) verschiebt ähnlich gute Fotos.
+        val rank = AiScoring.rankScore(finalScore, hasMe) + taste.boost(vector, excludePhotoId = photoId)
         return PostBuilder.Candidate(
             photoId = photoId,
             score = rank,
             hook = hook?.let { it / 10f } ?: rank,
             aesthetic = aesthetic?.let { it / 10f } ?: rank,
             hasFaces = faceCount > 0,
-            embedding = EmbeddingCodec.decode(embedding),
+            embedding = vector,
             color = floatArrayOf(meanR / 255f, meanG / 255f, meanB / 255f, meanSaturation),
         )
     }
@@ -270,7 +280,7 @@ class PostPlanner(
                 widthPx = row.width,
             )
         }
-        val caption = listOf(post.captionShort, post.captionStory, post.captionFunny).getOrNull(post.chosenCaption)
+        val caption = post.chosenCaptionText?.takeIf { post.hasCaptions || post.captionCustom != null }
         val tags = post.hashtags?.split(' ')?.filter { it.isNotBlank() }?.takeIf { post.hasCaptions }
         return PostCheck.check(checkPhotos, caption, tags, rules.current())
     }

@@ -24,7 +24,7 @@ Beim ersten Mal fragt Android, ob der Browser Apps installieren darf. Das musst 
 | 4a | Ereignisse, mehrere Post-Vorschläge mit Alternativen, 4:5-Zuschnitt, Captions, Teilen an Instagram | ✅ |
 | 4b | Editor (Zuschnitt, Reihenfolge, Fotos tauschen), Post-Check, anpassbare Post-Regeln | ✅ |
 | 5 | TikTok-Version (9:16, Titel und Beschreibung) und Teilen an TikTok | ✅ |
-| 6 | Lernen aus Entscheidungen und Caption-Stil pro Plattform | ⏳ |
+| 6 | Lernen aus Entscheidungen und Caption-Stil pro Plattform | 🧪 |
 
 ## Architektur
 
@@ -164,6 +164,22 @@ nutzt dieselben Fotos in derselben Reihenfolge als Foto-Slideshow (1080×1920, h
   Titel und Beschreibung werden nacheinander kopiert und stehen im Zwischenablage-Verlauf der Tastatur.
   „Auf TikTok gepostet“ hält den Post fest; seine Fotos werden nicht erneut vorgeschlagen, für
   Instagram bleibt er erhalten.
+
+**Lernen (Etappe 6):** PostBuddy lernt aus deinen Entscheidungen – nur auf dem Gerät, ohne Cloud
+(Datenbank v10, Tabelle `photo_feedback`):
+
+- **Fotoauswahl** (`TasteModel`): Gepostete, hinzugefügte und eingetauschte Fotos zählen positiv,
+  ersetzte und entfernte negativ. Für jedes Kandidatenfoto wird über die Bild-Embeddings
+  (MobileNet V3) die Ähnlichkeit zu diesen Beispielen bestimmt; ähnliche Fotos bekommen einen
+  kleinen Bonus oder Malus (höchstens ±0,08 auf den Rang-Score, voll erst ab ca. 20 Entscheidungen).
+  Die Vorschläge werden neu geplant, sobald genug Neues gelernt ist.
+- **Caption-Stil** (`CaptionStyle`), getrennt für Instagram und TikTok: Gepostete oder selbst
+  geschriebene Texte gehen als Stil-Beispiele (Ton, Länge, Emojis – nie der Inhalt) in den Prompt;
+  die meist gewählte Caption-Art wird vorausgewählt.
+- **Eigene Texte:** Caption, Hashtags sowie TikTok-Titel und -Beschreibung lassen sich bearbeiten
+  oder ganz selbst schreiben – auch ohne KI-Modell. Bearbeitete Texte werden nicht überschrieben.
+- **Einstellungen → „Was PostBuddy gelernt hat“:** Zähler, meist gewählte Caption-Art,
+  Beispiele, getrennte Schalter und „Gelerntes zurücksetzen“.
 
 ## Selbst bauen
 

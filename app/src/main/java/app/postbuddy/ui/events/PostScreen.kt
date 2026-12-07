@@ -76,6 +76,9 @@ import app.postbuddy.ui.common.CroppedPhoto
 import app.postbuddy.ui.common.PbCard
 import app.postbuddy.ui.common.PostCheckCard
 import app.postbuddy.ui.common.SectionLabel
+import app.postbuddy.ui.common.EditField
+import app.postbuddy.ui.common.TextEditDialog
+import app.postbuddy.posts.TikTokFrame
 import app.postbuddy.ui.common.appViewModel
 import kotlinx.coroutines.launch
 
@@ -91,6 +94,8 @@ fun PostScreen(postId: Long, onBack: () -> Unit, onEdit: (tiktok: Boolean) -> Un
     var sharedAwaitingAnswer by rememberSaveable { mutableStateOf<String?>(null) }
     var askPosted by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+    /** Offener Bearbeiten-Dialog: "caption", "hashtags" oder "tiktok". */
+    var editing by rememberSaveable { mutableStateOf<String?>(null) }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         if (sharedAwaitingAnswer != null) {
@@ -257,6 +262,7 @@ fun PostScreen(postId: Long, onBack: () -> Unit, onEdit: (tiktok: Boolean) -> Un
                             Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
                         },
                         onRewrite = vm::rewriteTikTokTexts,
+                        onEdit = { editing = "tiktok" },
                     )
                     MusicTip(post)
                 }
@@ -346,10 +352,18 @@ fun PostScreen(postId: Long, onBack: () -> Unit, onEdit: (tiktok: Boolean) -> Un
 
                 // --- Texte ---------------------------------------------------
                 SectionLabel(stringResource(R.string.post_caption_title), Modifier.padding(top = 8.dp))
-                CaptionChoice(state, onChoose = vm::chooseCaption, onRetry = vm::rewriteCaptions)
+                CaptionChoice(
+                    state,
+                    onChoose = vm::chooseCaption,
+                    onRetry = vm::rewriteCaptions,
+                    onEdit = { editing = "caption" },
+                )
 
-                if (state.hashtags.isNotEmpty()) {
-                    SectionLabel(stringResource(R.string.post_hashtags_title))
+                if (state.hashtags.isNotEmpty() || post.hasCaptions) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SectionLabel(stringResource(R.string.post_hashtags_title), Modifier.weight(1f))
+                        TextButton(onClick = { editing = "hashtags" }) { Text(stringResource(R.string.text_edit)) }
+                    }
                     Text(
                         state.hashtags.joinToString("  ") { "#$it" },
                         style = MaterialTheme.typography.bodyMedium,
@@ -361,6 +375,34 @@ fun PostScreen(postId: Long, onBack: () -> Unit, onEdit: (tiktok: Boolean) -> Un
                 MusicTip(post)
             }
         }
+    }
+
+    when (editing) {
+        "caption" -> TextEditDialog(
+            title = stringResource(R.string.text_edit_caption),
+            fields = listOf(EditField(stringResource(R.string.post_caption_title), post?.chosenCaptionText.orEmpty())),
+            hint = stringResource(R.string.text_edit_learn_hint),
+            onDismiss = { editing = null },
+            onSave = { (text) -> vm.setCustomCaption(text); editing = null },
+        )
+        "hashtags" -> TextEditDialog(
+            title = stringResource(R.string.text_edit_hashtags),
+            fields = listOf(EditField(stringResource(R.string.post_hashtags_title), state.hashtags.joinToString(" ") { "#$it" })),
+            hint = stringResource(R.string.text_edit_hashtags_hint),
+            onDismiss = { editing = null },
+            onSave = { (text) -> vm.setHashtags(text); editing = null },
+        )
+        "tiktok" -> TextEditDialog(
+            title = stringResource(R.string.text_edit_tiktok),
+            fields = listOf(
+                EditField(stringResource(R.string.tiktok_title_label), post?.tiktokTitle.orEmpty(), singleLine = true, maxChars = TikTokFrame.TITLE_MAX_CHARS),
+                EditField(stringResource(R.string.tiktok_description_label), post?.tiktokDescription.orEmpty()),
+                EditField(stringResource(R.string.post_hashtags_title), state.tiktokHashtags.joinToString(" ") { "#$it" }),
+            ),
+            hint = stringResource(R.string.text_edit_learn_hint),
+            onDismiss = { editing = null },
+            onSave = { (title, description, tags) -> vm.setTikTokTexts(title, description, tags); editing = null },
+        )
     }
 
     if (confirmDiscard) {
@@ -460,13 +502,18 @@ private fun ShareButtons(exporting: Boolean, posted: Boolean, onShare: () -> Uni
 }
 
 @Composable
-private fun CaptionChoice(state: PostScreenState, onChoose: (Int) -> Unit, onRetry: () -> Unit) {
+private fun CaptionChoice(state: PostScreenState, onChoose: (Int) -> Unit, onRetry: () -> Unit, onEdit: () -> Unit) {
     val post = state.post ?: return
     when {
-        post.hasCaptions -> {
+        post.hasCaptions || post.captionCustom != null -> {
             val labels = listOf(R.string.post_caption_short, R.string.post_caption_story, R.string.post_caption_funny)
+            // Eigene Fassung zuerst, dann die Vorschläge der KI.
+            val options = buildList {
+                post.captionCustom?.let { add(PostEntity.CUSTOM_CAPTION to it) }
+                state.captions.forEachIndexed { i, text -> add(i to text) }
+            }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                state.captions.forEachIndexed { i, text ->
+                options.forEach { (i, text) ->
                     val selected = i == post.chosenCaption
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceContainer,
@@ -488,7 +535,11 @@ private fun CaptionChoice(state: PostScreenState, onChoose: (Int) -> Unit, onRet
                             Spacer(Modifier.width(4.dp))
                             Column(Modifier.weight(1f).padding(top = 12.dp)) {
                                 Text(
-                                    stringResource(labels.getOrElse(i) { labels.first() }),
+                                    if (i == PostEntity.CUSTOM_CAPTION) {
+                                        stringResource(R.string.post_caption_custom)
+                                    } else {
+                                        stringResource(labels.getOrElse(i) { labels.first() })
+                                    },
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -498,21 +549,32 @@ private fun CaptionChoice(state: PostScreenState, onChoose: (Int) -> Unit, onRet
                         }
                     }
                 }
-                TextButton(onClick = onRetry) { Text(stringResource(R.string.post_caption_rewrite)) }
+                Row {
+                    TextButton(onClick = onEdit) { Text(stringResource(R.string.text_edit)) }
+                    if (post.hasCaptions || state.aiReady) {
+                        TextButton(onClick = onRetry) { Text(stringResource(R.string.post_caption_rewrite)) }
+                    }
+                }
             }
         }
-        !state.aiReady -> Text(
-            stringResource(R.string.post_caption_no_ai),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        !state.aiReady -> Column {
+            Text(
+                stringResource(R.string.post_caption_no_ai),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            TextButton(onClick = onEdit) { Text(stringResource(R.string.text_write_own)) }
+        }
         post.captionError != null -> Column {
             Text(
                 stringResource(R.string.post_caption_failed),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
             )
-            TextButton(onClick = onRetry) { Text(stringResource(R.string.post_caption_retry)) }
+            Row {
+                TextButton(onClick = onRetry) { Text(stringResource(R.string.post_caption_retry)) }
+                TextButton(onClick = onEdit) { Text(stringResource(R.string.text_write_own)) }
+            }
         }
         else -> Row(verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)

@@ -334,15 +334,18 @@ private fun EditedCard(p: PostUi, onOpen: () -> Unit) {
 private fun CaptionPreview(p: PostUi) {
     val post = p.post
     val text = when {
-        post.hasCaptions -> listOf(post.captionShort, post.captionStory, post.captionFunny)
-            .getOrNull(post.chosenCaption).orEmpty()
+        post.hasCaptions || post.captionCustom != null -> post.chosenCaptionText.orEmpty()
         post.captionError != null -> stringResource(R.string.post_caption_failed)
         else -> stringResource(R.string.post_caption_pending)
     }
     Text(
         text,
         style = MaterialTheme.typography.bodyMedium,
-        color = if (post.hasCaptions) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+        color = if (post.hasCaptions || post.captionCustom != null) {
+            MaterialTheme.colorScheme.onSurface
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
         maxLines = 3,
         overflow = TextOverflow.Ellipsis,
     )

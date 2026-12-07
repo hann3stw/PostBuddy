@@ -55,6 +55,12 @@ data class AppSettings(
      * null, solange du dich nicht ausgewählt hast. Bleibt auf dem Gerät.
      */
     val meEmbedding: String? = null,
+    /** Etappe 6: aus deinen Entscheidungen lernen, welche Fotos du magst. */
+    val learnPhotos: Boolean = true,
+    /** Etappe 6: neue Texte an deinen Caption-Stil anpassen. */
+    val learnCaptions: Boolean = true,
+    /** "Gelerntes zurücksetzen": nur Entscheidungen danach zählen (epoch millis). */
+    val learnSince: Long = 0L,
 ) {
     /** Dein Gesichts-Embedding, oder null. */
     fun meVector(): FloatArray? = meEmbedding?.let {
@@ -96,6 +102,9 @@ class SettingsRepository(private val context: Context) {
         val AI_AVOID_GPU = booleanPreferencesKey("ai_avoid_gpu")
         val AI_GPU_ATTEMPT = booleanPreferencesKey("ai_gpu_attempt")
         val ME_EMBEDDING = stringPreferencesKey("me_embedding")
+        val LEARN_PHOTOS = booleanPreferencesKey("learn_photos")
+        val LEARN_CAPTIONS = booleanPreferencesKey("learn_captions")
+        val LEARN_SINCE = longPreferencesKey("learn_since")
         val AI_FAILURE_RETRY = intPreferencesKey("ai_failure_retry")
     }
 
@@ -112,6 +121,9 @@ class SettingsRepository(private val context: Context) {
             aiAvoidGpu = p[Keys.AI_AVOID_GPU] ?: false,
             aiGpuAttemptPending = p[Keys.AI_GPU_ATTEMPT] ?: false,
             meEmbedding = p[Keys.ME_EMBEDDING],
+            learnPhotos = p[Keys.LEARN_PHOTOS] ?: true,
+            learnCaptions = p[Keys.LEARN_CAPTIONS] ?: true,
+            learnSince = p[Keys.LEARN_SINCE] ?: 0L,
         )
     }
 
@@ -141,6 +153,12 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setAiEnabled(value: Boolean) =
         context.settingsDataStore.edit { it[Keys.AI_ENABLED] = value }
+
+    suspend fun setLearnPhotos(value: Boolean) = context.settingsDataStore.edit { it[Keys.LEARN_PHOTOS] = value }
+
+    suspend fun setLearnCaptions(value: Boolean) = context.settingsDataStore.edit { it[Keys.LEARN_CAPTIONS] = value }
+
+    suspend fun resetLearning(now: Long = System.currentTimeMillis()) = context.settingsDataStore.edit { it[Keys.LEARN_SINCE] = now }
 
     suspend fun setCaptionLanguage(value: CaptionLanguage) =
         context.settingsDataStore.edit { it[Keys.CAPTION_LANGUAGE] = value.code }

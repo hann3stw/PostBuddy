@@ -25,10 +25,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  */
 @Database(
     entities = [
-        PhotoEntity::class, PhotoAnalysisEntity::class, PhotoAiEntity::class, PhotoFaceEntity::class,
+        PhotoEntity::class, PhotoAnalysisEntity::class, app.postbuddy.learning.PhotoFeedbackEntity::class, PhotoAiEntity::class, PhotoFaceEntity::class,
         EventEntity::class, PostEntity::class, PostPhotoEntity::class,
     ],
-    version = 9,
+    version = 10,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -39,6 +39,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AutoMigration(from = 6, to = 7),
         AutoMigration(from = 7, to = 8),
         AutoMigration(from = 8, to = 9),
+        AutoMigration(from = 9, to = 10),
     ],
 )
 abstract class PostBuddyDatabase : RoomDatabase() {
@@ -46,6 +47,7 @@ abstract class PostBuddyDatabase : RoomDatabase() {
     abstract fun analysisDao(): AnalysisDao
     abstract fun eventDao(): EventDao
     abstract fun postDao(): PostDao
+    abstract fun feedbackDao(): app.postbuddy.learning.FeedbackDao
 
     /** Bisherige Fotos: Gesamtwert = technischer Score, bis die KI sie bewertet hat. */
     class Migration3To4 : AutoMigrationSpec {
