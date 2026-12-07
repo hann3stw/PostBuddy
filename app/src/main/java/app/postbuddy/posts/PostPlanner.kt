@@ -189,19 +189,38 @@ class PostPlanner(
         }
     }
 
-    /** 9:16-Darstellung jedes Bilds (in Post-Reihenfolge) für Vorschau und Export. */
-    suspend fun tiktokLayouts(photos: List<PostPhotoWithPhoto>): List<TikTokFrame.Layout> {
+    /**
+     * 9:16-Ausschnitt jedes Bilds (in Post-Reihenfolge) für Vorschau und
+     * Export: der eigene TikTok-Ausschnitt oder der automatische.
+     */
+    suspend fun tiktokFrames(photos: List<PostPhotoWithPhoto>): List<SmartCrop.Rect> {
         val sorted = photos.sortedBy { it.position }
         val faces = postDao.faceBoxes(sorted.map { it.photo.id }.distinct()).groupBy { it.photoId }
         return sorted.map { p ->
-            val size = postDao.photoSize(p.photo.id) ?: return@map TikTokFrame.Layout.Blur
-            TikTokFrame.layout(
-                size.width,
-                size.height,
-                SmartCrop.Rect(p.cropLeft, p.cropTop, p.cropRight, p.cropBottom),
-                faceRects(size.width, size.height, faces[p.photo.id].orEmpty()),
-            )
+            p.tiktokCrop() ?: autoTikTok(p, faces[p.photo.id].orEmpty())
         }
+    }
+
+    /** Automatischer 9:16-Ausschnitt eines Post-Bilds (aus seinem Instagram-Ausschnitt). */
+    suspend fun autoTikTokCrop(item: PostPhotoWithPhoto): SmartCrop.Rect =
+        autoTikTok(item, postDao.faceBoxes(listOf(item.photo.id)))
+
+    private suspend fun autoTikTok(p: PostPhotoWithPhoto, boxes: List<FaceBoxRow>): SmartCrop.Rect {
+        val size = postDao.photoSize(p.photo.id) ?: return SmartCrop.Rect(0f, 0f, 1f, 1f)
+        return TikTokFrame.layout(
+            size.width,
+            size.height,
+            SmartCrop.Rect(p.cropLeft, p.cropTop, p.cropRight, p.cropBottom),
+            faceRects(size.width, size.height, boxes),
+        )
+    }
+
+    private fun PostPhotoWithPhoto.tiktokCrop(): SmartCrop.Rect? {
+        val l = ttLeft ?: return null
+        val t = ttTop ?: return null
+        val r = ttRight ?: return null
+        val b = ttBottom ?: return null
+        return SmartCrop.Rect(l, t, r, b)
     }
 
     suspend fun markCaptionFailed(post: PostEntity, error: Throwable) =

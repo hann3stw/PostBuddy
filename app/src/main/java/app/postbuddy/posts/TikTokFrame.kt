@@ -6,11 +6,16 @@ import kotlin.math.roundToInt
 /**
  * Wie ein Foto im 9:16-Hochformat von TikTok erscheint.
  *
- * - Hochformat-Fotos füllen das Bild ([Layout.Fill]). Der Ausschnitt liegt
- *   innerhalb des Instagram-Ausschnitts, so bleiben Zoom und Verschiebung
- *   aus dem Editor erhalten; Gesichter bleiben im Bild.
- * - Querformat- und fast quadratische Fotos bleiben ganz sichtbar, oben und
- *   unten füllt eine unscharfe Version des Fotos ([Layout.Blur]).
+ * Der Ausschnitt ist ein 9:16-Rechteck in normierten Bildkoordinaten, das
+ * über das Foto hinausreichen darf: Dort zeigt der Export eine abgedunkelte,
+ * unscharfe Version des Fotos. Ganz herausgezoomt ([fit]) ist das ganze Foto
+ * sichtbar, ganz ausgefüllt ([cover]) gibt es keinen Rand.
+ *
+ * Automatisch ([layout]):
+ * - Hochformat-Fotos füllen das Bild. Der Ausschnitt liegt im
+ *   Instagram-Ausschnitt, so wirken dessen Zoom und Verschiebung mit;
+ *   Gesichter bleiben im Bild.
+ * - Querformat- und fast quadratische Fotos bleiben ganz sichtbar.
  */
 object TikTokFrame {
 
@@ -27,22 +32,35 @@ object TikTokFrame {
     /** TikTok-Titel für Foto-Posts. */
     const val TITLE_MAX_CHARS = 90
 
-    sealed interface Layout {
-        /** Ausschnitt (normiert) füllt das 9:16-Bild. */
-        data class Fill(val crop: SmartCrop.Rect) : Layout
+    /** Normierte Breite des Ausschnitts, bei dem das ganze Foto sichtbar ist. */
+    fun fitWidth(ratio: Float): Float = maxOf(1f, ASPECT / ratio)
 
-        /** Das ganze Foto mittig, darum herum unscharfer Hintergrund. */
-        data object Blur : Layout
+    /** Normierte Breite des größten Ausschnitts ganz im Foto. */
+    fun coverWidth(ratio: Float): Float = minOf(1f, ASPECT / ratio)
+
+    /** Ganzes Foto mittig, Rest unscharf. */
+    fun fit(width: Int, height: Int): SmartCrop.Rect {
+        val ratio = ratioOf(width, height)
+        return centered(fitWidth(ratio), ratio)
     }
 
+    /** Ragt der Ausschnitt über das Foto hinaus (→ unscharfer Rand)? */
+    fun needsBackdrop(r: SmartCrop.Rect): Boolean =
+        r.left < -EPS || r.top < -EPS || r.right > 1f + EPS || r.bottom > 1f + EPS
+
+    /** Teil des Ausschnitts, der im Foto liegt. */
+    fun visible(r: SmartCrop.Rect): SmartCrop.Rect =
+        SmartCrop.Rect(r.left.coerceIn(0f, 1f), r.top.coerceIn(0f, 1f), r.right.coerceIn(0f, 1f), r.bottom.coerceIn(0f, 1f))
+
     /**
+     * Automatischer Ausschnitt.
      * @param width, height Bildgröße nach EXIF-Drehung
      * @param instagram 4:5-Ausschnitt des Posts (normiert)
      * @param faces Gesichter, normiert 0..1
      */
-    fun layout(width: Int, height: Int, instagram: SmartCrop.Rect, faces: List<SmartCrop.Rect>): Layout {
-        if (width <= 0 || height <= 0) return Layout.Blur
-        if (width.toFloat() / height >= BLUR_FROM_RATIO) return Layout.Blur
+    fun layout(width: Int, height: Int, instagram: SmartCrop.Rect, faces: List<SmartCrop.Rect>): SmartCrop.Rect {
+        if (width <= 0 || height <= 0) return SmartCrop.Rect(0f, 0f, 1f, 1f)
+        if (width.toFloat() / height >= BLUR_FROM_RATIO) return fit(width, height)
         val cw = (instagram.right - instagram.left).coerceIn(0.01f, 1f)
         val ch = (instagram.bottom - instagram.top).coerceIn(0.01f, 1f)
         val regionW = max(1, (cw * width).roundToInt())
@@ -56,15 +74,32 @@ object TikTokFrame {
             if (r - l > 0.001f && b - t > 0.001f) SmartCrop.Rect(l, t, r, b) else null
         }
         val sub = SmartCrop.crop(regionW, regionH, ASPECT, inside)
-        return Layout.Fill(
-            SmartCrop.Rect(
-                instagram.left + sub.left * cw,
-                instagram.top + sub.top * ch,
-                instagram.left + sub.right * cw,
-                instagram.top + sub.bottom * ch,
-            ),
+        return SmartCrop.Rect(
+            instagram.left + sub.left * cw,
+            instagram.top + sub.top * ch,
+            instagram.left + sub.right * cw,
+            instagram.top + sub.bottom * ch,
         )
     }
+
+    /**
+     * Ausschnitt mit Mittelpunkt (cx, cy) und Breite [w] (Höhe folgt aus 9:16).
+     * Ist er kleiner als das Foto, bleibt er im Foto; ist er größer, bleibt
+     * das Foto in ihm (kein Rand nur auf einer Seite ohne Grund).
+     */
+    fun place(cx: Float, cy: Float, w: Float, ratio: Float): SmartCrop.Rect {
+        val h = w * ratio / ASPECT
+        val left = (cx - w / 2f).coerceIn(minOf(0f, 1f - w), maxOf(0f, 1f - w))
+        val top = (cy - h / 2f).coerceIn(minOf(0f, 1f - h), maxOf(0f, 1f - h))
+        return SmartCrop.Rect(left, top, left + w, top + h)
+    }
+
+    private fun centered(w: Float, ratio: Float) = place(0.5f, 0.5f, w, ratio)
+
+    private fun ratioOf(width: Int, height: Int) =
+        if (width > 0 && height > 0) width.toFloat() / height else 3f / 4f
+
+    private const val EPS = 1e-3f
 
     /**
      * Weichzeichnen (dreifacher Box-Blur, horizontal und vertikal) für den

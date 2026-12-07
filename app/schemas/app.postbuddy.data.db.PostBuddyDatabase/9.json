@@ -1,0 +1,988 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 9,
+    "identityHash": "bbc80e8947fbbf4f584fa686a22a7eb6",
+    "entities": [
+      {
+        "tableName": "photos",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `document_uri` TEXT NOT NULL, `display_name` TEXT NOT NULL, `mime_type` TEXT NOT NULL, `kind` TEXT NOT NULL, `size_bytes` INTEGER NOT NULL, `last_modified` INTEGER NOT NULL, `discovered_at` INTEGER NOT NULL, `analysis_state` TEXT NOT NULL, `missing` INTEGER NOT NULL, `initial_import` INTEGER NOT NULL DEFAULT 1, `analysis_error` TEXT, `event_id` INTEGER, FOREIGN KEY(`event_id`) REFERENCES `events`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "documentUri",
+            "columnName": "document_uri",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "displayName",
+            "columnName": "display_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "mimeType",
+            "columnName": "mime_type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sizeBytes",
+            "columnName": "size_bytes",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastModified",
+            "columnName": "last_modified",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "discoveredAt",
+            "columnName": "discovered_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "analysisState",
+            "columnName": "analysis_state",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "missing",
+            "columnName": "missing",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "initialImport",
+            "columnName": "initial_import",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
+          },
+          {
+            "fieldPath": "analysisError",
+            "columnName": "analysis_error",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "eventId",
+            "columnName": "event_id",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_photos_document_uri",
+            "unique": true,
+            "columnNames": [
+              "document_uri"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_photos_document_uri` ON `${TABLE_NAME}` (`document_uri`)"
+          },
+          {
+            "name": "index_photos_event_id",
+            "unique": false,
+            "columnNames": [
+              "event_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_photos_event_id` ON `${TABLE_NAME}` (`event_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "events",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "event_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "photo_analysis",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`photo_id` INTEGER NOT NULL, `analyzed_at` INTEGER NOT NULL, `analyzer_version` INTEGER NOT NULL, `scoring_version` INTEGER NOT NULL, `captured_at` INTEGER NOT NULL, `width` INTEGER NOT NULL, `height` INTEGER NOT NULL, `edge_ratio` REAL NOT NULL DEFAULT -1, `sharpness_raw` REAL NOT NULL, `sharpness_global_raw` REAL NOT NULL, `highlights_clipped` REAL NOT NULL, `shadows_crushed` REAL NOT NULL, `mean_luma` REAL NOT NULL, `noise_sigma` REAL NOT NULL, `mean_r` REAL NOT NULL, `mean_g` REAL NOT NULL, `mean_b` REAL NOT NULL, `mean_saturation` REAL NOT NULL, `face_count` INTEGER NOT NULL, `closed_eyes_count` INTEGER NOT NULL, `max_smile` REAL, `largest_face_area` REAL NOT NULL, `from_raw_preview` INTEGER NOT NULL, `face_highlights_clipped` REAL, `face_mean_luma` REAL, `eye_open_min` REAL, `head_pitch` REAL, `sharpness_score` REAL NOT NULL, `exposure_score` REAL NOT NULL, `noise_score` REAL NOT NULL, `technical_score` REAL NOT NULL, `flags` INTEGER NOT NULL, `final_score` REAL NOT NULL DEFAULT -1, `has_me` INTEGER NOT NULL DEFAULT 0, `embedding` BLOB NOT NULL, `group_id` INTEGER NOT NULL, `is_group_best` INTEGER NOT NULL, `group_size` INTEGER NOT NULL, PRIMARY KEY(`photo_id`), FOREIGN KEY(`photo_id`) REFERENCES `photos`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "photoId",
+            "columnName": "photo_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "analyzedAt",
+            "columnName": "analyzed_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "analyzerVersion",
+            "columnName": "analyzer_version",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "scoringVersion",
+            "columnName": "scoring_version",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "capturedAt",
+            "columnName": "captured_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "width",
+            "columnName": "width",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "height",
+            "columnName": "height",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "edgeRatio",
+            "columnName": "edge_ratio",
+            "affinity": "REAL",
+            "notNull": true,
+            "defaultValue": "-1"
+          },
+          {
+            "fieldPath": "sharpnessRaw",
+            "columnName": "sharpness_raw",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sharpnessGlobalRaw",
+            "columnName": "sharpness_global_raw",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "highlightsClipped",
+            "columnName": "highlights_clipped",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "shadowsCrushed",
+            "columnName": "shadows_crushed",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "meanLuma",
+            "columnName": "mean_luma",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "noiseSigma",
+            "columnName": "noise_sigma",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "meanR",
+            "columnName": "mean_r",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "meanG",
+            "columnName": "mean_g",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "meanB",
+            "columnName": "mean_b",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "meanSaturation",
+            "columnName": "mean_saturation",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "faceCount",
+            "columnName": "face_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "closedEyesCount",
+            "columnName": "closed_eyes_count",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "maxSmile",
+            "columnName": "max_smile",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "largestFaceArea",
+            "columnName": "largest_face_area",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fromRawPreview",
+            "columnName": "from_raw_preview",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "faceHighlightsClipped",
+            "columnName": "face_highlights_clipped",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "faceMeanLuma",
+            "columnName": "face_mean_luma",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "eyeOpenMin",
+            "columnName": "eye_open_min",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "headPitch",
+            "columnName": "head_pitch",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "sharpnessScore",
+            "columnName": "sharpness_score",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "exposureScore",
+            "columnName": "exposure_score",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "noiseScore",
+            "columnName": "noise_score",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "technicalScore",
+            "columnName": "technical_score",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "flags",
+            "columnName": "flags",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "finalScore",
+            "columnName": "final_score",
+            "affinity": "REAL",
+            "notNull": true,
+            "defaultValue": "-1"
+          },
+          {
+            "fieldPath": "hasMe",
+            "columnName": "has_me",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "embedding",
+            "columnName": "embedding",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "groupId",
+            "columnName": "group_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "isGroupBest",
+            "columnName": "is_group_best",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "groupSize",
+            "columnName": "group_size",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "photo_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_photo_analysis_group_id",
+            "unique": false,
+            "columnNames": [
+              "group_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_photo_analysis_group_id` ON `${TABLE_NAME}` (`group_id`)"
+          },
+          {
+            "name": "index_photo_analysis_captured_at",
+            "unique": false,
+            "columnNames": [
+              "captured_at"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_photo_analysis_captured_at` ON `${TABLE_NAME}` (`captured_at`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "photos",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "photo_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "photo_ai",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`photo_id` INTEGER NOT NULL, `created_at` INTEGER NOT NULL, `ai_version` INTEGER NOT NULL, `model` TEXT NOT NULL, `backend` TEXT NOT NULL, `duration_ms` INTEGER NOT NULL, `ok` INTEGER NOT NULL, `error` TEXT, `aesthetic` REAL NOT NULL, `composition` REAL NOT NULL, `light` REAL NOT NULL, `moment` REAL NOT NULL, `hook` REAL NOT NULL, `flaws_intentional` INTEGER NOT NULL, `subject` TEXT NOT NULL, `tags` TEXT NOT NULL, `caption` TEXT NOT NULL, `hashtags` TEXT NOT NULL, `reason` TEXT NOT NULL, `language` TEXT NOT NULL, `raw_response` TEXT, PRIMARY KEY(`photo_id`), FOREIGN KEY(`photo_id`) REFERENCES `photos`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "photoId",
+            "columnName": "photo_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "created_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "aiVersion",
+            "columnName": "ai_version",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "model",
+            "columnName": "model",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "backend",
+            "columnName": "backend",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "durationMs",
+            "columnName": "duration_ms",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ok",
+            "columnName": "ok",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "error",
+            "columnName": "error",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "aesthetic",
+            "columnName": "aesthetic",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "composition",
+            "columnName": "composition",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "light",
+            "columnName": "light",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "moment",
+            "columnName": "moment",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hook",
+            "columnName": "hook",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "flawsIntentional",
+            "columnName": "flaws_intentional",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "subject",
+            "columnName": "subject",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tags",
+            "columnName": "tags",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "caption",
+            "columnName": "caption",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hashtags",
+            "columnName": "hashtags",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "reason",
+            "columnName": "reason",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "language",
+            "columnName": "language",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "rawResponse",
+            "columnName": "raw_response",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "photo_id"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "photos",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "photo_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "photo_face",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `photo_id` INTEGER NOT NULL, `box_left` INTEGER NOT NULL, `box_top` INTEGER NOT NULL, `box_right` INTEGER NOT NULL, `box_bottom` INTEGER NOT NULL, `embedding` BLOB NOT NULL, `thumbnail` BLOB NOT NULL, FOREIGN KEY(`photo_id`) REFERENCES `photos`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "photoId",
+            "columnName": "photo_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "boxLeft",
+            "columnName": "box_left",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "boxTop",
+            "columnName": "box_top",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "boxRight",
+            "columnName": "box_right",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "boxBottom",
+            "columnName": "box_bottom",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "embedding",
+            "columnName": "embedding",
+            "affinity": "BLOB",
+            "notNull": true
+          },
+          {
+            "fieldPath": "thumbnail",
+            "columnName": "thumbnail",
+            "affinity": "BLOB",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_photo_face_photo_id",
+            "unique": false,
+            "columnNames": [
+              "photo_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_photo_face_photo_id` ON `${TABLE_NAME}` (`photo_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "photos",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "photo_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "events",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `tree_uri` TEXT NOT NULL, `name` TEXT NOT NULL, `created_at` INTEGER NOT NULL, `last_scan_at` INTEGER, `analyze_all` INTEGER NOT NULL DEFAULT 1, `plan_signature` TEXT, `plan_seed` INTEGER NOT NULL DEFAULT 0)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "treeUri",
+            "columnName": "tree_uri",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "created_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastScanAt",
+            "columnName": "last_scan_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "analyzeAll",
+            "columnName": "analyze_all",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "1"
+          },
+          {
+            "fieldPath": "planSignature",
+            "columnName": "plan_signature",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "planSeed",
+            "columnName": "plan_seed",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_events_tree_uri",
+            "unique": true,
+            "columnNames": [
+              "tree_uri"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_events_tree_uri` ON `${TABLE_NAME}` (`tree_uri`)"
+          }
+        ]
+      },
+      {
+        "tableName": "posts",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `event_id` INTEGER NOT NULL, `platform` TEXT NOT NULL, `slot` INTEGER NOT NULL, `variant` INTEGER NOT NULL, `status` TEXT NOT NULL, `created_at` INTEGER NOT NULL, `posted_at` INTEGER, `signature` TEXT NOT NULL, `caption_short` TEXT, `caption_story` TEXT, `caption_funny` TEXT, `hashtags` TEXT, `music` TEXT, `caption_language` TEXT, `caption_error` TEXT, `chosen_caption` INTEGER NOT NULL DEFAULT 0, `edited` INTEGER NOT NULL DEFAULT 0, `tiktok_title` TEXT, `tiktok_description` TEXT, `tiktok_hashtags` TEXT, `tiktok_language` TEXT, `tiktok_error` TEXT, `tiktok_posted_at` INTEGER, FOREIGN KEY(`event_id`) REFERENCES `events`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "eventId",
+            "columnName": "event_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "platform",
+            "columnName": "platform",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "slot",
+            "columnName": "slot",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "variant",
+            "columnName": "variant",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "created_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "postedAt",
+            "columnName": "posted_at",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "signature",
+            "columnName": "signature",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "captionShort",
+            "columnName": "caption_short",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "captionStory",
+            "columnName": "caption_story",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "captionFunny",
+            "columnName": "caption_funny",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "hashtags",
+            "columnName": "hashtags",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "music",
+            "columnName": "music",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "captionLanguage",
+            "columnName": "caption_language",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "captionError",
+            "columnName": "caption_error",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "chosenCaption",
+            "columnName": "chosen_caption",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "edited",
+            "columnName": "edited",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "tiktokTitle",
+            "columnName": "tiktok_title",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tiktokDescription",
+            "columnName": "tiktok_description",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tiktokHashtags",
+            "columnName": "tiktok_hashtags",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tiktokLanguage",
+            "columnName": "tiktok_language",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tiktokError",
+            "columnName": "tiktok_error",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "tiktokPostedAt",
+            "columnName": "tiktok_posted_at",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_posts_event_id",
+            "unique": false,
+            "columnNames": [
+              "event_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_posts_event_id` ON `${TABLE_NAME}` (`event_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "events",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "event_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "post_photos",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`post_id` INTEGER NOT NULL, `position` INTEGER NOT NULL, `photo_id` INTEGER NOT NULL, `crop_left` REAL NOT NULL, `crop_top` REAL NOT NULL, `crop_right` REAL NOT NULL, `crop_bottom` REAL NOT NULL, `tt_left` REAL, `tt_top` REAL, `tt_right` REAL, `tt_bottom` REAL, PRIMARY KEY(`post_id`, `position`), FOREIGN KEY(`post_id`) REFERENCES `posts`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`photo_id`) REFERENCES `photos`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "postId",
+            "columnName": "post_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "photoId",
+            "columnName": "photo_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cropLeft",
+            "columnName": "crop_left",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cropTop",
+            "columnName": "crop_top",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cropRight",
+            "columnName": "crop_right",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cropBottom",
+            "columnName": "crop_bottom",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ttLeft",
+            "columnName": "tt_left",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "ttTop",
+            "columnName": "tt_top",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "ttRight",
+            "columnName": "tt_right",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "ttBottom",
+            "columnName": "tt_bottom",
+            "affinity": "REAL"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "post_id",
+            "position"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_post_photos_photo_id",
+            "unique": false,
+            "columnNames": [
+              "photo_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_post_photos_photo_id` ON `${TABLE_NAME}` (`photo_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "posts",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "post_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "photos",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "photo_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'bbc80e8947fbbf4f584fa686a22a7eb6')"
+    ]
+  }
+}

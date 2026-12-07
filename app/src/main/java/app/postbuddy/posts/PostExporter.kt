@@ -40,16 +40,18 @@ class PostExporter(private val context: Context) {
     }
 
     /**
-     * TikTok-Version: 1080×1920. [layouts] in Post-Reihenfolge (siehe
-     * [TikTokFrame.layout]).
+     * TikTok-Version: 1080×1920. [frames] = 9:16-Ausschnitte in
+     * Post-Reihenfolge (siehe [TikTokFrame]).
      */
-    suspend fun exportTikTok(postId: Long, photos: List<PostPhotoWithPhoto>, layouts: List<TikTokFrame.Layout>): List<Uri> =
+    suspend fun exportTikTok(postId: Long, photos: List<PostPhotoWithPhoto>, frames: List<SmartCrop.Rect>): List<Uri> =
         withContext(Dispatchers.IO) {
             cleanUp()
             photos.sortedBy { it.position }.mapIndexed { i, item ->
-                val bmp = when (val layout = layouts.getOrElse(i) { TikTokFrame.Layout.Blur }) {
-                    is TikTokFrame.Layout.Fill -> render(item, layout.crop, TikTokFrame.EXPORT_WIDTH, TikTokFrame.EXPORT_HEIGHT)
-                    TikTokFrame.Layout.Blur -> renderBlurred(item)
+                val frame = frames.getOrElse(i) { FULL }
+                val bmp = if (TikTokFrame.needsBackdrop(frame)) {
+                    renderOnBackdrop(item, frame)
+                } else {
+                    render(item, frame, TikTokFrame.EXPORT_WIDTH, TikTokFrame.EXPORT_HEIGHT)
                 }
                 save(bmp, "postbuddy_tiktok_${postId}_${item.position + 1}.jpg")
             }
@@ -71,27 +73,40 @@ class PostExporter(private val context: Context) {
     }
 
     /** Lädt nur so groß wie nötig und schneidet auf genau [outW]×[outH] zu. */
-    private fun render(item: PostPhotoWithPhoto, crop: SmartCrop.Rect, outW: Int, outH: Int): Bitmap {
-        val cropped = runCatching { decode(Uri.parse(item.photo.documentUri), crop, outW, outH) }.getOrNull()
+    private fun render(
+        item: PostPhotoWithPhoto,
+        crop: SmartCrop.Rect,
+        outW: Int,
+        outH: Int,
+        maxSide: Float = MAX_FULL_SIDE,
+    ): Bitmap {
+        val cropped = runCatching { decode(Uri.parse(item.photo.documentUri), crop, outW, outH, maxSide) }.getOrNull()
             ?: decodeFromRawPreview(item, crop)
         return scaleTo(cropped, outW, outH)
     }
 
     /**
-     * Ganzes Foto mittig auf 1080×1920, oben und unten eine abgedunkelte,
-     * stark weichgezeichnete Version desselben Fotos.
+     * Ausschnitt, der über das Foto hinausreicht: Der sichtbare Teil des Fotos
+     * liegt auf einer abgedunkelten, stark weichgezeichneten Version desselben
+     * Fotos (1080×1920).
      */
-    private fun renderBlurred(item: PostPhotoWithPhoto): Bitmap {
+    private fun renderOnBackdrop(item: PostPhotoWithPhoto, frame: SmartCrop.Rect): Bitmap {
         val outW = TikTokFrame.EXPORT_WIDTH
         val outH = TikTokFrame.EXPORT_HEIGHT
-        val full = render(item, FULL, 0, 0).let { b ->
-            // Vordergrund: so groß, dass er die Breite bzw. Höhe füllt.
-            val s = minOf(outW.toFloat() / b.width, outH.toFloat() / b.height)
-            scaleTo(b, max(1, (b.width * s).roundToInt()), max(1, (b.height * s).roundToInt()))
-        }
+        val fw = (frame.right - frame.left).coerceAtLeast(1e-4f)
+        val fh = (frame.bottom - frame.top).coerceAtLeast(1e-4f)
+        val vis = TikTokFrame.visible(frame)
+        // Wohin der sichtbare Teil im 1080×1920-Bild kommt.
+        val dst = Rect(
+            ((vis.left - frame.left) / fw * outW).roundToInt(),
+            ((vis.top - frame.top) / fh * outH).roundToInt(),
+            ((vis.right - frame.left) / fw * outW).roundToInt(),
+            ((vis.bottom - frame.top) / fh * outH).roundToInt(),
+        )
         val out = Bitmap.createBitmap(outW, outH, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
         val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+        val full = render(item, FULL, 0, 0, BACKDROP_SOURCE_SIDE)
         // Hintergrund: 9:16-Mitte des Fotos, klein weichgezeichnet und hochskaliert.
         val bgW = BLUR_WIDTH
         val bgH = (BLUR_WIDTH / TikTokFrame.ASPECT).roundToInt()
@@ -107,11 +122,13 @@ class PostExporter(private val context: Context) {
         small.setPixels(TikTokFrame.blur(px, bgW, bgH, BLUR_RADIUS), 0, bgW, 0, 0, bgW, bgH)
         canvas.drawBitmap(small, null, Rect(0, 0, outW, outH), paint)
         small.recycle()
-        canvas.drawColor(Color.argb(BACKDROP_DIM, 0, 0, 0))
-        val left = (outW - full.width) / 2
-        val top = (outH - full.height) / 2
-        canvas.drawBitmap(full, left.toFloat(), top.toFloat(), paint)
         full.recycle()
+        canvas.drawColor(Color.argb(BACKDROP_DIM, 0, 0, 0))
+        if (dst.width() > 0 && dst.height() > 0 && vis.right > vis.left && vis.bottom > vis.top) {
+            val fg = render(item, vis, dst.width(), dst.height())
+            canvas.drawBitmap(fg, null, dst, paint)
+            fg.recycle()
+        }
         return out
     }
 
@@ -124,7 +141,7 @@ class PostExporter(private val context: Context) {
     }
 
     /** @param outW, outH Zielgröße; 0 = höchstens [MAX_FULL_SIDE] auf der langen Seite */
-    private fun decode(uri: Uri, crop: SmartCrop.Rect, outW: Int, outH: Int): Bitmap {
+    private fun decode(uri: Uri, crop: SmartCrop.Rect, outW: Int, outH: Int, maxSide: Float): Bitmap {
         val source = ImageDecoder.createSource(context.contentResolver, uri)
         return ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
             // Größe nach EXIF-Drehung – dieselbe Grundlage wie der Zuschnitt.
@@ -135,7 +152,7 @@ class PostExporter(private val context: Context) {
             val scale = if (outW > 0 && outH > 0) {
                 minOf(1f, max(outW / cropW, outH / cropH))
             } else {
-                minOf(1f, MAX_FULL_SIDE / max(cropW, cropH))
+                minOf(1f, maxSide / max(cropW, cropH))
             }
             val tw = max(1, (w * scale).roundToInt())
             val th = max(1, (h * scale).roundToInt())
@@ -170,8 +187,10 @@ class PostExporter(private val context: Context) {
         private const val JPEG_QUALITY = 95
         private const val CACHE_MAX_AGE_MS = 24L * 60 * 60 * 1000
         private val FULL = SmartCrop.Rect(0f, 0f, 1f, 1f)
-        /** Ganzes Foto für den TikTok-Vordergrund: lange Seite höchstens so groß. */
+        /** Ganzes Foto ohne Zielgröße: lange Seite höchstens so groß. */
         private const val MAX_FULL_SIDE = 1920f
+        /** Für den weichgezeichneten Hintergrund reicht ein kleines Bild. */
+        private const val BACKDROP_SOURCE_SIDE = 640f
         /** Breite des weichgezeichneten Hintergrunds vor dem Hochskalieren. */
         private const val BLUR_WIDTH = 108
         private const val BLUR_RADIUS = 6

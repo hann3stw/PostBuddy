@@ -94,6 +94,14 @@ data class PostPhotoEntity(
     @ColumnInfo(name = "crop_top") val cropTop: Float,
     @ColumnInfo(name = "crop_right") val cropRight: Float,
     @ColumnInfo(name = "crop_bottom") val cropBottom: Float,
+    /**
+     * Eigener 9:16-Ausschnitt für TikTok (null = automatisch). Darf über das
+     * Bild hinausreichen; dort zeigt TikTok einen unscharfen Hintergrund.
+     */
+    @ColumnInfo(name = "tt_left") val ttLeft: Float? = null,
+    @ColumnInfo(name = "tt_top") val ttTop: Float? = null,
+    @ColumnInfo(name = "tt_right") val ttRight: Float? = null,
+    @ColumnInfo(name = "tt_bottom") val ttBottom: Float? = null,
 )
 
 /** Bild eines Posts mit Foto-Daten für die Anzeige. */
@@ -104,6 +112,10 @@ data class PostPhotoWithPhoto(
     @ColumnInfo(name = "crop_top") val cropTop: Float,
     @ColumnInfo(name = "crop_right") val cropRight: Float,
     @ColumnInfo(name = "crop_bottom") val cropBottom: Float,
+    @ColumnInfo(name = "tt_left") val ttLeft: Float? = null,
+    @ColumnInfo(name = "tt_top") val ttTop: Float? = null,
+    @ColumnInfo(name = "tt_right") val ttRight: Float? = null,
+    @ColumnInfo(name = "tt_bottom") val ttBottom: Float? = null,
     @androidx.room.Embedded(prefix = "p_") val photo: PhotoEntity,
 )
 
@@ -192,6 +204,7 @@ interface PostDao {
 
     @Query(
         "SELECT pp.post_id, pp.position, pp.crop_left, pp.crop_top, pp.crop_right, pp.crop_bottom, " +
+            "pp.tt_left, pp.tt_top, pp.tt_right, pp.tt_bottom, " +
             "p.id AS p_id, p.document_uri AS p_document_uri, p.display_name AS p_display_name, " +
             "p.mime_type AS p_mime_type, p.kind AS p_kind, p.size_bytes AS p_size_bytes, " +
             "p.last_modified AS p_last_modified, p.discovered_at AS p_discovered_at, " +
@@ -204,6 +217,7 @@ interface PostDao {
 
     @Query(
         "SELECT pp.post_id, pp.position, pp.crop_left, pp.crop_top, pp.crop_right, pp.crop_bottom, " +
+            "pp.tt_left, pp.tt_top, pp.tt_right, pp.tt_bottom, " +
             "p.id AS p_id, p.document_uri AS p_document_uri, p.display_name AS p_display_name, " +
             "p.mime_type AS p_mime_type, p.kind AS p_kind, p.size_bytes AS p_size_bytes, " +
             "p.last_modified AS p_last_modified, p.discovered_at AS p_discovered_at, " +
@@ -215,6 +229,7 @@ interface PostDao {
 
     @Query(
         "SELECT pp.post_id, pp.position, pp.crop_left, pp.crop_top, pp.crop_right, pp.crop_bottom, " +
+            "pp.tt_left, pp.tt_top, pp.tt_right, pp.tt_bottom, " +
             "p.id AS p_id, p.document_uri AS p_document_uri, p.display_name AS p_display_name, " +
             "p.mime_type AS p_mime_type, p.kind AS p_kind, p.size_bytes AS p_size_bytes, " +
             "p.last_modified AS p_last_modified, p.discovered_at AS p_discovered_at, " +

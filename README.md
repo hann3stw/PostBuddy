@@ -151,10 +151,11 @@ weiter der Analyse-Zeitraum für ältere Fotos.
 **TikTok-Version (Etappe 5):** Jeder Post hat einen Umschalter Instagram / TikTok. Die TikTok-Version
 nutzt dieselben Fotos in derselben Reihenfolge als Foto-Slideshow (1080×1920, höchstens 35 Bilder):
 
-- **9:16-Bild** (`TikTokFrame`): Hochformat füllt das Bild; der Ausschnitt liegt im Instagram-Ausschnitt,
-  so wirken Zoom und Verschieben aus dem Editor auch hier, Gesichter bleiben im Bild. Querformat und
-  fast quadratische Fotos bleiben ganz sichtbar, oben und unten mit einer abgedunkelten, unscharfen
-  Version des Fotos.
+- **9:16-Bild** (`TikTokFrame`): Automatisch füllt Hochformat das Bild (innerhalb des
+  Instagram-Ausschnitts, Gesichter bleiben im Bild); Querformat und fast quadratische Fotos bleiben
+  ganz sichtbar, der Rand wird mit einer abgedunkelten, unscharfen Version des Fotos gefüllt.
+  Unter „TikTok-Version bearbeiten“ lässt sich der 9:16-Ausschnitt getrennt von Instagram zoomen und
+  verschieben – ganz herausgezoomt ist immer das ganze Foto sichtbar (Datenbank v9).
 - **Texte** (`TikTokPrompt`, nach TikToks Empfehlungen für Foto-Posts): ein kurzer Titel als Hook
   (höchstens 90 Zeichen), eine längere Beschreibung (2–4 Sätze), die Ort, Anlass und Motiv gleich im
   ersten Satz mit suchbaren Worten nennt, und 3–5 gezielte Hashtags. Sie entstehen nach den

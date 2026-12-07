@@ -53,8 +53,8 @@ fun TikTokPager(state: PostScreenState) {
             pageSpacing = 8.dp,
         ) { page ->
             TikTokPhoto(
-                state.photos[page],
-                state.tiktokLayouts?.getOrNull(page),
+                state.photos[page].photo,
+                state.tiktokFrames?.getOrNull(page),
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)),
             )
         }

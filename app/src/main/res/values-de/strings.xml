@@ -401,7 +401,11 @@
     <string name="tiktok_texts_pending">TikTok-Texte werden geschrieben …</string>
     <string name="tiktok_texts_waiting">Erst die Instagram-Texte, dann die TikTok-Texte …</string>
     <string name="tiktok_texts_failed">Die TikTok-Texte konnten nicht geschrieben werden.</string>
-    <string name="tiktok_frame_hint">So erscheint der Post auf TikTok (9:16): Hochformat füllt das Bild, Querformat bleibt ganz sichtbar mit unscharfem Hintergrund. Reihenfolge und Ausschnitt änderst du im Editor.</string>
+    <string name="tiktok_frame_hint">So erscheint der Post auf TikTok (9:16): Hochformat füllt das Bild, Querformat bleibt ganz sichtbar mit unscharfem Rand. Den Ausschnitt änderst du unter „TikTok-Version bearbeiten“, getrennt von Instagram.</string>
     <string name="tiktok_too_many">TikTok zeigt höchstens %d Fotos pro Post.</string>
     <string name="tiktok_share_hint">TikTok übernimmt keinen Text. Beim Teilen kopiert PostBuddy erst den Titel, dann Beschreibung und Hashtags – beide findest du im Zwischenablage-Verlauf deiner Tastatur. In TikTok wählst du Foto-Modus und Musik.</string>
+    <string name="crop_hint_tiktok">Mit zwei Fingern zoomen, mit einem Finger verschieben. Ganz herausgezoomt ist das ganze Foto zu sehen, der Rand wird unscharf aufgefüllt.</string>
+    <string name="editor_title_tiktok">TikTok-Version bearbeiten</string>
+    <string name="editor_hint_tiktok">Reihenfolge, Tauschen und Entfernen gelten für Instagram und TikTok. Der 9:16-Ausschnitt gilt nur für TikTok – tippe aufs Bild, um ihn zu ändern.</string>
+    <string name="post_edit_tiktok">TikTok-Version bearbeiten</string>
 </resources>

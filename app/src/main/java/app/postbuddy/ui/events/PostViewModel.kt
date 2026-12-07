@@ -9,7 +9,7 @@ import app.postbuddy.data.db.PostEntity
 import app.postbuddy.data.db.PostPhotoWithPhoto
 import app.postbuddy.posts.PostCheck
 import app.postbuddy.posts.PostRulesConfig
-import app.postbuddy.posts.TikTokFrame
+import app.postbuddy.posts.SmartCrop
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -35,8 +35,8 @@ data class PostScreenState(
     val checks: List<PostCheck.Item> = emptyList(),
     val rules: PostRulesConfig = PostRulesConfig(),
     val platform: Platform = Platform.INSTAGRAM,
-    /** 9:16-Darstellung je Bild (null = wird noch berechnet). */
-    val tiktokLayouts: List<TikTokFrame.Layout>? = null,
+    /** 9:16-Ausschnitt je Bild (null = wird noch berechnet). */
+    val tiktokFrames: List<SmartCrop.Rect>? = null,
 ) {
     val tiktokHashtags: List<String>
         get() = post?.tiktokHashtags?.split(' ')?.filter { it.isNotBlank() }.orEmpty()
@@ -81,8 +81,8 @@ class PostViewModel(private val container: AppContainer, private val postId: Lon
             }
         }
 
-    private val layouts = postDao.observePhotosOf(postId).map<_, List<TikTokFrame.Layout>?> {
-        container.postPlanner.tiktokLayouts(it)
+    private val layouts = postDao.observePhotosOf(postId).map<_, List<SmartCrop.Rect>?> {
+        container.postPlanner.tiktokFrames(it)
     }
 
     val uiState: StateFlow<PostScreenState> = combine(
@@ -102,7 +102,7 @@ class PostViewModel(private val container: AppContainer, private val postId: Lon
             checks = checks,
             rules = rules,
             platform = platform,
-            tiktokLayouts = layouts,
+            tiktokFrames = layouts,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PostScreenState())
 
@@ -127,7 +127,7 @@ class PostViewModel(private val container: AppContainer, private val postId: Lon
         busy.value = true to false
         val result = runCatching {
             val photos = postDao.photosOf(postId)
-            container.postExporter.exportTikTok(postId, photos, container.postPlanner.tiktokLayouts(photos))
+            container.postExporter.exportTikTok(postId, photos, container.postPlanner.tiktokFrames(photos))
         }
         busy.update { false to result.isFailure }
         result.getOrNull()?.takeIf { it.isNotEmpty() }?.let(onReady)

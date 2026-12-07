@@ -13,43 +13,47 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import app.postbuddy.data.db.PostPhotoWithPhoto
+import app.postbuddy.data.db.PhotoEntity
+import app.postbuddy.posts.SmartCrop
 import app.postbuddy.posts.TikTokFrame
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
 
+/** Abdunkeln des unscharfen Rands (wie im Export). */
+const val TIKTOK_BACKDROP_ALPHA = 0.27f
+
 /** Ein Bild der TikTok-Version (9:16), so wie es exportiert wird. */
 @Composable
-fun TikTokPhoto(item: PostPhotoWithPhoto, layout: TikTokFrame.Layout?, modifier: Modifier = Modifier) {
+fun TikTokPhoto(photo: PhotoEntity, frame: SmartCrop.Rect?, modifier: Modifier = Modifier) {
     Box(
         modifier
             .aspectRatio(TikTokFrame.ASPECT)
             .clipToBounds()
             .background(Color.Black),
     ) {
-        when (layout) {
-            null -> Unit
-            is TikTokFrame.Layout.Fill -> CroppedPhoto(item.photo, layout.crop, Modifier.fillMaxSize(), aspect = TikTokFrame.ASPECT)
-            TikTokFrame.Layout.Blur -> {
-                val context = LocalContext.current
-                val request = remember(item.photo.id) {
-                    ImageRequest.Builder(context).data(imageModel(context, item.photo)).crossfade(true).build()
-                }
-                AsyncImage(
-                    model = request,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize().blur(28.dp),
-                )
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.27f)))
-                AsyncImage(
-                    model = request,
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-        }
+        if (frame == null) return@Box
+        if (TikTokFrame.needsBackdrop(frame)) TikTokBackdrop(photo, Modifier.fillMaxSize())
+        CroppedPhoto(photo, frame, Modifier.fillMaxSize(), aspect = TikTokFrame.ASPECT, background = Color.Transparent)
     }
 }
+
+/** Abgedunkelte, unscharfe Version des Fotos als Rand. */
+@Composable
+fun TikTokBackdrop(photo: PhotoEntity, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val request = remember(photo.id) {
+        ImageRequest.Builder(context).data(imageModel(context, photo)).size(BACKDROP_DECODE).crossfade(true).build()
+    }
+    Box(modifier) {
+        AsyncImage(
+            model = request,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize().blur(28.dp),
+        )
+        Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = TIKTOK_BACKDROP_ALPHA)))
+    }
+}
+
+private const val BACKDROP_DECODE = 400

@@ -7,6 +7,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
@@ -41,15 +42,16 @@ fun CroppedPhoto(
     modifier: Modifier = Modifier,
     contentDescription: String? = null,
     aspect: Float = PostRules.ASPECT,
+    background: Color = MaterialTheme.colorScheme.surfaceContainerHighest,
 ) {
     val context = LocalContext.current
-    val cw = (crop.right - crop.left).coerceIn(0.01f, 1f)
-    val ch = (crop.bottom - crop.top).coerceIn(0.01f, 1f)
+    val cw = (crop.right - crop.left).coerceAtLeast(0.01f)
+    val ch = (crop.bottom - crop.top).coerceAtLeast(0.01f)
     Box(
         modifier
             .aspectRatio(aspect)
             .clipToBounds()
-            .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            .background(background),
     ) {
         AsyncImage(
             model = ImageRequest.Builder(context).data(imageModel(context, photo)).crossfade(true).build(),

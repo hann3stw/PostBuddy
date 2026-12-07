@@ -81,7 +81,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PostScreen(postId: Long, onBack: () -> Unit, onEdit: () -> Unit) {
+fun PostScreen(postId: Long, onBack: () -> Unit, onEdit: (tiktok: Boolean) -> Unit) {
     val vm = appViewModel(key = "post_$postId") { PostViewModel(it, postId) }
     val state by vm.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -186,7 +186,7 @@ fun PostScreen(postId: Long, onBack: () -> Unit, onEdit: () -> Unit) {
                 },
                 actions = {
                     if (post?.status == PostStatus.SUGGESTED) {
-                        IconButton(onClick = onEdit) {
+                        IconButton(onClick = { onEdit(state.platform == Platform.TIKTOK) }) {
                             Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.post_edit))
                         }
                     }
@@ -235,6 +235,13 @@ fun PostScreen(postId: Long, onBack: () -> Unit, onEdit: () -> Unit) {
                         onMarkPosted = { markTikTokPosted() },
                         onUnmark = { vm.setTikTokPosted(false) },
                     )
+                    if (post.status == PostStatus.SUGGESTED) {
+                        OutlinedButton(onClick = { onEdit(true) }, modifier = Modifier.fillMaxWidth()) {
+                            Icon(Icons.Filled.Edit, null, Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.post_edit_tiktok))
+                        }
+                    }
                     if (state.exportFailed) {
                         Text(
                             stringResource(R.string.post_export_failed),
@@ -317,7 +324,7 @@ fun PostScreen(postId: Long, onBack: () -> Unit, onEdit: () -> Unit) {
                 )
                 if (post.status == PostStatus.SUGGESTED) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedButton(onClick = onEdit, modifier = Modifier.weight(1f)) {
+                        OutlinedButton(onClick = { onEdit(false) }, modifier = Modifier.weight(1f)) {
                             Icon(Icons.Filled.Edit, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
                             Text(stringResource(R.string.post_edit))

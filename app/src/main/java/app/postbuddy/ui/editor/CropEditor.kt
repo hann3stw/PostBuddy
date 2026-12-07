@@ -44,6 +44,8 @@ import app.postbuddy.R
 import app.postbuddy.data.db.PhotoEntity
 import app.postbuddy.posts.PostRules
 import app.postbuddy.posts.SmartCrop
+import app.postbuddy.posts.TikTokFrame
+import app.postbuddy.ui.common.TikTokBackdrop
 import app.postbuddy.ui.common.imageModel
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.launch
@@ -53,6 +55,10 @@ import kotlinx.coroutines.launch
  * Foto darunter wird mit zwei Fingern gezoomt und mit einem Finger
  * verschoben. Außerhalb des Rahmens ist das Foto abgedunkelt zu sehen.
  * Die gestrichelten Linien zeigen, was im 3:4-Profilraster sichtbar bleibt.
+ *
+ * Mit [tiktok] ist der Rahmen 9:16 und lässt sich weiter herauszoomen als
+ * das Foto groß ist (bis das ganze Foto sichtbar ist); den Rand füllt dann
+ * eine unscharfe Version des Fotos – wie im Export.
  */
 @Composable
 fun CropEditor(
@@ -63,15 +69,18 @@ fun CropEditor(
     autoCrop: suspend () -> SmartCrop.Rect,
     onDone: (SmartCrop.Rect) -> Unit,
     onCancel: () -> Unit,
+    tiktok: Boolean = false,
 ) {
     BackHandler(onBack = onCancel)
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val ratio = if (imageWidth > 0 && imageHeight > 0) imageWidth.toFloat() / imageHeight else 3f / 4f
+    val aspect = if (tiktok) TikTokFrame.ASPECT else PostRules.ASPECT
     // Breite des Ausschnitts (normiert) ganz herausgezoomt bzw. maximal hineingezoomt.
-    val maxW = if (ratio > PostRules.ASPECT) PostRules.ASPECT / ratio else 1f
-    val minW = maxW * MIN_SCALE
-    var crop by remember(photo.id) { mutableStateOf(fit(initial, ratio, minW, maxW)) }
+    val coverW = minOf(1f, aspect / ratio)
+    val maxW = if (tiktok) TikTokFrame.fitWidth(ratio) else coverW
+    val minW = coverW * MIN_SCALE
+    var crop by remember(photo.id) { mutableStateOf(fit(initial, ratio, aspect, minW, maxW)) }
     // Einmal in fester Größe laden, nicht bei jedem Zoomschritt neu.
     val request = remember(photo.id) {
         ImageRequest.Builder(context).data(imageModel(context, photo)).size(DECODE_SIZE).build()
@@ -91,13 +100,24 @@ fun CropEditor(
             val boxW = constraints.maxWidth.toFloat()
             val boxH = constraints.maxHeight.toFloat()
             val pad = with(LocalDensity.current) { 16.dp.toPx() }
-            // Fester 4:5-Rahmen, mittig.
-            val frameW = minOf(boxW - 2 * pad, (boxH - 2 * pad) * PostRules.ASPECT)
-            val frameH = frameW / PostRules.ASPECT
+            // Fester Rahmen (4:5 bzw. 9:16), mittig.
+            val frameW = minOf(boxW - 2 * pad, (boxH - 2 * pad) * aspect)
+            val frameH = frameW / aspect
             val frameL = (boxW - frameW) / 2f
             val frameT = (boxH - frameH) / 2f
             val current by rememberUpdatedState(crop)
 
+            if (tiktok) {
+                TikTokBackdrop(
+                    photo,
+                    Modifier.layout { measurable, constraints ->
+                        val placeable = measurable.measure(Constraints.fixed(frameW.roundToInt(), frameH.roundToInt()))
+                        layout(constraints.maxWidth, constraints.maxHeight) {
+                            placeable.place(frameL.roundToInt(), frameT.roundToInt())
+                        }
+                    },
+                )
+            }
             AsyncImage(
                 model = request,
                 contentDescription = null,
@@ -125,7 +145,7 @@ fun CropEditor(
                             val h = c.bottom - c.top
                             // Zoomen: Der Bildpunkt unter den Fingern bleibt, wo er ist.
                             val newW = (w / zoom).coerceIn(minW, maxW)
-                            val newH = newW * ratio / PostRules.ASPECT
+                            val newH = newW * ratio / aspect
                             val fx = (centroid.x - frameL) / frameW
                             val fy = (centroid.y - frameT) / frameH
                             var left = c.left + fx * w - fx * newW
@@ -154,17 +174,19 @@ fun CropEditor(
                     drawLine(thin, Offset(x, t), Offset(x, b), strokeWidth = 1.dp.toPx())
                     drawLine(thin, Offset(l, y), Offset(r, y), strokeWidth = 1.dp.toPx())
                 }
-                // 3:4-Profilraster
-                val margin = (r - l) * (1f - GRID_WIDTH) / 2f
-                val dash = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx()))
-                val amber = Color(0xFFFFC857)
-                drawLine(amber, Offset(l + margin, t), Offset(l + margin, b), strokeWidth = 1.5.dp.toPx(), pathEffect = dash)
-                drawLine(amber, Offset(r - margin, t), Offset(r - margin, b), strokeWidth = 1.5.dp.toPx(), pathEffect = dash)
+                // 3:4-Profilraster (nur Instagram)
+                if (!tiktok) {
+                    val margin = (r - l) * (1f - GRID_WIDTH) / 2f
+                    val dash = PathEffect.dashPathEffect(floatArrayOf(8.dp.toPx(), 6.dp.toPx()))
+                    val amber = Color(0xFFFFC857)
+                    drawLine(amber, Offset(l + margin, t), Offset(l + margin, b), strokeWidth = 1.5.dp.toPx(), pathEffect = dash)
+                    drawLine(amber, Offset(r - margin, t), Offset(r - margin, b), strokeWidth = 1.5.dp.toPx(), pathEffect = dash)
+                }
                 drawRect(Color.White, Offset(l, t), Size(r - l, b - t), style = Stroke(2.dp.toPx()))
             }
         }
         Text(
-            stringResource(R.string.crop_hint),
+            stringResource(if (tiktok) R.string.crop_hint_tiktok else R.string.crop_hint),
             style = MaterialTheme.typography.bodySmall,
             color = Color.White.copy(alpha = 0.8f),
             modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp),
@@ -175,10 +197,10 @@ fun CropEditor(
                 .padding(horizontal = 8.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            TextButton(onClick = { scope.launch { crop = fit(autoCrop(), ratio, minW, maxW) } }) {
+            TextButton(onClick = { scope.launch { crop = fit(autoCrop(), ratio, aspect, minW, maxW) } }) {
                 Text(stringResource(R.string.crop_auto), color = Color.White, maxLines = 1)
             }
-            TextButton(onClick = { crop = place(0.5f, 0.5f, maxW, maxW * ratio / PostRules.ASPECT) }) {
+            TextButton(onClick = { crop = place(0.5f, 0.5f, maxW, maxW * ratio / aspect) }) {
                 Text(stringResource(R.string.crop_full), color = Color.White, maxLines = 1)
             }
         }
@@ -207,17 +229,18 @@ private const val MIN_SCALE = 0.35f
 /** Das 3:4-Profilraster zeigt von einem 4:5-Bild die mittleren 93,75 % der Breite. */
 private const val GRID_WIDTH = (3f / 4f) / PostRules.ASPECT
 
-/** Rahmen mit Mittelpunkt (cx, cy) und Größe (w, h), ganz im Bild. */
+/**
+ * Rahmen mit Mittelpunkt (cx, cy) und Größe (w, h). Kleiner als das Foto:
+ * ganz im Foto. Größer (nur TikTok): das Foto bleibt ganz im Rahmen.
+ */
 private fun place(cx: Float, cy: Float, w: Float, h: Float): SmartCrop.Rect {
-    val ww = w.coerceAtMost(1f)
-    val hh = h.coerceAtMost(1f)
-    val left = (cx - ww / 2f).coerceIn(0f, 1f - ww)
-    val top = (cy - hh / 2f).coerceIn(0f, 1f - hh)
-    return SmartCrop.Rect(left, top, left + ww, top + hh)
+    val left = (cx - w / 2f).coerceIn(minOf(0f, 1f - w), maxOf(0f, 1f - w))
+    val top = (cy - h / 2f).coerceIn(minOf(0f, 1f - h), maxOf(0f, 1f - h))
+    return SmartCrop.Rect(left, top, left + w, top + h)
 }
 
-/** Gespeicherten Zuschnitt auf exakt 4:5 und erlaubte Größe bringen. */
-private fun fit(r: SmartCrop.Rect, ratio: Float, minW: Float, maxW: Float): SmartCrop.Rect {
+/** Gespeicherten Zuschnitt auf das exakte Seitenverhältnis und erlaubte Größe bringen. */
+private fun fit(r: SmartCrop.Rect, ratio: Float, aspect: Float, minW: Float, maxW: Float): SmartCrop.Rect {
     val w = (r.right - r.left).coerceIn(minW, maxW)
-    return place((r.left + r.right) / 2f, (r.top + r.bottom) / 2f, w, w * ratio / PostRules.ASPECT)
+    return place((r.left + r.right) / 2f, (r.top + r.bottom) / 2f, w, w * ratio / aspect)
 }

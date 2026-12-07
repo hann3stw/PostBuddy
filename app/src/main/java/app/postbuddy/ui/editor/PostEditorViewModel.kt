@@ -41,6 +41,8 @@ data class EditorState(
     val checks: List<PostCheck.Item> = emptyList(),
     val rules: PostRulesConfig = PostRulesConfig(),
     val loaded: Boolean = false,
+    /** 9:16-Ausschnitt je Bild in Post-Reihenfolge (TikTok). */
+    val tiktokFrames: List<SmartCrop.Rect> = emptyList(),
 ) {
     val rowsById: Map<Long, EventPhotoRow> by lazy { eventPhotos.associate { it.row.photo.id to it.row } }
 }
@@ -96,6 +98,7 @@ class PostEditorViewModel(private val container: AppContainer, private val postI
             checks = if (post == null) emptyList() else container.postPlanner.check(post, photos, rows),
             rules = rules,
             loaded = true,
+            tiktokFrames = container.postPlanner.tiktokFrames(photos),
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EditorState())
 
@@ -110,6 +113,10 @@ class PostEditorViewModel(private val container: AppContainer, private val postI
     fun setCrop(position: Int, crop: SmartCrop.Rect) = viewModelScope.launch { editor.setCrop(postId, position, crop) }
 
     suspend fun autoCrop(photoId: Long): SmartCrop.Rect = editor.autoCrop(photoId)
+
+    fun setTikTokCrop(position: Int, crop: SmartCrop.Rect) = viewModelScope.launch { editor.setTikTokCrop(postId, position, crop) }
+
+    suspend fun autoTikTokCrop(position: Int): SmartCrop.Rect = editor.autoTikTokCrop(postId, position)
 
     override fun onCleared() {
         // Läuft über den Screen hinaus: Texte und übrige Vorschläge aktualisieren.

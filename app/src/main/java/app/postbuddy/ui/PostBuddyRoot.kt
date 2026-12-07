@@ -41,9 +41,9 @@ private const val PHOTO_ROUTE = "photo/{photoId}"
 private const val ME_ROUTE = "me"
 private const val EVENT_ROUTE = "event/{eventId}"
 private const val POST_ROUTE = "post/{postId}"
-private const val EDITOR_ROUTE = "post/{postId}/edit"
+private const val EDITOR_ROUTE = "post/{postId}/edit?tiktok={tiktok}"
 private const val RULES_ROUTE = "rules"
-private fun editorRoute(id: Long) = "post/$id/edit"
+private fun editorRoute(id: Long, tiktok: Boolean) = "post/$id/edit?tiktok=$tiktok"
 private fun photoRoute(id: Long) = "photo/$id"
 private fun eventRoute(id: Long) = "event/$id"
 private fun postRoute(id: Long) = "post/$id"
@@ -122,16 +122,23 @@ fun PostBuddyRoot() {
                 PostScreen(
                     postId = postId,
                     onBack = { navController.popBackStack(POST_ROUTE, inclusive = true) },
-                    onEdit = { navController.navigate(editorRoute(postId)) },
+                    onEdit = { tiktok -> navController.navigate(editorRoute(postId, tiktok)) },
                 )
             }
             composable(
                 route = EDITOR_ROUTE,
-                arguments = listOf(navArgument("postId") { type = NavType.LongType }),
+                arguments = listOf(
+                    navArgument("postId") { type = NavType.LongType },
+                    navArgument("tiktok") {
+                        type = NavType.BoolType
+                        defaultValue = false
+                    },
+                ),
             ) { entry ->
                 PostEditorScreen(
                     postId = entry.arguments?.getLong("postId") ?: return@composable,
                     onBack = { navController.popBackStack(EDITOR_ROUTE, inclusive = true) },
+                    tiktok = entry.arguments?.getBoolean("tiktok") ?: false,
                 )
             }
             composable(RULES_ROUTE) { PostRulesScreen(onBack = { navController.popBackStack() }) }

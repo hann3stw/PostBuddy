@@ -57,6 +57,8 @@ import app.postbuddy.posts.PostRules
 import app.postbuddy.posts.SmartCrop
 import app.postbuddy.ui.common.CroppedPhoto
 import app.postbuddy.ui.common.PostCheckCard
+import app.postbuddy.ui.common.TikTokPhoto
+import app.postbuddy.posts.TikTokFrame
 import app.postbuddy.ui.common.appViewModel
 import app.postbuddy.ui.common.formatScore
 
@@ -69,7 +71,7 @@ private sealed interface Overlay {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PostEditorScreen(postId: Long, onBack: () -> Unit) {
+fun PostEditorScreen(postId: Long, onBack: () -> Unit, tiktok: Boolean = false) {
     val vm = appViewModel(key = "editor_$postId") { PostEditorViewModel(it, postId) }
     val state by vm.state.collectAsStateWithLifecycle()
     var overlay by remember { mutableStateOf<Overlay?>(null) }
@@ -86,15 +88,28 @@ fun PostEditorScreen(postId: Long, onBack: () -> Unit) {
             if (item == null || row == null) {
                 overlay = null
             } else {
-                CropEditor(
-                    photo = item.photo,
-                    imageWidth = row.width,
-                    imageHeight = row.height,
-                    initial = SmartCrop.Rect(item.cropLeft, item.cropTop, item.cropRight, item.cropBottom),
-                    autoCrop = { vm.autoCrop(item.photo.id) },
-                    onDone = { vm.setCrop(o.position, it); overlay = null },
-                    onCancel = { overlay = null },
-                )
+                if (tiktok) {
+                    CropEditor(
+                        photo = item.photo,
+                        imageWidth = row.width,
+                        imageHeight = row.height,
+                        initial = state.tiktokFrames.getOrNull(o.position) ?: TikTokFrame.fit(row.width, row.height),
+                        autoCrop = { vm.autoTikTokCrop(o.position) },
+                        onDone = { vm.setTikTokCrop(o.position, it); overlay = null },
+                        onCancel = { overlay = null },
+                        tiktok = true,
+                    )
+                } else {
+                    CropEditor(
+                        photo = item.photo,
+                        imageWidth = row.width,
+                        imageHeight = row.height,
+                        initial = SmartCrop.Rect(item.cropLeft, item.cropTop, item.cropRight, item.cropBottom),
+                        autoCrop = { vm.autoCrop(item.photo.id) },
+                        onDone = { vm.setCrop(o.position, it); overlay = null },
+                        onCancel = { overlay = null },
+                    )
+                }
             }
             return
         }
@@ -124,7 +139,7 @@ fun PostEditorScreen(postId: Long, onBack: () -> Unit) {
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.editor_title)) },
+                title = { Text(stringResource(if (tiktok) R.string.editor_title_tiktok else R.string.editor_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.detail_back))
@@ -137,12 +152,13 @@ fun PostEditorScreen(postId: Long, onBack: () -> Unit) {
         ReorderableList(
             photos = state.photos,
             scoreOf = { state.rowsById[it]?.finalScore },
+            tiktokFrameOf = if (tiktok) { position -> state.tiktokFrames.getOrNull(position) } else null,
             modifier = Modifier.fillMaxSize().padding(padding),
             header = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    PostCheckCard(state.checks, state.rules)
+                    if (!tiktok) PostCheckCard(state.checks, state.rules)
                     Text(
-                        stringResource(R.string.editor_hint),
+                        stringResource(if (tiktok) R.string.editor_hint_tiktok else R.string.editor_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -173,6 +189,8 @@ fun PostEditorScreen(postId: Long, onBack: () -> Unit) {
 private fun ReorderableList(
     photos: List<PostPhotoWithPhoto>,
     scoreOf: (Long) -> Float?,
+    /** TikTok: 9:16-Ausschnitt je Position; null = Instagram (4:5). */
+    tiktokFrameOf: ((Int) -> SmartCrop.Rect?)?,
     modifier: Modifier,
     header: @Composable () -> Unit,
     footer: @Composable () -> Unit,
@@ -250,6 +268,8 @@ private fun ReorderableList(
                 item = item,
                 index = index,
                 score = scoreOf(item.photo.id),
+                tiktok = tiktokFrameOf != null,
+                tiktokFrame = tiktokFrameOf?.invoke(item.position),
                 canRemove = order.size > 1,
                 modifier = if (dragging) {
                     Modifier
@@ -273,6 +293,8 @@ private fun EditorRow(
     item: PostPhotoWithPhoto,
     index: Int,
     score: Float?,
+    tiktok: Boolean,
+    tiktokFrame: SmartCrop.Rect?,
     canRemove: Boolean,
     modifier: Modifier,
     onCrop: () -> Unit,
@@ -291,13 +313,24 @@ private fun EditorRow(
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(Modifier.width(8.dp))
-            CroppedPhoto(
-                item,
-                Modifier
-                    .width(64.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(onClick = onCrop),
-            )
+            if (tiktok) {
+                TikTokPhoto(
+                    item.photo,
+                    tiktokFrame,
+                    Modifier
+                        .width(52.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onCrop),
+                )
+            } else {
+                CroppedPhoto(
+                    item,
+                    Modifier
+                        .width(64.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(onClick = onCrop),
+                )
+            }
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.check_photo_one, index + 1), style = MaterialTheme.typography.titleSmall)

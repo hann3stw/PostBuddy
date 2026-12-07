@@ -52,6 +52,23 @@ class PostEditor(
 
     suspend fun autoCrop(photoId: Long): SmartCrop.Rect = planner.autoCrop(photoId)
 
+    /** Eigener 9:16-Ausschnitt für TikTok; null = wieder automatisch. */
+    suspend fun setTikTokCrop(postId: Long, position: Int, crop: SmartCrop.Rect?) = edit(postId) { photos ->
+        photos.map {
+            if (it.position == position) {
+                it.copy(ttLeft = crop?.left, ttTop = crop?.top, ttRight = crop?.right, ttBottom = crop?.bottom)
+            } else {
+                it
+            }
+        }
+    }
+
+    /** Automatischer 9:16-Ausschnitt eines Post-Bilds. */
+    suspend fun autoTikTokCrop(postId: Long, position: Int): SmartCrop.Rect {
+        val item = postDao.photosOf(postId).firstOrNull { it.position == position } ?: return SmartCrop.Rect(0f, 0f, 1f, 1f)
+        return planner.autoTikTokCrop(item)
+    }
+
     /**
      * Editor verlassen: Hat sich die Foto-Auswahl geändert, werden die Texte
      * neu geschrieben. Die übrigen Vorschläge werden ohne die Fotos dieses

@@ -403,7 +403,11 @@
     <string name="tiktok_texts_pending">Writing TikTok texts …</string>
     <string name="tiktok_texts_waiting">Instagram texts first, then TikTok …</string>
     <string name="tiktok_texts_failed">The TikTok texts could not be written.</string>
-    <string name="tiktok_frame_hint">This is how the post looks on TikTok (9:16): portrait photos fill the frame, landscape photos stay whole on a blurred background. Change order and framing in the editor.</string>
+    <string name="tiktok_frame_hint">This is how the post looks on TikTok (9:16): portrait photos fill the frame, landscape photos stay whole on a blurred background. Change the framing under “Edit TikTok version”, separately from Instagram.</string>
     <string name="tiktok_too_many">TikTok shows at most %d photos per post.</string>
     <string name="tiktok_share_hint">TikTok doesn\'t take text. When sharing, PostBuddy copies the title first, then description and hashtags – both are in your keyboard\'s clipboard history. In TikTok, pick photo mode and music.</string>
+    <string name="crop_hint_tiktok">Pinch with two fingers to zoom, drag with one to move. Zoomed all the way out, the whole photo is visible and the edges are filled with a blur.</string>
+    <string name="editor_title_tiktok">Edit TikTok version</string>
+    <string name="editor_hint_tiktok">Order, swapping and removing apply to Instagram and TikTok. The 9:16 framing only applies to TikTok – tap a photo to change it.</string>
+    <string name="post_edit_tiktok">Edit TikTok version</string>
 </resources>
