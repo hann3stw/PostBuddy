@@ -23,7 +23,7 @@ Beim ersten Mal fragt Android, ob der Browser Apps installieren darf. Das musst 
 | 3 | Lokales Vision-Modell, Scores inkl. Hook-Stärke, Captions | ✅ |
 | 4a | Ereignisse, mehrere Post-Vorschläge mit Alternativen, 4:5-Zuschnitt, Captions, Teilen an Instagram | ✅ |
 | 4b | Editor (Zuschnitt, Reihenfolge, Fotos tauschen), Post-Check, anpassbare Post-Regeln | ✅ |
-| 5 | TikTok-Version (9:16, Titel und Beschreibung) und Teilen an TikTok | 🧪 |
+| 5 | TikTok-Version (9:16, Titel und Beschreibung) und Teilen an TikTok | ✅ |
 | 6 | Lernen aus Entscheidungen und Caption-Stil pro Plattform | ⏳ |
 
 ## Architektur
