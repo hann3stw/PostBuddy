@@ -1,5 +1,12 @@
 package app.postbuddy.ui.events
 
+import androidx.compose.material3.Slider
+import androidx.compose.material3.RangeSlider
+import androidx.compose.material3.Switch
+import androidx.compose.runtime.mutableFloatStateOf
+import app.postbuddy.posts.PostRules
+import app.postbuddy.posts.PostRulesConfig
+import kotlin.math.roundToInt
 import android.text.format.DateUtils
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -75,6 +82,8 @@ fun EventScreen(eventId: Long, onBack: () -> Unit, onOpenPost: (Long) -> Unit) {
     var menu by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf(false) }
+    var editingRules by remember { mutableStateOf(false) }
+    val rules by vm.rules.collectAsStateWithLifecycle()
 
     LifecycleResumeEffect(Unit) {
         vm.onResume()
@@ -108,6 +117,10 @@ fun EventScreen(eventId: Long, onBack: () -> Unit, onOpenPost: (Long) -> Unit) {
                             onClick = { menu = false; renaming = true },
                         )
                         DropdownMenuItem(
+                            text = { Text(stringResource(R.string.event_rules)) },
+                            onClick = { menu = false; editingRules = true },
+                        )
+                        DropdownMenuItem(
                             text = { Text(stringResource(R.string.home_scan_now)) },
                             onClick = { menu = false; vm.rescan() },
                         )
@@ -134,6 +147,17 @@ fun EventScreen(eventId: Long, onBack: () -> Unit, onOpenPost: (Long) -> Unit) {
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    rules?.let { r ->
+                        Text(
+                            stringResource(
+                                if (r.own) R.string.event_rules_summary_own else R.string.event_rules_summary,
+                                r.maxPosts, r.minPhotos, r.maxPhotos,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (r.own) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.clickable { editingRules = true }.padding(vertical = 2.dp),
+                        )
+                    }
                     Spacer(Modifier.height(4.dp))
                     EventStatus(event, scanning = state.scan is ScanState.Running)
                     val running = state.analysis as? AnalysisRunState.Running
@@ -204,6 +228,14 @@ fun EventScreen(eventId: Long, onBack: () -> Unit, onOpenPost: (Long) -> Unit) {
         }
     }
 
+    val r = rules
+    if (editingRules && r != null) {
+        EventRulesDialog(
+            rules = r,
+            onDismiss = { editingRules = false },
+            onSave = { posts, min, max -> vm.setRules(posts, min, max); editingRules = false },
+        )
+    }
     if (renaming && event != null) {
         RenameDialog(event.summary.name, onDismiss = { renaming = false }, onConfirm = { vm.rename(it); renaming = false })
     }
@@ -405,6 +437,89 @@ private fun RenameDialog(current: String, onDismiss: () -> Unit, onConfirm: (Str
         },
         confirmButton = {
             TextButton(onClick = { onConfirm(name) }, enabled = name.isNotBlank()) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.dialog_cancel)) } },
+    )
+}
+
+/** Anzahl Posts und Fotos pro Post nur für dieses Ereignis. */
+@Composable
+private fun EventRulesDialog(rules: EventRulesUi, onDismiss: () -> Unit, onSave: (Int?, Int?, Int?) -> Unit) {
+    var own by rememberSaveable { mutableStateOf(rules.own) }
+    var posts by rememberSaveable { mutableFloatStateOf(rules.maxPosts.toFloat()) }
+    var minPhotos by rememberSaveable { mutableFloatStateOf(rules.minPhotos.toFloat()) }
+    var maxPhotos by rememberSaveable { mutableFloatStateOf(rules.maxPhotos.toFloat()) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.event_rules)) },
+        text = {
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.event_rules_own), style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            stringResource(
+                                R.string.event_rules_default,
+                                rules.defaultMaxPosts, rules.defaultMinPhotos, rules.defaultMaxPhotos,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Switch(
+                        checked = own,
+                        onCheckedChange = {
+                            own = it
+                            if (!it) {
+                                posts = rules.defaultMaxPosts.toFloat()
+                                minPhotos = rules.defaultMinPhotos.toFloat()
+                                maxPhotos = rules.defaultMaxPhotos.toFloat()
+                            }
+                        },
+                    )
+                }
+                Spacer(Modifier.height(16.dp))
+                Row {
+                    Text(stringResource(R.string.rules_max_posts), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    Text("${posts.roundToInt()}", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.secondary)
+                }
+                Slider(
+                    value = posts,
+                    onValueChange = { posts = it },
+                    enabled = own,
+                    valueRange = 1f..PostRulesConfig.MAX_POSTS_LIMIT.toFloat(),
+                    steps = PostRulesConfig.MAX_POSTS_LIMIT - 2,
+                )
+                Row {
+                    Text(stringResource(R.string.rules_photos), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                    Text(
+                        stringResource(R.string.rules_photos_value, minPhotos.roundToInt(), maxPhotos.roundToInt()),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
+                }
+                RangeSlider(
+                    value = minPhotos..maxPhotos,
+                    onValueChange = { minPhotos = it.start; maxPhotos = it.endInclusive },
+                    enabled = own,
+                    valueRange = 1f..PostRules.INSTAGRAM_MAX_PHOTOS.toFloat(),
+                    steps = PostRules.INSTAGRAM_MAX_PHOTOS - 2,
+                )
+                Text(
+                    stringResource(R.string.event_rules_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    if (own) onSave(posts.roundToInt(), minPhotos.roundToInt(), maxPhotos.roundToInt())
+                    else onSave(null, null, null)
+                },
+            ) { Text(stringResource(R.string.save)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.dialog_cancel)) } },
     )

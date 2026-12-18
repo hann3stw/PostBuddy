@@ -1,5 +1,6 @@
 package app.postbuddy.data.db
 
+import app.postbuddy.posts.PostRulesConfig
 import androidx.room.ColumnInfo
 import androidx.room.Dao
 import androidx.room.Entity
@@ -31,7 +32,20 @@ data class EventEntity(
     @ColumnInfo(name = "plan_signature") val planSignature: String? = null,
     /** Wird bei "Neue Vorschläge" erhöht → andere Auswahl. */
     @ColumnInfo(name = "plan_seed", defaultValue = "0") val planSeed: Int = 0,
-)
+    /** Eigene Werte für dieses Ereignis; null = Standard aus den Post-Regeln. */
+    @ColumnInfo(name = "max_posts") val maxPosts: Int? = null,
+    @ColumnInfo(name = "min_photos") val minPhotos: Int? = null,
+    @ColumnInfo(name = "max_photos") val maxPhotos: Int? = null,
+) {
+    val hasOwnRules: Boolean get() = maxPosts != null || minPhotos != null || maxPhotos != null
+
+    /** Post-Regeln für dieses Ereignis: Standard, überschrieben durch eigene Werte. */
+    fun rules(base: PostRulesConfig): PostRulesConfig = base.copy(
+        maxPosts = maxPosts ?: base.maxPosts,
+        minPhotos = minPhotos ?: base.minPhotos,
+        maxPhotos = maxPhotos ?: base.maxPhotos,
+    ).sanitized()
+}
 
 /** Ereignis mit Kennzahlen für die Liste. */
 data class EventSummary(
@@ -95,6 +109,13 @@ interface EventDao {
 
     @Query("UPDATE events SET name = :name WHERE id = :id")
     suspend fun rename(id: Long, name: String)
+
+    /** Eigene Werte setzen (alle null = Standard); Vorschläge neu bauen lassen. */
+    @Query(
+        "UPDATE events SET max_posts = :maxPosts, min_photos = :minPhotos, max_photos = :maxPhotos, " +
+            "plan_signature = NULL WHERE id = :id",
+    )
+    suspend fun setRules(id: Long, maxPosts: Int?, minPhotos: Int?, maxPhotos: Int?)
 
     @Query("UPDATE events SET plan_signature = :signature WHERE id = :id")
     suspend fun setPlanSignature(id: Long, signature: String?)

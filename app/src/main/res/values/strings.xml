@@ -434,4 +434,12 @@
     <string name="learn_reset">Reset what was learned</string>
     <string name="learn_reset_title">Reset what was learned?</string>
     <string name="learn_reset_body">PostBuddy forgets your past decisions and style examples. Your posts and texts stay.</string>
+    <!-- Event filter and per-event values -->
+    <string name="gallery_all_events">All events</string>
+    <string name="event_rules">Posts for this event</string>
+    <string name="event_rules_own">Own values</string>
+    <string name="event_rules_default">Off: default from the post rules (%1$d posts, %2$d–%3$d photos)</string>
+    <string name="event_rules_summary">%1$d posts · %2$d–%3$d photos per post (default)</string>
+    <string name="event_rules_summary_own">%1$d posts · %2$d–%3$d photos per post (this event only)</string>
+    <string name="event_rules_hint">Applies to this event only. Edited and posted posts stay unchanged.</string>
 </resources>

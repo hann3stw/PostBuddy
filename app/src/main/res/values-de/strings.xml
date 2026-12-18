@@ -432,4 +432,12 @@
     <string name="learn_reset">Gelerntes zurücksetzen</string>
     <string name="learn_reset_title">Gelerntes zurücksetzen?</string>
     <string name="learn_reset_body">PostBuddy vergisst deine bisherigen Entscheidungen und Stil-Beispiele. Deine Posts und Texte bleiben erhalten.</string>
+    <!-- Event-Filter und eigene Werte pro Ereignis -->
+    <string name="gallery_all_events">Alle Events</string>
+    <string name="event_rules">Posts für dieses Event</string>
+    <string name="event_rules_own">Eigene Werte</string>
+    <string name="event_rules_default">Aus: Standard der Post-Regeln (%1$d Posts, %2$d–%3$d Bilder)</string>
+    <string name="event_rules_summary">%1$d Posts · %2$d–%3$d Bilder pro Post (Standard)</string>
+    <string name="event_rules_summary_own">%1$d Posts · %2$d–%3$d Bilder pro Post (nur dieses Event)</string>
+    <string name="event_rules_hint">Gilt nur für dieses Event. Bearbeitete und gepostete Posts bleiben unverändert.</string>
 </resources>

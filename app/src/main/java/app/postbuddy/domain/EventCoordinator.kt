@@ -44,6 +44,12 @@ class EventCoordinator(
         replan()
     }
 
+    /** Eigene Anzahl Posts / Fotos pro Post für ein Ereignis (null = Standard). */
+    suspend fun setEventRules(eventId: Long, maxPosts: Int?, minPhotos: Int?, maxPhotos: Int?) {
+        database.eventDao().setRules(eventId, maxPosts, minPhotos, maxPhotos)
+        replan()
+    }
+
     /** "Neue Vorschläge": andere Auswahl, neue Captions – sofort. */
     suspend fun newSuggestions(eventId: Long) {
         database.eventDao().bumpSeed(eventId)

@@ -17,6 +17,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items as lazyRowItems
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Warning
@@ -53,6 +56,8 @@ fun GalleryScreen(onOpenPhoto: (Long) -> Unit, modifier: Modifier = Modifier) {
     val vm = appViewModel { GalleryViewModel(it) }
     val photos by vm.photos.collectAsStateWithLifecycle()
     val sortByScore by vm.sortByScore.collectAsStateWithLifecycle()
+    val events by vm.events.collectAsStateWithLifecycle()
+    val eventId by vm.eventId.collectAsStateWithLifecycle()
 
     Column(modifier.fillMaxSize()) {
         Text(
@@ -74,6 +79,28 @@ fun GalleryScreen(onOpenPhoto: (Long) -> Unit, modifier: Modifier = Modifier) {
                 onClick = { vm.setSortByScore(true) },
                 label = { Text(stringResource(R.string.gallery_sort_best)) },
             )
+        }
+        // Filter nach Ereignis (Album); erst ab zwei Ereignissen sinnvoll.
+        if (events.size > 1) {
+            LazyRow(
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                item(key = "all") {
+                    FilterChip(
+                        selected = eventId == null,
+                        onClick = { vm.setEvent(null) },
+                        label = { Text(stringResource(R.string.gallery_all_events)) },
+                    )
+                }
+                lazyRowItems(events, key = { it.id }) { e ->
+                    FilterChip(
+                        selected = eventId == e.id,
+                        onClick = { vm.setEvent(e.id) },
+                        label = { Text("${e.name} · ${e.photoCount}", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    )
+                }
+            }
         }
         val list = photos
         when {

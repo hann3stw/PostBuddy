@@ -113,14 +113,16 @@ interface AnalysisDao {
     /**
      * Galerie: pro Serie nur das beste Bild; noch nicht analysierte Fotos
      * erscheinen einzeln. [sortByScore] = beste zuerst, sonst neueste zuerst.
+     * [eventId] = nur Fotos dieses Ereignisses (null = alle).
      */
     @Query(
         "SELECT p.*, $SUMMARY_COLUMNS FROM photos p LEFT JOIN photo_analysis a ON a.photo_id = p.id " +
             "WHERE p.missing = 0 AND (a.photo_id IS NULL OR a.is_group_best = 1) " +
+            "AND (:eventId IS NULL OR p.event_id = :eventId) " +
             "ORDER BY CASE WHEN :sortByScore THEN COALESCE($RANK, -1) END DESC, " +
             "COALESCE(a.captured_at, p.last_modified) DESC",
     )
-    fun observeGallery(sortByScore: Boolean): Flow<List<PhotoWithAnalysis>>
+    fun observeGallery(sortByScore: Boolean, eventId: Long?): Flow<List<PhotoWithAnalysis>>
 
     @Query("SELECT * FROM photos WHERE id = :photoId")
     fun observePhoto(photoId: Long): Flow<PhotoEntity?>

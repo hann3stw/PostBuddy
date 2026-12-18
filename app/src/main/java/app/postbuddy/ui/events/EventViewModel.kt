@@ -36,7 +36,33 @@ data class EventUiState(
     val loaded: Boolean = false,
 )
 
+/** Anzahl Posts und Fotos pro Post: wirksame Werte und Standard aus den Post-Regeln. */
+data class EventRulesUi(
+    val own: Boolean,
+    val maxPosts: Int,
+    val minPhotos: Int,
+    val maxPhotos: Int,
+    val defaultMaxPosts: Int,
+    val defaultMinPhotos: Int,
+    val defaultMaxPhotos: Int,
+)
+
 class EventViewModel(private val container: AppContainer, private val eventId: Long) : ViewModel() {
+
+    val rules: StateFlow<EventRulesUi?> = combine(
+        container.database.eventDao().observe(eventId),
+        container.postRules.rules,
+    ) { event, base ->
+        event?.let {
+            val r = it.rules(base)
+            EventRulesUi(it.hasOwnRules, r.maxPosts, r.minPhotos, r.maxPhotos, base.maxPosts, base.minPhotos, base.maxPhotos)
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Eigene Werte speichern; null = wieder den Standard verwenden. */
+    fun setRules(maxPosts: Int?, minPhotos: Int?, maxPhotos: Int?) = viewModelScope.launch {
+        container.eventCoordinator.setEventRules(eventId, maxPosts, minPhotos, maxPhotos)
+    }
 
     private val refreshTick = MutableStateFlow(0)
     private val postDao get() = container.database.postDao()

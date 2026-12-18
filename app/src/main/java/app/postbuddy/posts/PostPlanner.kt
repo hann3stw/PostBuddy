@@ -80,7 +80,7 @@ class PostPlanner(
         if (signature == event.planSignature) return false
 
         val candidates = pool.map { it.toCandidate(taste) }
-        val planned = PostBuilder.plan(candidates, event.planSeed, rules.current())
+        val planned = PostBuilder.plan(candidates, event.planSeed, event.rules(rules.current()))
         val faces = postDao.faceBoxes(planned.flatMap { it.photoIds }.distinct()).groupBy { it.photoId }
         val rowById = pool.associateBy { it.photoId }
         val now = System.currentTimeMillis()
@@ -241,7 +241,7 @@ class PostPlanner(
         val parts = pool.sortedBy { it.photoId }.joinToString(";") {
             "${it.photoId}:${(it.finalScore * 100).roundToInt()}:${it.hook?.roundToInt() ?: -1}:${if (it.hasMe) 1 else 0}"
         }
-        return "v${PostRules.VERSION}|t${taste.version}|${rules.current().hashCode()}|${event.planSeed}|${event.name}|${parts.hashCode()}|${pool.size}"
+        return "v${PostRules.VERSION}|t${taste.version}|${event.rules(rules.current()).hashCode()}|${event.planSeed}|${event.name}|${parts.hashCode()}|${pool.size}"
     }
 
     private fun PlanRow.toCandidate(taste: TasteModel): PostBuilder.Candidate {
@@ -282,7 +282,8 @@ class PostPlanner(
         }
         val caption = post.chosenCaptionText?.takeIf { post.hasCaptions || post.captionCustom != null }
         val tags = post.hashtags?.split(' ')?.filter { it.isNotBlank() }?.takeIf { post.hasCaptions }
-        return PostCheck.check(checkPhotos, caption, tags, rules.current())
+        val eventRules = eventDao.get(post.eventId)?.rules(rules.current()) ?: rules.current()
+        return PostCheck.check(checkPhotos, caption, tags, eventRules)
     }
 
     /** Automatischer 4:5-Zuschnitt eines Fotos (wie bei den Vorschlägen). */
