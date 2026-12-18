@@ -442,4 +442,8 @@
     <string name="event_rules_summary">%1$d posts · %2$d–%3$d photos per post (default)</string>
     <string name="event_rules_summary_own">%1$d posts · %2$d–%3$d photos per post (this event only)</string>
     <string name="event_rules_hint">Applies to this event only. Edited and posted posts stay unchanged.</string>
+    <!-- Show friends -->
+    <string name="friends_share">Show friends</string>
+    <string name="friends_share_hint">Sends all photos as a numbered collage in post order, with the caption – e.g. via WhatsApp to get opinions.</string>
+    <string name="friends_share_title">Show post to friends</string>
 </resources>

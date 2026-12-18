@@ -181,6 +181,17 @@ nutzt dieselben Fotos in derselben Reihenfolge als Foto-Slideshow (1080×1920, h
 - **Einstellungen → „Was PostBuddy gelernt hat“:** Zähler, meist gewählte Caption-Art,
   Beispiele, getrennte Schalter und „Gelerntes zurücksetzen“.
 
+**Danach ergänzt:**
+
+- **Galerie nach Event filtern:** Ab zwei Events gibt es oben eine Chip-Leiste „Alle Events“ und
+  jedes Event mit Fotoanzahl.
+- **Posts für dieses Event** (Menü ⋮ im Event oder Tipp auf die Zeile unter der Fotoanzahl): eigene
+  Anzahl Posts (1–5) und Bilder pro Post nur für dieses Event, sonst gilt der Standard aus den
+  Post-Regeln (Datenbank v11).
+- **Freunden zeigen:** Schickt alle Bilder eines Posts als nummerierte Collage in Post-Reihenfolge
+  mit der Caption über die normale Teilen-Auswahl (z. B. WhatsApp). Im TikTok-Tab mit den
+  9:16-Ausschnitten sowie Titel und Beschreibung.
+
 ## Selbst bauen
 
 ```bash

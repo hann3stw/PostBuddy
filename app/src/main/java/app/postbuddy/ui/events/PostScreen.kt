@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -137,6 +138,24 @@ fun PostScreen(postId: Long, onBack: () -> Unit, onEdit: (tiktok: Boolean) -> Un
         }
     }
 
+    val chooserTitle = stringResource(R.string.friends_share_title)
+    val shareFriends = {
+        val tiktok = state.platform == Platform.TIKTOK
+        vm.exportCollage(tiktok) { uri ->
+            val p = state.post
+            val text = if (tiktok) {
+                listOf(p?.tiktokTitle.orEmpty(), p?.tiktokDescription.orEmpty()).filter { it.isNotBlank() }.joinToString("\n\n")
+            } else {
+                p?.chosenCaptionText.orEmpty()
+            }
+            try {
+                context.startActivity(PostExporter.friendsShareIntent(uri, text, chooserTitle))
+            } catch (_: ActivityNotFoundException) {
+                Toast.makeText(context, R.string.post_share_no_app, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     val tiktokMarkedText = stringResource(R.string.tiktok_marked_posted)
     val markTikTokPosted = {
         vm.setTikTokPosted(true)
@@ -240,6 +259,7 @@ fun PostScreen(postId: Long, onBack: () -> Unit, onEdit: (tiktok: Boolean) -> Un
                         onMarkPosted = { markTikTokPosted() },
                         onUnmark = { vm.setTikTokPosted(false) },
                     )
+                    FriendsButton(enabled = !state.exporting, onClick = { shareFriends() })
                     if (post.status == PostStatus.SUGGESTED) {
                         OutlinedButton(onClick = { onEdit(true) }, modifier = Modifier.fillMaxWidth()) {
                             Icon(Icons.Filled.Edit, null, Modifier.size(18.dp))
@@ -328,6 +348,7 @@ fun PostScreen(postId: Long, onBack: () -> Unit, onEdit: (tiktok: Boolean) -> Un
                     onShare = { share() },
                     onMarkPosted = { markPosted() },
                 )
+                FriendsButton(enabled = !state.exporting, onClick = { shareFriends() })
                 if (post.status == PostStatus.SUGGESTED) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         OutlinedButton(onClick = { onEdit(false) }, modifier = Modifier.weight(1f)) {
@@ -469,6 +490,23 @@ private fun MusicTip(post: PostEntity) {
                 )
             }
         }
+    }
+}
+
+/** Collage an Freunde schicken, um ihre Meinung zu hören. */
+@Composable
+private fun FriendsButton(enabled: Boolean, onClick: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        OutlinedButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Filled.Person, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.friends_share))
+        }
+        Text(
+            stringResource(R.string.friends_share_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

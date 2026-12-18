@@ -57,6 +57,59 @@ class PostExporter(private val context: Context) {
             }
         }
 
+    /**
+     * Ein Bild mit allen Fotos des Posts als nummeriertes Raster (zum
+     * Freunden zeigen). [tiktokFrames] = null → Instagram-Ausschnitte (4:5),
+     * sonst die 9:16-Ausschnitte in Post-Reihenfolge.
+     */
+    suspend fun exportCollage(postId: Long, photos: List<PostPhotoWithPhoto>, tiktokFrames: List<SmartCrop.Rect>?): Uri =
+        withContext(Dispatchers.IO) {
+            cleanUp()
+            val sorted = photos.sortedBy { it.position }
+            val aspect = if (tiktokFrames == null) PostRules.ASPECT else TikTokFrame.ASPECT
+            val layout = CollageLayout.layout(sorted.size, aspect)
+            val out = Bitmap.createBitmap(layout.width, layout.height, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(out)
+            canvas.drawColor(COLLAGE_BACKGROUND)
+            val paint = Paint(Paint.FILTER_BITMAP_FLAG)
+            sorted.forEachIndexed { i, item ->
+                val t = layout.tiles[i]
+                val tile = if (tiktokFrames == null) {
+                    render(item, SmartCrop.Rect(item.cropLeft, item.cropTop, item.cropRight, item.cropBottom), t.width, t.height)
+                } else {
+                    val frame = tiktokFrames.getOrElse(i) { FULL }
+                    if (TikTokFrame.needsBackdrop(frame)) {
+                        scaleTo(renderOnBackdrop(item, frame), t.width, t.height)
+                    } else {
+                        render(item, frame, t.width, t.height)
+                    }
+                }
+                canvas.drawBitmap(tile, null, Rect(t.left, t.top, t.left + t.width, t.top + t.height), paint)
+                tile.recycle()
+                drawNumber(canvas, i + 1, t)
+            }
+            val name = if (tiktokFrames == null) "postbuddy_collage_$postId.jpg" else "postbuddy_collage_tiktok_$postId.jpg"
+            save(out, name)
+        }
+
+    /** Nummer oben links: weißer Kreis mit dunkler Zahl. */
+    private fun drawNumber(canvas: Canvas, number: Int, t: CollageLayout.Tile) {
+        val r = (t.width * 0.09f).coerceIn(20f, 44f)
+        val cx = t.left + r * 0.5f + r
+        val cy = t.top + r * 0.5f + r
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
+        val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(90, 0, 0, 0) }
+        canvas.drawCircle(cx, cy + r * 0.08f, r * 1.04f, shadow)
+        canvas.drawCircle(cx, cy, r, fill)
+        val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(20, 20, 20)
+            textSize = r * (if (number >= 10) 0.95f else 1.15f)
+            textAlign = Paint.Align.CENTER
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        }
+        canvas.drawText(number.toString(), cx, cy - (text.descent() + text.ascent()) / 2, text)
+    }
+
     /** Alte Exporte aufräumen (Instagram/TikTok haben sie längst gelesen). */
     private fun cleanUp() {
         dir.listFiles()?.forEach { if (System.currentTimeMillis() - it.lastModified() > CACHE_MAX_AGE_MS) it.delete() }
@@ -196,6 +249,7 @@ class PostExporter(private val context: Context) {
         private const val BLUR_RADIUS = 6
         /** Abdunkeln des Hintergrunds (0..255). */
         private const val BACKDROP_DIM = 70
+        private val COLLAGE_BACKGROUND = Color.rgb(18, 18, 18)
 
         fun isInstagramInstalled(context: Context): Boolean = isInstalled(context, INSTAGRAM_PACKAGE)
 
@@ -231,6 +285,10 @@ class PostExporter(private val context: Context) {
                 clipData = ClipData.newRawUri(null, uris.first()).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
+
+        /** Collage samt Text an Freunde: normale Teilen-Auswahl (WhatsApp, Signal …). */
+        fun friendsShareIntent(uri: Uri, text: String, title: String): Intent =
+            Intent.createChooser(sendIntent(listOf(uri), text.takeIf { it.isNotBlank() }), title)
 
         /**
          * Teilt die Bilder direkt an Instagram (Feed/Karussell); ohne Instagram

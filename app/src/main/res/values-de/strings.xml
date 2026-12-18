@@ -440,4 +440,8 @@
     <string name="event_rules_summary">%1$d Posts · %2$d–%3$d Bilder pro Post (Standard)</string>
     <string name="event_rules_summary_own">%1$d Posts · %2$d–%3$d Bilder pro Post (nur dieses Event)</string>
     <string name="event_rules_hint">Gilt nur für dieses Event. Bearbeitete und gepostete Posts bleiben unverändert.</string>
+    <!-- Freunden zeigen -->
+    <string name="friends_share">Freunden zeigen</string>
+    <string name="friends_share_hint">Schickt alle Bilder als nummerierte Collage in der Post-Reihenfolge, mit der Caption – z. B. per WhatsApp, um Meinungen einzuholen.</string>
+    <string name="friends_share_title">Post Freunden zeigen</string>
 </resources>

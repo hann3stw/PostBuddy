@@ -142,6 +142,19 @@ class PostViewModel(private val container: AppContainer, private val postId: Lon
 
     fun setPosted(posted: Boolean) = viewModelScope.launch { container.eventCoordinator.setPosted(postId, posted) }
 
+    /** Collage aller Bilder (Instagram- oder TikTok-Ausschnitte) zum Freunden zeigen. */
+    fun exportCollage(tiktok: Boolean, onReady: (Uri) -> Unit) = viewModelScope.launch {
+        if (busy.value.first) return@launch
+        busy.value = true to false
+        val result = runCatching {
+            val photos = postDao.photosOf(postId)
+            val frames = if (tiktok) container.postPlanner.tiktokFrames(photos) else null
+            container.postExporter.exportCollage(postId, photos, frames)
+        }
+        busy.update { false to result.isFailure }
+        result.getOrNull()?.let(onReady)
+    }
+
     /** Bilder in 1080×1350 exportieren; [onReady] bekommt die URIs zum Teilen. */
     fun export(onReady: (List<Uri>) -> Unit) = viewModelScope.launch {
         if (busy.value.first) return@launch
