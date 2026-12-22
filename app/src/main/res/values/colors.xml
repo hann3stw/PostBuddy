@@ -4,4 +4,5 @@
     <color name="pb_icon_background">#FF141416</color>
     <color name="pb_icon_foreground">#FFE8E3DA</color>
     <color name="pb_icon_accent">#FFD9A55B</color>
+    <color name="pb_icon_muted">#FF6E6A63</color>
 </resources>
