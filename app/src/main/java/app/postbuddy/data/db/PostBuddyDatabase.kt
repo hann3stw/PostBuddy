@@ -22,13 +22,14 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  *  4 – Etappe 3: KI-Urteil (photo_ai), Gesamtwert (final_score)
  *  5 – "Das bin ich": Gesichter (photo_face), has_me
  *  6 – Etappe 4: Ereignisse (events, photos.event_id), Post-Vorschläge (posts, post_photos)
+ * 12 – Ort und Uhrzeit (photo_meta), Motive für den Zuschnitt, Bildnotizen, vorläufige Vorschläge
  */
 @Database(
     entities = [
         PhotoEntity::class, PhotoAnalysisEntity::class, app.postbuddy.learning.PhotoFeedbackEntity::class, PhotoAiEntity::class, PhotoFaceEntity::class,
-        EventEntity::class, PostEntity::class, PostPhotoEntity::class,
+        EventEntity::class, PostEntity::class, PostPhotoEntity::class, PhotoMetaEntity::class,
     ],
-    version = 11,
+    version = 12,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -41,6 +42,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AutoMigration(from = 8, to = 9),
         AutoMigration(from = 9, to = 10),
         AutoMigration(from = 10, to = 11),
+        AutoMigration(from = 11, to = 12),
     ],
 )
 abstract class PostBuddyDatabase : RoomDatabase() {
@@ -48,6 +50,7 @@ abstract class PostBuddyDatabase : RoomDatabase() {
     abstract fun analysisDao(): AnalysisDao
     abstract fun eventDao(): EventDao
     abstract fun postDao(): PostDao
+    abstract fun photoMetaDao(): PhotoMetaDao
     abstract fun feedbackDao(): app.postbuddy.learning.FeedbackDao
 
     /** Bisherige Fotos: Gesamtwert = technischer Score, bis die KI sie bewertet hat. */

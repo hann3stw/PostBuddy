@@ -58,6 +58,7 @@ fun SettingsScreen(onOpenMe: () -> Unit, onOpenRules: () -> Unit, modifier: Modi
     val hasLegacy by vm.hasLegacyFolder.collectAsStateWithLifecycle()
     val rules by vm.rules.collectAsStateWithLifecycle()
     val learning by vm.learning.collectAsStateWithLifecycle()
+    val placeCounts by vm.placeCounts.collectAsStateWithLifecycle()
     val s = settings ?: return
 
     Column(
@@ -167,6 +168,29 @@ fun SettingsScreen(onOpenMe: () -> Unit, onOpenRules: () -> Unit, modifier: Modi
         SectionLabel(stringResource(R.string.settings_section_ai), Modifier.padding(top = 8.dp))
         ModelCard(full = true)
 
+        // --- Aufnahmeort ------------------------------------------------------
+        SectionLabel(stringResource(R.string.settings_section_place), Modifier.padding(top = 8.dp))
+        PbCard {
+            SwitchRow(
+                title = stringResource(R.string.settings_use_place),
+                description = stringResource(R.string.settings_use_place_desc),
+                checked = s.usePlace,
+                onCheckedChange = vm::setUsePlace,
+            )
+            placeCounts?.takeIf { it.read > 0 }?.let { c ->
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    if (c.withPlace > 0) {
+                        stringResource(R.string.settings_place_counts, c.withPlace, c.read)
+                    } else {
+                        stringResource(R.string.settings_place_none, c.read)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.secondary,
+                )
+            }
+        }
+
         // --- Das bin ich ------------------------------------------------------
         SectionLabel(stringResource(R.string.settings_section_me), Modifier.padding(top = 8.dp))
         MeCard(full = true, onOpen = onOpenMe)
@@ -210,6 +234,12 @@ fun SettingsScreen(onOpenMe: () -> Unit, onOpenRules: () -> Unit, modifier: Modi
             Text(
                 stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
                 style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                stringResource(R.string.settings_geonames),
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }

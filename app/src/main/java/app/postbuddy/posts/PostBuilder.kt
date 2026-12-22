@@ -16,7 +16,8 @@ import kotlin.random.Random
  * 3. **Innerhalb eines Posts** (Post-Regeln): keine fast gleichen Bilder,
  *    einheitliche Farbstimmung, Abwechslung.
  * 4. **Reihenfolge:** stärkster Hook zuerst, zweitstärkster (aber anderer)
- *    Hook als Bild 2, ruhiger Abschluss am Ende, dazwischen Abwechslung.
+ *    Hook als Bild 2, ruhiger Abschluss am Ende, dazwischen in der
+ *    Reihenfolge der Aufnahme (der Abend kommt nicht vor dem Mittag).
  */
 object PostBuilder {
 
@@ -28,11 +29,12 @@ object PostBuilder {
         val hook: Float,
         /** Ästhetik 0..1 (KI), ohne KI-Urteil = [score]. */
         val aesthetic: Float,
-        val hasFaces: Boolean,
         /** L2-normalisiertes Bild-Embedding. */
         val embedding: FloatArray,
         /** Farbstimmung: mittleres R, G, B (0..1) und Sättigung (0..1). */
         val color: FloatArray,
+        /** Aufnahmezeit (epoch millis) für die Reihenfolge. */
+        val capturedAt: Long = 0L,
     )
 
     data class PlannedPost(val slot: Int, val variant: Int, val photoIds: List<Long>)
@@ -47,17 +49,32 @@ object PostBuilder {
     /** Weitere Bilder nur, solange sie mindestens so viel beitragen. */
     private const val MIN_GAIN = 0.4f
 
-    fun plan(candidates: List<Candidate>, seed: Int = 0, rules: PostRulesConfig = PostRulesConfig()): List<PlannedPost> {
+    /**
+     * @param exactPosts null = Anzahl nach Menge der guten Fotos (höchstens
+     *   maxPosts). Sonst genau so viele Posts, solange die Fotos für die
+     *   Mindestzahl pro Post reichen – dann eben mit weniger Bildern pro Post.
+     */
+    fun plan(
+        candidates: List<Candidate>,
+        seed: Int = 0,
+        rules: PostRulesConfig = PostRulesConfig(),
+        exactPosts: Int? = null,
+    ): List<PlannedPost> {
         if (candidates.isEmpty()) return emptyList()
         val r = rules.sanitized()
         val all = if (seed == 0) candidates else perturb(candidates, seed)
         var good = all.filter { it.score >= r.minScore }
-        if (good.size < r.minPhotos) good = all.sortedByDescending { it.score }.take(r.minPhotos)
 
         // Ein Post pro angefangene (maxPhotos + 1) Fotos: 7 Bilder → bis 8 Fotos ein Post,
         // bis 16 zwei, darüber drei – höchstens maxPosts.
-        val n = good.size
-        val postCount = ((n + r.maxPhotos) / (r.maxPhotos + 1)).coerceIn(1, r.maxPosts)
+        val postCount = if (exactPosts == null) {
+            ((good.size + r.maxPhotos) / (r.maxPhotos + 1)).coerceIn(1, r.maxPosts)
+        } else {
+            exactPosts.coerceAtMost(all.size / r.minPhotos).coerceAtLeast(1)
+        }
+        // Zu wenige Fotos über dem Mindestwert → die nächstbesten dazunehmen.
+        val needed = if (exactPosts == null) r.minPhotos else postCount * r.minPhotos
+        if (good.size < needed) good = all.sortedByDescending { it.score }.take(needed)
 
         // --- Hauptvorschläge: nacheinander, ohne gemeinsame Fotos -------------
         val mains = ArrayList<List<Candidate>>()
@@ -65,7 +82,9 @@ object PostBuilder {
         for (slot in 0 until postCount) {
             if (remaining.isEmpty()) break
             val reserve = r.minPhotos * (postCount - slot - 1)
-            val maxSize = minOf(r.maxPhotos, remaining.size - reserve).coerceAtLeast(1)
+            // Bei fester Anzahl gleichmäßig verteilen, sonst wären die ersten Posts voll und die letzten knapp.
+            val fairShare = if (exactPosts == null) r.maxPhotos else ceilDiv(remaining.size, postCount - slot)
+            val maxSize = minOf(r.maxPhotos, fairShare, remaining.size - reserve).coerceAtLeast(1)
             val post = build(remaining, maxSize, themed = slot > 0, avoidSeeds = emptySet(), reused = emptySet(), rules = r)
             if (post.isEmpty()) break
             mains += post
@@ -151,8 +170,8 @@ object PostBuilder {
     /**
      * Erzählreihenfolge: Bild 1 = stärkster Hook, Bild 2 = zweitstärkster
      * Hook, der anders aussieht, letztes Bild = ruhiger Abschluss (schön,
-     * aber wenig Hook), dazwischen abwechselnd mit/ohne Menschen und nie zwei
-     * sehr ähnliche Bilder nebeneinander.
+     * aber wenig Hook). Dazwischen nach Aufnahmezeit; nur zwei sehr ähnliche
+     * Bilder nebeneinander werden getrennt.
      */
     fun order(photos: List<Candidate>, rules: PostRulesConfig = PostRulesConfig()): List<Candidate> {
         if (photos.size <= 1) return photos
@@ -170,11 +189,10 @@ object PostBuilder {
         val last = if (rules.calmEnding && rest.size >= 2) rest.maxBy { it.aesthetic - 0.5f * it.hook }.also { rest -= it } else null
 
         val middle = ArrayList<Candidate>()
+        rest.sortBy { it.capturedAt }
         var prev = second
         while (rest.isNotEmpty()) {
-            val next = rest.maxBy { c ->
-                c.score - 0.5f * cosine(c.embedding, prev.embedding) + if (c.hasFaces != prev.hasFaces) 0.1f else 0f
-            }
+            val next = rest.firstOrNull { cosine(it.embedding, prev.embedding) < REDUNDANT_SIM } ?: rest.first()
             middle += next
             rest -= next
             prev = next
@@ -192,6 +210,8 @@ object PostBuilder {
             )
         }
     }
+
+    private fun ceilDiv(a: Int, b: Int) = (a + b - 1) / b
 
     fun cosine(a: FloatArray, b: FloatArray): Float {
         if (a.size != b.size) return 0f

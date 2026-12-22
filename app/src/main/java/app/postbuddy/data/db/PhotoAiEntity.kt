@@ -41,10 +41,13 @@ data class PhotoAiEntity(
     val hook: Float = 0f,
     @ColumnInfo(name = "flaws_intentional") val flawsIntentional: Boolean = false,
     val subject: String = "",
+    /** Sachliche Notizen zum Bild (wer tut was, wo, was fällt auf) – Grundlage der Post-Texte. */
+    @ColumnInfo(defaultValue = "") val details: String = "",
     /** Komma-getrennt. */
     val tags: String = "",
+    /** Nur in Bewertungen bis Prompt-Version 1 (heute [details]; Captions entstehen pro Post). */
     val caption: String = "",
-    /** Leerzeichen-getrennt, ohne #. */
+    /** Leerzeichen-getrennt, ohne #. Nur in Bewertungen bis Prompt-Version 1. */
     val hashtags: String = "",
     val reason: String = "",
     /** Sprachcode der Texte ("de"/"en"). */
@@ -65,4 +68,7 @@ data class AiCandidateRow(
     val done: Boolean,
     /** Mit aktueller Prompt-Version erfolgreich bewertet. */
     val rated: Boolean,
+    @ColumnInfo(name = "event_id") val eventId: Long?,
+    @ColumnInfo(name = "event_opened_at") val eventOpenedAt: Long,
+    @ColumnInfo(name = "event_created_at") val eventCreatedAt: Long,
 )

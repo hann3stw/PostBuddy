@@ -21,5 +21,5 @@ object PostRules {
     const val SIMILAR = 0.75f
 
     /** Bei Änderungen an der Planung erhöhen → Vorschläge werden neu gebaut. */
-    const val VERSION = 2
+    const val VERSION = 3
 }

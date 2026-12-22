@@ -10,8 +10,8 @@ class AiPromptTest {
     private val complete = """
         {"aesthetic": 8, "composition": 7, "light": 9, "moment": 6, "hook": 8,
          "flaws_intentional": false, "subject": "Frau vor Seeufer bei Sonnenuntergang",
-         "tags": ["See", "sonnenuntergang", "porträt"], "caption": "Goldene Stunde am See ✨",
-         "hashtags": ["#goldenhour", "seeliebe", "Sonnenuntergang", "goldenhour"],
+         "details": "Eine Frau steht barfuß am Steg und lacht, die Sonne steht tief.",
+         "tags": ["See", "sonnenuntergang", "porträt"],
          "reason": "Warmes Licht und klare Bildaufteilung."}
     """.trimIndent()
 
@@ -22,9 +22,7 @@ class AiPromptTest {
         assertEquals(6f, o.moment)
         assertFalse(o.flawsIntentional)
         assertEquals(listOf("see", "sonnenuntergang", "porträt"), o.tags)
-        assertEquals("Goldene Stunde am See ✨", o.caption)
-        // # entfernt, Dubletten (ohne Groß/klein) entfernt
-        assertEquals(listOf("goldenhour", "seeliebe", "Sonnenuntergang"), o.hashtags)
+        assertEquals("Eine Frau steht barfuß am Steg und lacht, die Sonne steht tief.", o.details)
     }
 
     @Test
@@ -37,7 +35,7 @@ class AiPromptTest {
     fun `Noten werden begrenzt und als Text akzeptiert`() {
         val o = AiPrompt.parse(
             """{"aesthetic": "7/10", "composition": 12, "light": 0, "moment": "6,5", "hook": 3,
-               "flaws_intentional": "true", "subject": "x", "tags": "a, b", "caption": "", "hashtags": "x y", "reason": ""}""",
+               "flaws_intentional": "true", "subject": "x", "tags": "a, b", "reason": ""}""",
         )
         assertEquals(7f, o.aesthetic)
         assertEquals(10f, o.composition)
@@ -45,7 +43,6 @@ class AiPromptTest {
         assertEquals(6.5f, o.moment)
         assertTrue(o.flawsIntentional)
         assertEquals(listOf("a", "b"), o.tags)
-        assertEquals(listOf("x", "y"), o.hashtags)
     }
 
     @Test
@@ -53,7 +50,7 @@ class AiPromptTest {
         val o = AiPrompt.parse("""{"aesthetic": 8, "composition": 6, "light": 7}""")
         assertEquals(7f, o.moment)
         assertEquals(7f, o.hook)
-        assertEquals("", o.caption)
+        assertEquals("", o.details)
     }
 
     @Test(expected = AiParseException::class)
@@ -63,7 +60,15 @@ class AiPromptTest {
 
     @Test(expected = AiParseException::class)
     fun `Antwort ohne Noten ist ein Fehler`() {
-        AiPrompt.parse("""{"caption": "hallo"}""")
+        AiPrompt.parse("""{"subject": "hallo"}""")
+    }
+
+    @Test
+    fun `Prompt und Schema verlangen dieselben Felder`() {
+        val fields = Regex("^\"(\\w+)\":", RegexOption.MULTILINE).findAll(AiPrompt.user(CaptionLanguage.DE)).map { it.groupValues[1] }.toList()
+        val schema = com.google.gson.JsonParser.parseString(AiPrompt.SCHEMA).asJsonObject
+        assertEquals(fields, schema.getAsJsonArray("required").map { it.asString })
+        assertEquals(fields.toSet(), schema.getAsJsonObject("properties").keySet())
     }
 
     @Test

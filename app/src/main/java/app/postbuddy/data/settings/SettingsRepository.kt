@@ -61,6 +61,8 @@ data class AppSettings(
     val learnCaptions: Boolean = true,
     /** "Gelerntes zurücksetzen": nur Entscheidungen danach zählen (epoch millis). */
     val learnSince: Long = 0L,
+    /** Aufnahmeort (aus den Fotos) in Captions und Hashtags verwenden. */
+    val usePlace: Boolean = true,
 ) {
     /** Dein Gesichts-Embedding, oder null. */
     fun meVector(): FloatArray? = meEmbedding?.let {
@@ -105,6 +107,7 @@ class SettingsRepository(private val context: Context) {
         val LEARN_PHOTOS = booleanPreferencesKey("learn_photos")
         val LEARN_CAPTIONS = booleanPreferencesKey("learn_captions")
         val LEARN_SINCE = longPreferencesKey("learn_since")
+        val USE_PLACE = booleanPreferencesKey("use_place")
         val AI_FAILURE_RETRY = intPreferencesKey("ai_failure_retry")
     }
 
@@ -124,6 +127,7 @@ class SettingsRepository(private val context: Context) {
             learnPhotos = p[Keys.LEARN_PHOTOS] ?: true,
             learnCaptions = p[Keys.LEARN_CAPTIONS] ?: true,
             learnSince = p[Keys.LEARN_SINCE] ?: 0L,
+            usePlace = p[Keys.USE_PLACE] ?: true,
         )
     }
 
@@ -153,6 +157,8 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setAiEnabled(value: Boolean) =
         context.settingsDataStore.edit { it[Keys.AI_ENABLED] = value }
+
+    suspend fun setUsePlace(value: Boolean) = context.settingsDataStore.edit { it[Keys.USE_PLACE] = value }
 
     suspend fun setLearnPhotos(value: Boolean) = context.settingsDataStore.edit { it[Keys.LEARN_PHOTOS] = value }
 

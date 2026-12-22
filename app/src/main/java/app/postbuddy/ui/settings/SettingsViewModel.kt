@@ -3,6 +3,7 @@ package app.postbuddy.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.postbuddy.AppContainer
+import app.postbuddy.data.db.PlaceCounts
 import app.postbuddy.data.db.AnalysisCounts
 import app.postbuddy.data.settings.AppSettings
 import app.postbuddy.learning.CaptionStyle
@@ -44,6 +45,13 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         }
         .map<LearningUi, LearningUi?> { it }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Wie viele Fotos einen Ort enthalten (null = lädt noch). */
+    val placeCounts: StateFlow<PlaceCounts?> = container.database.photoMetaDao().observeCounts()
+        .map<PlaceCounts, PlaceCounts?> { it }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun setUsePlace(value: Boolean) = viewModelScope.launch { container.settingsRepository.setUsePlace(value) }
 
     fun setLearnPhotos(value: Boolean) = viewModelScope.launch {
         container.settingsRepository.setLearnPhotos(value)

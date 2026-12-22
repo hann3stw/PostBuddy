@@ -41,6 +41,7 @@ app/src/main/java/app/postbuddy/
 │   ├── folder/      Ordnerzugriff per Storage Access Framework (nur lesend) und Scan
 │   └── settings/    DataStore-Einstellungen
 ├── domain/          Abläufe über mehrere Repositories (z. B. Ereignis-Ordner gewählt → Scan)
+├── place/           Aufnahmezeit und Ort aus den Fotos, Ortssuche ohne Internet
 ├── posts/           Post-Regeln, Zusammenstellung, Zuschnitt, Post-Texte, Export
 ├── work/            Hintergrund-Jobs: Medien-Trigger, Scan, Bildanalyse, Modell-Download
 └── ui/              Compose-Screens (Vorschläge, Galerie, Detail, Einstellungen) und Theme
@@ -76,15 +77,15 @@ eine ausgewählte `.litertlm`-Datei.
 
 - **Was das Modell liefert:** Noten von 1 bis 10 für Ästhetik, Komposition, Licht, Moment und Hook
   (stoppt das Bild beim Scrollen?), außerdem ob technische Mängel gewollt wirken, eine kurze
-  Beschreibung, eine Caption, Hashtags und englische Schlagwörter. Die Ausgabe ist per JSON-Schema
-  erzwungen.
+  Beschreibung, sachliche Notizen (wer tut was, Umgebung, Details – Grundlage der Post-Texte) und
+  englische Schlagwörter. Die Ausgabe ist per JSON-Schema erzwungen.
 - **Welche Fotos bewertet werden:** jedes Einzelfoto, auch technisch schwache, und aus jeder Serie
   das technisch beste (mit „Das bin ich“-Bonus). So fällt kein ästhetisch starkes Foto vorher heraus;
   bewertete Bilder gehen bei der Wahl des besten Serienbilds vor.
 - **Gesamtwert:** 70 % KI-Urteil und 30 % Technik. Wirken die Mängel gewollt (Bewegungsunschärfe,
   Silhouette), zählt die Technik nur noch 10 %. Nach dem Gesamtwert sortieren Galerie und Serien.
   Der Hook geht nicht in den Gesamtwert ein; er bestimmt ab Etappe 4 das erste Bild eines Posts.
-- **Hashtags:** 3 bis 5 pro Bild.
+- **Reihenfolge:** ein Ereignis nach dem anderen, das zuletzt geöffnete zuerst.
 - **Absicherung:** Stürzt die GPU ab, merkt die App das beim nächsten Start und rechnet nur noch
   auf der CPU. In den Einstellungen lässt sich das zurücksetzen.
 
@@ -100,10 +101,12 @@ verlassen nie das Gerät.
 
 **Ereignisse und Posts (Etappe 4a):** Für jedes Ereignis legst du einen Ordner mit allen Fotos an
 und fügst ihn auf der Startseite hinzu („Neues Ereignis“). Alle Fotos eines Ereignisses werden
-analysiert (kein Zeitraum). Ist ein Ereignis fertig analysiert, baut `PostBuilder` daraus die Posts:
+analysiert (kein Zeitraum). Sobald ein Ereignis technisch geprüft ist, baut `PostBuilder` vorläufige
+Vorschläge ohne Texte; hat die KI alle seine Fotos bewertet, folgen die endgültigen mit Texten:
 
 - **Wie viele Posts:** aus den Serienbesten mit Gesamtwert ≥ 4,5 (sonst die besten 3); bis 8 Fotos
-  ein Post, bis 14 zwei, darüber drei. Kein Foto steht in zwei Posts. Post 1 sind die Highlights,
+  ein Post, bis 16 zwei, darüber drei. Eine eigene Anzahl fürs Ereignis gilt dagegen genau, solange
+  die Fotos für die Mindestzahl pro Post reichen (dann mit weniger Bildern pro Post). Kein Foto steht in zwei Posts. Post 1 sind die Highlights,
   weitere Posts bauen sich um ein eigenes starkes Startbild und bevorzugen dazu ähnliche Motive.
 - **Auswahl im Post (3–7 Bilder):** Startbild = starker Hook, der farblich zum Ereignis passt. Dann
   kommt jeweils das Foto mit dem größten Beitrag dazu: Gesamtwert, minus Strafe für fast gleiche
@@ -111,11 +114,14 @@ analysiert (kein Zeitraum). Ist ein Ereignis fertig analysiert, baut `PostBuilde
   sie genug beitragen.
 - **Alternativen:** zu jedem Post bis zu zwei Versionen mit anderem Startbild und teils anderen Fotos.
 - **Reihenfolge:** stärkster Hook zuerst, als Bild 2 der zweitstärkste Hook, der anders aussieht, am
-  Ende ein ruhiger Abschluss (schön, wenig Hook), dazwischen abwechselnd mit und ohne Menschen.
+  Ende ein ruhiger Abschluss (schön, wenig Hook), dazwischen nach Aufnahmezeit.
 - **Zuschnitt 4:5 (1080 × 1350):** größtmöglicher Ausschnitt ohne Zoom (`SmartCrop`). Gesichter
-  bleiben vollständig im Bild, ohne Gesichter wird mittig geschnitten.
-- **Texte:** Das Sprachmodell bekommt die Beschreibungen der Bilder (nicht die Bilder selbst) und den
-  Ereignisnamen und schreibt drei Captions (kurz, erzählend, witzig), 3–5 gezielte Hashtags ohne
+  bleiben vollständig im Bild. Ohne Gesichter zählt das erkannte Motiv (Tiere, Essen, Fahrzeuge,
+  Personen von hinten; EfficientDet-Lite0). Gebäude und Landschaften erkennt das Modell nicht, dort
+  wird mittig geschnitten. Auf 500 COCO-Bildern lag das Hauptmotiv ohne Person beim 4:5-Zuschnitt von
+  Querformaten in 71 % statt 29 % der Fälle ganz im Bild.
+- **Texte:** Das Sprachmodell bekommt die Notizen zu den Bildern (nicht die Bilder selbst), Datum,
+  Tageszeit, Ort und den Ereignisnamen und schreibt drei Captions (kurz, erzählend, witzig), 3–5 gezielte Hashtags ohne
   Riesen-Tags und eine Musik-Stimmung. Regeln: erste Zeile trägt allein, höchstens eine lockere
   Frage, keine Engagement-Floskeln.
 - **Teilen:** Die Bilder werden als JPEG exportiert und per `ACTION_SEND_MULTIPLE` direkt an
@@ -191,6 +197,14 @@ nutzt dieselben Fotos in derselben Reihenfolge als Foto-Slideshow (1080×1920, h
 - **Freunden zeigen:** Schickt alle Bilder eines Posts als nummerierte Collage in Post-Reihenfolge
   mit der Caption über die normale Teilen-Auswahl (z. B. WhatsApp). Im TikTok-Tab mit den
   9:16-Ausschnitten sowie Titel und Beschreibung.
+
+**Aufnahmeort und -zeit** (`place/`, Datenbank v12, Tabelle `photo_meta`): PostBuddy liest GPS-Daten und
+Uhrzeit aus den EXIF-Daten und bestimmt den Ortsnamen ohne Internet mit einer Ortsliste in der APK
+(235 000 Orte ab 500 Einwohnern, 4 MB, [GeoNames](https://www.geonames.org), CC BY 4.0; erzeugt mit
+`tools/build_places.py`). Liegt ein Foto in einer Stadt, zählt die Stadt statt des Stadtteils; außerhalb
+heißt es „bei …“. In den Einstellungen steht, bei wie vielen Fotos ein Ort gefunden wurde, und der Ort
+lässt sich für die Texte abschalten. Exportierte Bilder werden neu gespeichert und enthalten keine
+Standortdaten.
 
 ## Selbst bauen
 

@@ -44,6 +44,9 @@ class EventCoordinator(
         replan()
     }
 
+    /** Ereignis geöffnet → seine Fotos kommen in der Analyse zuerst dran (auch in einem laufenden Job). */
+    suspend fun onEventOpened(eventId: Long) = database.eventDao().setOpened(eventId, System.currentTimeMillis())
+
     /** Eigene Anzahl Posts / Fotos pro Post für ein Ereignis (null = Standard). */
     suspend fun setEventRules(eventId: Long, maxPosts: Int?, minPhotos: Int?, maxPhotos: Int?) {
         database.eventDao().setRules(eventId, maxPosts, minPhotos, maxPhotos)

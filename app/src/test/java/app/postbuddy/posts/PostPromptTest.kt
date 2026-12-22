@@ -34,6 +34,26 @@ class PostPromptTest {
     }
 
     @Test
+    fun `prompt contains time and place only when known`() {
+        val photos = listOf(PostPhotoInfo("Steg", emptyList(), "Zwei Kinder springen ins Wasser.", "evening"))
+        val p = PostPrompt.user("Urlaub", photos, CaptionLanguage.DE, moment = "When: Saturday, 15 August 2026\nWhere: Lissabon, Portugal")
+        assertTrue(p.contains("\n1. Steg [evening] – Zwei Kinder springen ins Wasser.\n\nWhen: Saturday"))
+        assertTrue(p.contains("\nWhere: Lissabon, Portugal\n"))
+        assertTrue("Einrückung entfernt", p.lines().none { it.startsWith(" ") })
+        val without = PostPrompt.user("Urlaub", photos, CaptionLanguage.DE)
+        assertTrue(!without.contains("When:") && !without.contains("photo files"))
+    }
+
+    @Test
+    fun `notes of long posts are shortened`() {
+        val note = "Ein sehr ausführlicher Satz über das Bild. ".repeat(10)
+        val list = PostPrompt.photoList((1..20).map { PostPhotoInfo("Motiv $it", listOf("tag"), note) })
+        assertTrue(list.length < 20 * 130)
+        assertTrue(list.lines().all { it.endsWith("…") })
+        assertTrue(!list.contains("(tag)"))
+    }
+
+    @Test
     fun `prompt lists photos in order and names language`() {
         val p = PostPrompt.user(
             "Lisas Geburtstag",

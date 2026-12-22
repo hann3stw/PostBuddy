@@ -68,6 +68,21 @@ class AiCandidatesTest {
     }
 
     @Test
+    fun `the opened event comes first, then the newest, one after the other`() {
+        val rows = listOf(
+            Row(1, 1, 0.5f, capturedAt = 900, done = false, eventId = 1, eventCreatedAt = 10),
+            Row(2, 2, 0.5f, capturedAt = 100, done = false, eventId = 2, eventOpenedAt = 50, eventCreatedAt = 5),
+            Row(3, 3, 0.5f, capturedAt = 200, done = false, eventId = 2, eventOpenedAt = 50, eventCreatedAt = 5),
+            Row(4, 4, 0.5f, capturedAt = 300, done = false, eventId = 3, eventCreatedAt = 20),
+            Row(5, 5, 0.5f, capturedAt = 950, done = false, eventId = 1, eventCreatedAt = 10),
+        )
+        val sel = AiCandidates.select(rows)
+        assertEquals(listOf(3L, 2L, 4L, 5L, 1L), sel.pending)
+        assertEquals(2L, sel.nextEventId)
+        assertEquals(null, AiCandidates.select(rows.map { it.copy(done = true, rated = true) }).nextEventId)
+    }
+
+    @Test
     fun `a rated series is done`() {
         val rows = listOf(Row(1, 1, 0.9f, 1, false, isGroupBest = true), Row(2, 1, 0.8f, 2, true))
         val sel = AiCandidates.select(rows)

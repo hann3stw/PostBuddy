@@ -26,8 +26,8 @@ class PostBuilderTest {
         hook: Float = score,
         embedding: FloatArray = randomEmbedding(),
         color: FloatArray = floatArrayOf(0.5f, 0.5f, 0.5f, 0.3f),
-        faces: Boolean = false,
-    ) = Candidate(id, score, hook, score, faces, embedding, color)
+        capturedAt: Long = 0,
+    ) = Candidate(id, score, hook, score, embedding, color, capturedAt)
 
     @Test
     fun `many photos give several posts without shared photos`() {
@@ -115,6 +115,41 @@ class PostBuilderTest {
         val plan = PostBuilder.plan(photos, rules = rules)
         assertEquals(2, plan.size)
         assertTrue(plan.all { it.variant == 0 && it.photoIds.size in 2..4 })
+    }
+
+    private fun mains(plan: List<PostBuilder.PlannedPost>) = plan.filter { it.variant == 0 }.map { it.photoIds }
+
+    @Test
+    fun `an own number of posts really applies`() {
+        val photos = (1L..20L).map { cand(it, score = 0.5f + it / 50f) }
+        val posts = mains(PostBuilder.plan(photos, exactPosts = 5))
+        assertEquals(5, posts.size)
+        assertTrue(posts.all { it.size in 3..4 })
+        assertEquals("kein Foto in zwei Posts", posts.flatten().size, posts.flatten().toSet().size)
+        // Auch weniger als nach Menge üblich.
+        assertEquals(1, mains(PostBuilder.plan(photos, exactPosts = 1)).size)
+    }
+
+    @Test
+    fun `an own number uses weaker photos before giving up`() {
+        val photos = (1L..6L).map { cand(it, 0.8f) } + (7L..15L).map { cand(it, 0.2f) }
+        assertEquals(5, mains(PostBuilder.plan(photos, exactPosts = 5)).size)
+        // Zu wenige Fotos: so viele Posts, wie mit der Mindestzahl möglich sind.
+        assertEquals(3, mains(PostBuilder.plan((1L..10L).map { cand(it) }, exactPosts = 5)).size)
+        assertEquals(1, mains(PostBuilder.plan((1L..2L).map { cand(it) }, exactPosts = 5)).size)
+    }
+
+    @Test
+    fun `the middle follows the time taken`() {
+        val photos = listOf(
+            cand(1, hook = 0.9f, capturedAt = 50),
+            cand(2, hook = 0.8f, capturedAt = 40),
+            cand(3, hook = 0.5f, capturedAt = 30),
+            cand(4, hook = 0.5f, capturedAt = 10),
+            cand(5, hook = 0.5f, capturedAt = 20),
+            cand(6, score = 0.95f, hook = 0.1f, capturedAt = 5),
+        )
+        assertEquals(listOf(1L, 2L, 4L, 5L, 3L, 6L), PostBuilder.order(photos).map { it.photoId })
     }
 
     @Test

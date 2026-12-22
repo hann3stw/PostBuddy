@@ -44,6 +44,13 @@ class TikTokFrameTest {
     }
 
     @Test
+    fun portraitKeepsSubjectInFrameWithoutFaces() {
+        val cat = SmartCrop.Rect(0.75f, 0.5f, 0.95f, 0.7f)
+        val c = TikTokFrame.layout(3000, 4000, full, emptyList(), listOf(cat))
+        assertTrue(c.left <= cat.left + 1e-4f && c.right >= cat.right - 1e-4f)
+    }
+
+    @Test
     fun zoomedInstagramCropIsRespected() {
         val zoomed = SmartCrop.Rect(0.5f, 0.5f, 0.9f, 0.875f) // 4:5 bei 3:4-Bild
         val c = TikTokFrame.layout(3000, 4000, zoomed, emptyList())

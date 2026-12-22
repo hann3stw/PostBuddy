@@ -3,6 +3,7 @@ package app.postbuddy.analysis
 import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
+import android.util.Log
 import app.postbuddy.data.db.PhotoAnalysisEntity
 import app.postbuddy.data.db.PhotoEntity
 import app.postbuddy.data.db.PhotoFaceEntity
@@ -16,6 +17,7 @@ import java.io.File
  *  3. Gesichter und geschlossene Augen (ML Kit)
  *  4. Bild-Embedding (MediaPipe) für Serien/Duplikate
  *  5. Gesichts-Embeddings (MobileFaceNet) für "Das bin ich"
+ *  6. Motive (Tiere, Essen, Fahrzeuge …) für den Zuschnitt
  *
  * Hält die ML-Modelle geladen; pro Analyse-Lauf einmal erzeugen und am Ende schließen.
  */
@@ -25,6 +27,10 @@ class PhotoAnalyzer(context: Context) : Closeable {
     private val faces = FaceAnalyzer()
     private val embedder = EmbeddingExtractor(context)
     private val faceEmbedder = FaceEmbedder(context)
+    /** Nur für den Zuschnitt: Lädt das Modell nicht, läuft die Analyse trotzdem (Zuschnitt dann mittig). */
+    private val subjects = runCatching { SubjectDetector(context) }
+        .onFailure { Log.e(TAG, "Motiverkennung nicht verfügbar", it) }
+        .getOrNull()
     private val rawPreviews = RawPreviewStore(context)
 
     /** Analyse eines Fotos samt erkannter Gesichter. */
@@ -86,6 +92,7 @@ class PhotoAnalyzer(context: Context) : Closeable {
                 faceMeanLuma = metrics.faceMeanLuma,
                 eyeOpenMin = faceStats.minEyeOpen,
                 headPitch = faceStats.headPitch,
+                subjects = findSubjects(bmp),
                 sharpnessScore = score.sharpness,
                 exposureScore = score.exposure,
                 noiseScore = score.noise,
@@ -100,13 +107,26 @@ class PhotoAnalyzer(context: Context) : Closeable {
         }
     }
 
+    private fun findSubjects(bmp: Bitmap): String {
+        val detector = subjects ?: return ""
+        return try {
+            SubjectFinder.encode(detector.detect(bmp))
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Motiverkennung fehlgeschlagen", e)
+            ""
+        }
+    }
+
     override fun close() {
         faces.close()
         embedder.close()
         faceEmbedder.close()
+        subjects?.close()
     }
 
     companion object {
+        private const val TAG = "PhotoAnalyzer"
+
         /**
          * Erhöhen, wenn sich Dekodierung, Modelle oder gespeicherte Rohwerte
          * ändern → bereits analysierte Fotos werden neu analysiert.
@@ -114,8 +134,9 @@ class PhotoAnalyzer(context: Context) : Closeable {
          *  2 – Kantenschärfe, Gesichtsbelichtung, Augen-Diagnose
          *  3 – Gesichts-Embeddings für "Das bin ich"
          *  4 – Gesichter: gerade Vorschaubilder, robustere Ausrichtung, ohne Profile
+         *  5 – Motive für den Zuschnitt
          */
-        const val ANALYZER_VERSION = 4
+        const val ANALYZER_VERSION = 5
         const val ANALYSIS_SIDE = 1024
     }
 }

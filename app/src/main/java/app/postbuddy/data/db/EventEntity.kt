@@ -36,6 +36,10 @@ data class EventEntity(
     @ColumnInfo(name = "max_posts") val maxPosts: Int? = null,
     @ColumnInfo(name = "min_photos") val minPhotos: Int? = null,
     @ColumnInfo(name = "max_photos") val maxPhotos: Int? = null,
+    /** Zuletzt in der App geöffnet → wird zuerst analysiert. */
+    @ColumnInfo(name = "opened_at") val openedAt: Long? = null,
+    /** Vorschläge nur nach Technik gebaut, die KI-Bewertung läuft noch. */
+    @ColumnInfo(defaultValue = "0") val provisional: Boolean = false,
 ) {
     val hasOwnRules: Boolean get() = maxPosts != null || minPhotos != null || maxPhotos != null
 
@@ -61,6 +65,8 @@ data class EventSummary(
     @ColumnInfo(name = "posted_count") val postedCount: Int,
     /** Bestes Foto des Ereignisses (Titelbild der Liste). */
     @ColumnInfo(name = "cover_id") val coverId: Long?,
+    /** Die Vorschläge sind vorläufig (KI-Bewertung läuft noch). */
+    val provisional: Boolean,
 )
 
 @Dao
@@ -92,7 +98,7 @@ interface EventDao {
             " (SELECT COUNT(*) FROM posts s WHERE s.event_id = e.id AND s.status = 'SUGGESTED' AND (s.edited = 1 OR s.tiktok_posted_at IS NOT NULL))) AS post_count, " +
             "(SELECT COUNT(*) FROM posts s WHERE s.event_id = e.id AND s.status = 'POSTED') AS posted_count, " +
             "(SELECT a.photo_id FROM photo_analysis a JOIN photos p ON p.id = a.photo_id " +
-            " WHERE p.event_id = e.id AND p.missing = 0 ORDER BY a.final_score + a.has_me * 0.15 DESC LIMIT 1) AS cover_id " +
+            " WHERE p.event_id = e.id AND p.missing = 0 ORDER BY a.final_score + a.has_me * 0.15 DESC LIMIT 1) AS cover_id, e.provisional " +
             "FROM events e ORDER BY e.created_at DESC",
     )
     fun observeSummaries(): Flow<List<EventSummary>>
@@ -119,6 +125,12 @@ interface EventDao {
 
     @Query("UPDATE events SET plan_signature = :signature WHERE id = :id")
     suspend fun setPlanSignature(id: Long, signature: String?)
+
+    @Query("UPDATE events SET plan_signature = :signature, provisional = :provisional WHERE id = :id")
+    suspend fun setPlanned(id: Long, signature: String, provisional: Boolean)
+
+    @Query("UPDATE events SET opened_at = :at WHERE id = :id")
+    suspend fun setOpened(id: Long, at: Long)
 
     /** "Neue Vorschläge": andere Auswahl erzwingen. */
     @Query("UPDATE events SET plan_seed = plan_seed + 1, plan_signature = NULL WHERE id = :id")

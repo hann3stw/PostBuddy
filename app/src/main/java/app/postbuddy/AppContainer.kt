@@ -9,6 +9,7 @@ import app.postbuddy.data.folder.PhotoFolderRepository
 import app.postbuddy.data.settings.SettingsRepository
 import app.postbuddy.domain.EventCoordinator
 import app.postbuddy.domain.PostEditor
+import app.postbuddy.place.PhotoMetaRepository
 import app.postbuddy.posts.PostExporter
 import app.postbuddy.posts.PostPlanner
 import app.postbuddy.posts.PostRulesStore
@@ -32,6 +33,7 @@ class AppContainer(context: Context) {
     }
     val workScheduler: WorkScheduler by lazy { WorkScheduler(appContext, settingsRepository) }
     val analysisRepository: AnalysisRepository by lazy { AnalysisRepository(database, settingsRepository) }
+    val photoMeta: PhotoMetaRepository by lazy { PhotoMetaRepository(appContext, database) }
     val modelStore: ModelStore by lazy { ModelStore(appContext) }
     val aiService: AiService by lazy { AiService(appContext, settingsRepository, modelStore) }
     val postRules: PostRulesStore by lazy { PostRulesStore(appContext) }

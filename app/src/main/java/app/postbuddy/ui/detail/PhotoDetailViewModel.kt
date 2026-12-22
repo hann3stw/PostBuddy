@@ -6,6 +6,7 @@ import app.postbuddy.AppContainer
 import app.postbuddy.data.db.PhotoAiEntity
 import app.postbuddy.data.db.PhotoAnalysisEntity
 import app.postbuddy.data.db.PhotoEntity
+import app.postbuddy.data.db.PhotoMetaEntity
 import app.postbuddy.data.db.PhotoWithAnalysis
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
@@ -26,6 +27,8 @@ data class PhotoDetailState(
     /** Alle Bilder der Serie (bestes zuerst); leer bei Einzelbildern. */
     val series: List<PhotoWithAnalysis> = emptyList(),
     /** KI-Modell installiert und eingeschaltet (für die Erklärung, warum ein Urteil fehlt). */
+    /** Aufnahmezeit und Ort aus dem Foto; null = noch nicht gelesen. */
+    val meta: PhotoMetaEntity? = null,
     val aiAvailable: Boolean = true,
     val modelInstalled: Boolean = true,
 )
@@ -50,11 +53,11 @@ class PhotoDetailViewModel(container: AppContainer, photoId: Long) : ViewModel()
         dao.observePhoto(photoId),
         analysis,
         series,
-        dao.observeAi(photoId),
+        combine(dao.observeAi(photoId), container.database.photoMetaDao().observe(photoId), ::Pair),
         aiAvailability,
-    ) { p, a, s, ai, (installed, enabled) ->
+    ) { p, a, s, (ai, meta), (installed, enabled) ->
         PhotoDetailState(
-            loading = false, photo = p, analysis = a, ai = ai, series = s,
+            loading = false, photo = p, analysis = a, ai = ai, series = s, meta = meta,
             aiAvailable = installed && enabled, modelInstalled = installed,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PhotoDetailState())

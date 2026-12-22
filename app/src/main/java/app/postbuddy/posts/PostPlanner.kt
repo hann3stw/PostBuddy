@@ -7,7 +7,10 @@ import app.postbuddy.ai.AiScoring
 import app.postbuddy.ai.AiService
 import app.postbuddy.analysis.AnalysisRepository
 import app.postbuddy.analysis.EmbeddingCodec
+import app.postbuddy.ai.CaptionLanguage
 import app.postbuddy.analysis.PhotoAnalyzer
+import app.postbuddy.analysis.SubjectFinder
+import app.postbuddy.place.PhotoMoment
 import app.postbuddy.data.db.EventEntity
 import app.postbuddy.data.db.EventPhotoRow
 import app.postbuddy.data.db.PostPhotoWithPhoto
@@ -24,14 +27,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
  * Baut die Post-Vorschläge der Ereignisse und lässt ihre Texte schreiben.
  *
- * - Vorschläge entstehen erst, wenn ein Ereignis fertig analysiert ist
- *   (sonst würden sie sich mit jedem bewerteten Foto ändern).
+ * - Sobald ein Ereignis technisch analysiert ist, gibt es vorläufige
+ *   Vorschläge (ohne Texte). Sie bleiben stehen, bis die KI alle Fotos
+ *   bewertet hat, und werden dann einmal durch die endgültigen ersetzt.
  * - Neu gebaut wird nur, wenn sich die Grundlage geändert hat (neue Fotos,
  *   neue Bewertungen, "Das bin ich", "Neue Vorschläge"). Captions bleiben
  *   erhalten, wenn ein Post gleich bleibt.
@@ -68,19 +73,30 @@ class PostPlanner(
         for (event in eventDao.all()) {
             if (analysis.countPendingForEvent(event.id) > 0) continue
             val rows = postDao.planRows(event.id, platform)
-            if (rows.any { it.photoId in aiPending }) continue
-            if (plan(event, rows, platform, taste)) planned++
+            val provisional = rows.any { it.photoId in aiPending }
+            // Fertige Vorschläge bleiben, bis alle Fotos neu bewertet sind.
+            if (provisional && event.planSignature != null && !event.provisional) continue
+            if (plan(event, rows, platform, taste, provisional)) planned++
         }
         return planned
     }
 
-    private suspend fun plan(event: EventEntity, rows: List<PlanRow>, platform: Platform, taste: TasteModel): Boolean {
+    private suspend fun plan(
+        event: EventEntity,
+        rows: List<PlanRow>,
+        platform: Platform,
+        taste: TasteModel,
+        provisional: Boolean,
+    ): Boolean {
         val pool = rows.filter { it.isGroupBest && !it.posted }
-        val signature = signature(event, pool, taste)
+        val signature = if (provisional) provisionalSignature(event, rows) else signature(event, pool, taste)
         if (signature == event.planSignature) return false
 
         val candidates = pool.map { it.toCandidate(taste) }
-        val planned = PostBuilder.plan(candidates, event.planSeed, event.rules(rules.current()))
+        // Eigene Anzahl für dieses Ereignis: Gepostete und bearbeitete Posts zählen mit,
+        // ein weiterer Vorschlag bleibt aber immer.
+        val exactPosts = event.maxPosts?.let { (it - postDao.countKept(event.id, platform)).coerceAtLeast(1) }
+        val planned = PostBuilder.plan(candidates, event.planSeed, event.rules(rules.current()), exactPosts)
         val faces = postDao.faceBoxes(planned.flatMap { it.photoIds }.distinct()).groupBy { it.photoId }
         val rowById = pool.associateBy { it.photoId }
         val now = System.currentTimeMillis()
@@ -92,7 +108,7 @@ class PostPlanner(
             val oldTikTok = oldPosts.filter { it.hasTikTokTexts }.associateBy { it.signature }
             postDao.deleteSuggested(event.id, platform)
             for (p in planned) {
-                val sig = p.photoIds.joinToString(",")
+                val sig = textSignature(event.name, p.photoIds)
                 val old = oldTexts[sig]
                 val oldTt = oldTikTok[sig]
                 val id = postDao.insertPost(
@@ -119,14 +135,18 @@ class PostPlanner(
                 postDao.insertPhotos(
                     p.photoIds.mapIndexed { i, photoId ->
                         val row = rowById.getValue(photoId)
-                        val crop = SmartCrop.crop(row.width, row.height, PostRules.ASPECT, faceRects(row.width, row.height, faces[photoId].orEmpty()))
+                        val crop = SmartCrop.crop(
+                            row.width, row.height, PostRules.ASPECT,
+                            faceRects(row.width, row.height, faces[photoId].orEmpty()),
+                            SubjectFinder.decode(row.subjects),
+                        )
                         PostPhotoEntity(id, i, photoId, crop.left, crop.top, crop.right, crop.bottom)
                     },
                 )
             }
-            eventDao.setPlanSignature(event.id, signature)
+            eventDao.setPlanned(event.id, signature, provisional)
         }
-        Log.i(TAG, "Ereignis ${event.id}: ${planned.size} Vorschläge")
+        Log.i(TAG, "Ereignis ${event.id}: ${planned.size} Vorschläge${if (provisional) " (vorläufig)" else ""}")
         return true
     }
 
@@ -136,11 +156,11 @@ class PostPlanner(
      */
     suspend fun writeCaptions(session: AiService.Session, post: PostEntity) {
         val language = settings.current().captionLanguage
-        val infos = photoInfos(post.id)
+        val (infos, moment) = photoInfos(post.id, language)
         val eventName = eventDao.get(post.eventId)?.name.orEmpty()
         val r = rules.current()
         val style = learning.instagramStyle(excludePostId = post.id)
-        val prompt = PostPrompt.user(eventName, infos, language, r, style)
+        val prompt = PostPrompt.user(eventName, infos, language, r, style, moment)
         val texts = try {
             PostPrompt.parse(session.generateText(PostPrompt.SYSTEM, prompt, PostPrompt.SCHEMA), r.maxHashtags)
         } catch (e: AiParseException) {
@@ -161,14 +181,14 @@ class PostPlanner(
     /** Titel, Beschreibung und Hashtags der TikTok-Version (in offener Session). */
     suspend fun writeTikTokTexts(session: AiService.Session, post: PostEntity) {
         val language = settings.current().captionLanguage
-        val infos = photoInfos(post.id)
+        val (infos, moment) = photoInfos(post.id, language)
         if (infos.isEmpty()) {
             postDao.setTikTokError(post.id, "Keine Fotos")
             return
         }
         val eventName = eventDao.get(post.eventId)?.name.orEmpty()
         val r = rules.current()
-        val prompt = TikTokPrompt.user(eventName, infos, language, r, learning.tiktokStyle(excludePostId = post.id))
+        val prompt = TikTokPrompt.user(eventName, infos, language, r, learning.tiktokStyle(excludePostId = post.id), moment)
         val texts = try {
             TikTokPrompt.parse(session.generateText(TikTokPrompt.SYSTEM, prompt, TikTokPrompt.SCHEMA), r.maxHashtags)
         } catch (e: AiParseException) {
@@ -183,18 +203,29 @@ class PostPlanner(
     suspend fun markTikTokFailed(post: PostEntity, error: Throwable) =
         postDao.setTikTokError(post.id, "${error::class.simpleName}: ${error.message}".take(300))
 
-    /** Die Bilder eines Posts, wie das Sprachmodell sie sieht. */
-    private suspend fun photoInfos(postId: Long): List<PostPhotoInfo> {
+    /** Die Bilder eines Posts, wie das Sprachmodell sie sieht, dazu Datum und Orte. */
+    private suspend fun photoInfos(postId: Long, language: CaptionLanguage): Pair<List<PostPhotoInfo>, String> {
         val photos = postDao.photosOf(postId)
-        val ai = analysis.aiFor(photos.map { it.photo.id }).associateBy { it.photoId }
-        return photos.map { p ->
-            val a = ai[p.photo.id]?.takeIf { it.ok }
+        val ids = photos.map { it.photo.id }
+        val ai = analysis.aiFor(ids).associateBy { it.photoId }
+        val meta = database.photoMetaDao().forPhotos(ids).associateBy { it.photoId }
+        val usePlace = settings.current().usePlace
+        val moments = ids.map { id ->
+            val m = meta[id]
+            PhotoMoment(PhotoMoment.parse(m?.takenLocal), m?.toPlace()?.takeIf { usePlace })
+        }
+        val names = Locale.forLanguageTag(language.code)
+        val perPhoto = PhotoMoment.perPhoto(moments, names)
+        val infos = ids.mapIndexed { i, id ->
+            val a = ai[id]?.takeIf { it.ok }
             PostPhotoInfo(
                 subject = a?.subject.orEmpty(),
                 tags = a?.tags?.split(',')?.filter { it.isNotBlank() }.orEmpty(),
-                note = a?.caption.orEmpty(),
+                note = a?.let { it.details.ifBlank { it.caption } }.orEmpty(),
+                moment = perPhoto[i],
             )
         }
+        return infos to PhotoMoment.summary(moments, names)
     }
 
     /**
@@ -214,12 +245,13 @@ class PostPlanner(
         autoTikTok(item, postDao.faceBoxes(listOf(item.photo.id)))
 
     private suspend fun autoTikTok(p: PostPhotoWithPhoto, boxes: List<FaceBoxRow>): SmartCrop.Rect {
-        val size = postDao.photoSize(p.photo.id) ?: return SmartCrop.Rect(0f, 0f, 1f, 1f)
+        val size = postDao.photoFrame(p.photo.id) ?: return SmartCrop.Rect(0f, 0f, 1f, 1f)
         return TikTokFrame.layout(
             size.width,
             size.height,
             SmartCrop.Rect(p.cropLeft, p.cropTop, p.cropRight, p.cropBottom),
             faceRects(size.width, size.height, boxes),
+            SubjectFinder.decode(size.subjects),
         )
     }
 
@@ -241,8 +273,22 @@ class PostPlanner(
         val parts = pool.sortedBy { it.photoId }.joinToString(";") {
             "${it.photoId}:${(it.finalScore * 100).roundToInt()}:${it.hook?.roundToInt() ?: -1}:${if (it.hasMe) 1 else 0}"
         }
-        return "v${PostRules.VERSION}|t${taste.version}|${event.rules(rules.current()).hashCode()}|${event.planSeed}|${event.name}|${parts.hashCode()}|${pool.size}"
+        return "v${PostRules.VERSION}|t${taste.version}|${event.maxPosts}|${event.rules(rules.current()).hashCode()}|${event.planSeed}|${event.name}|${parts.hashCode()}|${pool.size}"
     }
+
+    /** Hängt nicht von den Noten ab: Vorläufige Vorschläge sollen nicht mit jedem bewerteten Foto springen. */
+    private fun provisionalSignature(event: EventEntity, rows: List<PlanRow>): String {
+        val ids = rows.filter { !it.posted }.map { it.photoId }.sorted()
+        return "vorläufig|v${PostRules.VERSION}|${event.maxPosts}|${event.rules(rules.current()).hashCode()}|${event.planSeed}|${ids.hashCode()}|${ids.size}"
+    }
+
+    /**
+     * Erkennt gleich gebliebene Posts wieder, damit ihre Texte erhalten
+     * bleiben. Nach dem Umbenennen des Ereignisses oder mit einer neuen
+     * Prompt-Version werden sie neu geschrieben.
+     */
+    fun textSignature(eventName: String, photoIds: List<Long>) =
+        "t${PostPrompt.VERSION}:${eventName.hashCode()}:" + photoIds.joinToString(",")
 
     private fun PlanRow.toCandidate(taste: TasteModel): PostBuilder.Candidate {
         val vector = EmbeddingCodec.decode(embedding)
@@ -253,9 +299,9 @@ class PostPlanner(
             score = rank,
             hook = hook?.let { it / 10f } ?: rank,
             aesthetic = aesthetic?.let { it / 10f } ?: rank,
-            hasFaces = faceCount > 0,
             embedding = vector,
             color = floatArrayOf(meanR / 255f, meanG / 255f, meanB / 255f, meanSaturation),
+            capturedAt = capturedAt,
         )
     }
 
@@ -288,8 +334,12 @@ class PostPlanner(
 
     /** Automatischer 4:5-Zuschnitt eines Fotos (wie bei den Vorschlägen). */
     suspend fun autoCrop(photoId: Long): SmartCrop.Rect {
-        val size = postDao.photoSize(photoId) ?: return SmartCrop.Rect(0f, 0f, 1f, 1f)
-        return SmartCrop.crop(size.width, size.height, PostRules.ASPECT, faces(photoId, size.width, size.height))
+        val size = postDao.photoFrame(photoId) ?: return SmartCrop.Rect(0f, 0f, 1f, 1f)
+        return SmartCrop.crop(
+            size.width, size.height, PostRules.ASPECT,
+            faces(photoId, size.width, size.height),
+            SubjectFinder.decode(size.subjects),
+        )
     }
 
     /** Gesichter eines Fotos normiert 0..1 (für Zuschnitt und Post-Check). */

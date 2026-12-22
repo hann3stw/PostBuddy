@@ -135,7 +135,7 @@ class AnalysisRepository(
 
     // --- KI-Bewertung (Etappe 3) ----------------------------------------------
 
-    /** Noch nicht bewertete KI-Kandidaten, neueste zuerst (siehe [AiCandidates]). */
+    /** Noch nicht bewertete KI-Kandidaten, geöffnetes Ereignis zuerst (siehe [AiCandidates]). */
     suspend fun aiSelection(): AiCandidates.Selection =
         AiCandidates.select(dao.aiCandidateRows(cutoff(), AiPrompt.VERSION).map { it.toRow() })
 
@@ -228,7 +228,10 @@ class AnalysisRepository(
         return withMe.size
     }
 
-    private fun AiCandidateRow.toRow() = AiCandidates.Row(photoId, groupId, technicalScore, capturedAt, done, hasMe, isGroupBest, rated)
+    private fun AiCandidateRow.toRow() = AiCandidates.Row(
+        photoId, groupId, technicalScore, capturedAt, done, hasMe, isGroupBest, rated,
+        eventId ?: 0, eventOpenedAt, eventCreatedAt,
+    )
 
     private fun PhotoAiEntity.scores(): AiScoring.AiScores? =
         if (!ok) null else AiScoring.AiScores(aesthetic, composition, light, moment, flawsIntentional)

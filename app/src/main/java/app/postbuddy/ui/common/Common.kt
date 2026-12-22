@@ -12,6 +12,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -20,6 +21,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import app.postbuddy.AppContainer
 import app.postbuddy.PostBuddyApp
+import java.util.Locale
 
 /**
  * Erzeugt ein ViewModel mit Zugriff auf den [AppContainer] – der Ersatz für
@@ -68,3 +70,7 @@ fun SectionLabel(text: String, modifier: Modifier = Modifier) {
         modifier = modifier,
     )
 }
+
+/** Sprache der Oberfläche (kann von der Systemsprache abweichen). */
+@Composable
+fun currentLocale(): Locale = LocalConfiguration.current.locales[0]

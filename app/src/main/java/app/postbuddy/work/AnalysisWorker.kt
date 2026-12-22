@@ -14,6 +14,7 @@ import androidx.work.workDataOf
 import app.postbuddy.data.db.PostEntity
 import app.postbuddy.PostBuddyApp
 import app.postbuddy.R
+import app.postbuddy.ai.AiService
 import app.postbuddy.ai.ModelLoadException
 import app.postbuddy.analysis.PhotoAnalyzer
 import app.postbuddy.analysis.UnsupportedImageException
@@ -21,10 +22,12 @@ import kotlinx.coroutines.CancellationException
 
 /**
  * Schwerer Hintergrund-Job in drei Phasen:
- *  1. technische Analyse aller wartenden Fotos (neueste zuerst)
- *  2. KI-Bewertung der Kandidaten mit dem lokalen Bild-Sprachmodell
- *  3. Post-Vorschläge der fertigen Ereignisse bauen und ihre Texte schreiben
+ *  1. technische Analyse aller wartenden Fotos → vorläufige Vorschläge
+ *  2. KI-Bewertung der Kandidaten mit dem lokalen Bild-Sprachmodell. Ist ein
+ *     Ereignis fertig, folgen gleich seine Vorschläge und Instagram-Texte.
+ *  3. Rest: übrige Vorschläge und Texte, danach die TikTok-Texte
  *
+ * - Ein Ereignis nach dem anderen, das zuletzt geöffnete zuerst.
  * - Fortschritt wird pro Foto gespeichert. Wird der Job unterbrochen (Ladekabel
  *   ab, System beendet ihn), macht der nächste Lauf einfach weiter.
  * - Läuft möglichst als Vordergrund-Dienst mit Fortschritts-Benachrichtigung,
@@ -41,9 +44,13 @@ class AnalysisWorker(context: Context, params: WorkerParameters) : CoroutineWork
         // Geänderte Bewertungsregeln? Dann Scores aus Rohwerten neu berechnen.
         if (repo.rescoreOutdated() > 0) repo.regroup()
 
+        // Schnell (nur EXIF): Zeit und Ort der schon analysierten Fotos, der Rest nach Phase 1.
+        container.photoMeta.readMissing()
         val techResult = runTechnicalPhase()
         if (techResult != null) return techResult
         if (isStopped) return Result.success()
+        container.photoMeta.readMissing()
+        container.postPlanner.planAll()
         val aiResult = runAiPhase()
         if (aiResult != null || isStopped) return aiResult ?: Result.success()
         return runPostPhase()
@@ -60,44 +67,54 @@ class AnalysisWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val settings = container.settingsRepository.current()
         if (!settings.aiEnabled || !ai.store.isInstalled()) return Result.success()
 
-        // Erst alle Instagram-Texte, dann die TikTok-Versionen.
-        suspend fun nextJobs(): List<Pair<PostEntity, Boolean>> =
-            planner.postsWithoutCaptions().map { it to false }.ifEmpty { planner.postsWithoutTikTokTexts().map { it to true } }
-
-        var jobs = nextJobs()
-        if (jobs.isEmpty()) return Result.success()
-        var done = 0
-        if (!isForeground) tryStartForeground(PHASE_POSTS, 0, jobs.size)
-        report(PHASE_POSTS, 0, jobs.size)
+        if (planner.postsWithoutCaptions().isEmpty() && planner.postsWithoutTikTokTexts().isEmpty()) return Result.success()
+        if (!isForeground) tryStartForeground(PHASE_POSTS, 0, 1)
         ai.gate.lock()
         try {
-            ai.Session().use { session ->
-                while (!isStopped && jobs.isNotEmpty()) {
-                    for ((i, job) in jobs.withIndex()) {
-                        if (isStopped) break
-                        val (post, tiktok) = job
-                        try {
-                            if (tiktok) planner.writeTikTokTexts(session, post) else planner.writeCaptions(session, post)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: ModelLoadException) {
-                            Log.e(TAG, "KI-Modell nicht ladbar", e)
-                            return Result.failure(workDataOf(KEY_ERROR to "KI-Modell: ${e.message}"))
-                        } catch (e: Throwable) {
-                            Log.e(TAG, "Post-Texte fehlgeschlagen: ${post.id} (TikTok: $tiktok)", e)
-                            if (tiktok) planner.markTikTokFailed(post, e) else planner.markCaptionFailed(post, e)
-                        }
-                        done++
-                        report(PHASE_POSTS, done, done + jobs.size - i - 1)
-                    }
-                    jobs = nextJobs()
-                }
-            }
+            ai.Session().use { session -> writeTexts(session, withTikTok = true)?.let { return it } }
         } finally {
             ai.gate.unlock()
         }
-        Log.i(TAG, "Post-Texte geschrieben: $done")
         return Result.success()
+    }
+
+    /**
+     * Schreibt fehlende Post-Texte: erst alle für Instagram, dann (mit
+     * [withTikTok]) die TikTok-Versionen. Liefert ein Ergebnis nur bei Fehlern.
+     */
+    private suspend fun writeTexts(session: AiService.Session, withTikTok: Boolean): Result? {
+        val planner = container.postPlanner
+        // Während des Laufs neu gefundene Fotos: Zeit und Ort fehlen noch.
+        container.photoMeta.readMissing()
+
+        suspend fun nextJobs(): List<Pair<PostEntity, Boolean>> = planner.postsWithoutCaptions().map { it to false }
+            .ifEmpty { if (withTikTok) planner.postsWithoutTikTokTexts().map { it to true } else emptyList() }
+
+        var jobs = nextJobs()
+        var done = 0
+        if (jobs.isNotEmpty()) report(PHASE_POSTS, 0, jobs.size)
+        while (!isStopped && jobs.isNotEmpty()) {
+            for ((i, job) in jobs.withIndex()) {
+                if (isStopped) break
+                val (post, tiktok) = job
+                try {
+                    if (tiktok) planner.writeTikTokTexts(session, post) else planner.writeCaptions(session, post)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: ModelLoadException) {
+                    Log.e(TAG, "KI-Modell nicht ladbar", e)
+                    return Result.failure(workDataOf(KEY_ERROR to "KI-Modell: ${e.message}"))
+                } catch (e: Throwable) {
+                    Log.e(TAG, "Post-Texte fehlgeschlagen: ${post.id} (TikTok: $tiktok)", e)
+                    if (tiktok) planner.markTikTokFailed(post, e) else planner.markCaptionFailed(post, e)
+                }
+                done++
+                report(PHASE_POSTS, done, done + jobs.size - i - 1)
+            }
+            jobs = nextJobs()
+        }
+        if (done > 0) Log.i(TAG, "Post-Texte geschrieben: $done")
+        return null
     }
 
     /** Phase 1: technische Analyse. Liefert ein Ergebnis nur bei Abbruch/Fehler. */
@@ -147,6 +164,13 @@ class AnalysisWorker(context: Context, params: WorkerParameters) : CoroutineWork
                         sinceRegroup = 0
                     }
                 }
+                // Ereignis fertig, aber noch andere in der Warteschlange → schon vorläufige Vorschläge zeigen.
+                val finished = batch.mapNotNull { it.eventId }.distinct().any { repo.countPendingForEvent(it) == 0 }
+                if (!isStopped && finished && repo.countPending() > 0) {
+                    repo.regroup()
+                    sinceRegroup = 0
+                    container.postPlanner.planAll()
+                }
             }
         } finally {
             analyzer.close()
@@ -166,52 +190,70 @@ class AnalysisWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val settings = container.settingsRepository.current()
         if (!settings.aiEnabled || !ai.store.isInstalled()) return null
 
-        var pending = repo.aiSelection().pending
-        if (pending.isEmpty()) return null
-        var total = pending.size
+        var selection = repo.aiSelection()
+        if (selection.pending.isEmpty()) return null
         var done = 0
         var sinceRegroup = 0
-        if (!isForeground) tryStartForeground(PHASE_AI, 0, total)
-        report(PHASE_AI, 0, total)
+        if (!isForeground) tryStartForeground(PHASE_AI, 0, selection.pending.size)
+        report(PHASE_AI, 0, selection.pending.size)
 
         // Läuft gerade ein Modell-Test in den Einstellungen, kurz warten.
         ai.gate.lock()
         try {
             ai.Session().use { session ->
-                while (!isStopped && pending.isNotEmpty()) {
-                    for (photoId in pending) {
-                        if (isStopped) break
-                        val photo = repo.photo(photoId) ?: continue
-                        try {
-                            repo.saveAi(session.evaluate(photo, settings.captionLanguage))
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: SecurityException) {
-                            return Result.failure(workDataOf(KEY_ERROR to "Kein Zugriff auf den Fotoordner"))
-                        } catch (e: ModelLoadException) {
-                            // Modell lässt sich gar nicht laden → Lauf abbrechen, Fehler zeigen.
-                            Log.e(TAG, "KI-Modell nicht ladbar", e)
-                            return Result.failure(workDataOf(KEY_ERROR to "KI-Modell: ${e.message}"))
-                        } catch (e: Throwable) {
-                            Log.e(TAG, "KI-Bewertung fehlgeschlagen: ${photo.displayName}", e)
-                            repo.saveAi(ai.failure(photo, e, session.backend))
-                        }
-                        done++
-                        report(PHASE_AI, done, maxOf(total, done))
-                        if (++sinceRegroup >= AI_REGROUP_EVERY) {
-                            repo.regroup()
-                            sinceRegroup = 0
-                        }
+                var eventId = selection.nextEventId
+                /** Während des Laufs gelöschte Fotos (nicht endlos wiederholen). */
+                val gone = HashSet<Long>()
+                while (!isStopped) {
+                    // Jedes Mal neu wählen: Vielleicht wurde ein anderes Ereignis geöffnet
+                    // oder es kamen Fotos dazu.
+                    selection = repo.aiSelection()
+                    if (selection.nextEventId != eventId) {
+                        // Ereignis fertig → gleich seine Vorschläge und Texte, dann erst das nächste.
+                        repo.regroup()
+                        container.postPlanner.planAll()
+                        writeTexts(session, withTikTok = false)?.let { return it }
+                        eventId = selection.nextEventId
+                        continue
                     }
-                    // Neue Fotos oder geänderte Serien während des Laufs?
-                    pending = repo.aiSelection().pending
-                    total = done + pending.size
+                    val pending = selection.pending.filter { it !in gone }
+                    val photoId = pending.firstOrNull() ?: break
+                    val photo = repo.photo(photoId)
+                    if (photo == null) {
+                        gone += photoId
+                        continue
+                    }
+                    try {
+                        repo.saveAi(session.evaluate(photo, settings.captionLanguage))
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: SecurityException) {
+                        return Result.failure(workDataOf(KEY_ERROR to "Kein Zugriff auf den Fotoordner"))
+                    } catch (e: ModelLoadException) {
+                        // Modell lässt sich gar nicht laden → Lauf abbrechen, Fehler zeigen.
+                        Log.e(TAG, "KI-Modell nicht ladbar", e)
+                        return Result.failure(workDataOf(KEY_ERROR to "KI-Modell: ${e.message}"))
+                    } catch (e: Throwable) {
+                        Log.e(TAG, "KI-Bewertung fehlgeschlagen: ${photo.displayName}", e)
+                        repo.saveAi(ai.failure(photo, e, session.backend))
+                    }
+                    done++
+                    report(PHASE_AI, done, done + pending.size - 1)
+                    if (++sinceRegroup >= AI_REGROUP_EVERY) {
+                        repo.regroup()
+                        sinceRegroup = 0
+                    }
+                }
+                if (!isStopped) {
+                    repo.regroup()
+                    container.postPlanner.planAll()
+                    // Modell ist noch geladen → gleich die restlichen Texte.
+                    writeTexts(session, withTikTok = true)?.let { return it }
                 }
             }
         } finally {
             ai.gate.unlock()
         }
-        repo.regroup()
         Log.i(TAG, "KI-Bewertung beendet: $done Fotos")
         return null
     }

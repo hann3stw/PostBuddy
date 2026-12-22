@@ -111,7 +111,8 @@ class PostEditor(
             postDao.clearCaptions(postId)
             if (!post.postedOnTikTok) postDao.clearTikTokTexts(postId)
         }
-        postDao.setSignature(postId, now.joinToString(","))
+        val eventName = database.eventDao().get(post.eventId)?.name.orEmpty()
+        postDao.setSignature(postId, planner.textSignature(eventName, now))
         planner.planAll()
         scheduler.requestAnalysis(manual = true)
     }

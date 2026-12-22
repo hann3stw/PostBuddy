@@ -35,7 +35,7 @@
     <string name="settings_charging_only">Schwere Analyse nur beim Laden</string>
     <string name="settings_charging_only_desc">Bildanalyse und Lernen laufen im Hintergrund nur, während das Handy lädt. Manuell starten kannst du sie jederzeit.</string>
     <string name="settings_section_privacy">Datenschutz</string>
-    <string name="settings_privacy_body">PostBuddy arbeitet offline. Einzige Ausnahme: Das KI-Modell wird auf deinen Wunsch einmalig von Hugging Face heruntergeladen. Fotos, Analysen, Gesichtsdaten („Das bin ich“) und alles, was die App aus deinen Entscheidungen lernt, bleiben auf diesem Gerät. Nichts wird hochgeladen.</string>
+    <string name="settings_privacy_body">PostBuddy arbeitet offline. Einzige Ausnahme: Das KI-Modell wird auf deinen Wunsch einmalig von Hugging Face heruntergeladen. Fotos, Aufnahmeorte, Analysen, Gesichtsdaten („Das bin ich“) und alles, was die App aus deinen Entscheidungen lernt, bleiben auf diesem Gerät. Nichts wird hochgeladen. Geteilte Bilder enthalten keine Standortdaten.</string>
     <string name="settings_section_about">Über</string>
     <string name="settings_version">Version %1$s</string>
 
@@ -155,9 +155,6 @@
     <string name="detail_ai_light">Licht &amp; Farbe</string>
     <string name="detail_ai_moment">Moment &amp; Emotion</string>
     <string name="detail_ai_intentional">Technische Schwächen wirken gewollt – zählen kaum.</string>
-    <string name="detail_ai_caption">Caption-Vorschlag</string>
-    <string name="detail_ai_copy">Caption + Hashtags kopieren</string>
-    <string name="detail_ai_copied">In die Zwischenablage kopiert</string>
 
     <!-- "Das bin ich" -->
     <string name="settings_section_me">Das bin ich</string>
@@ -230,7 +227,7 @@
     <string name="event_new_suggestions">Neue Vorschläge</string>
     <string name="event_posted_title">Auf Instagram gepostet</string>
     <string name="event_empty_no_photos">In diesem Ordner sind (noch) keine Fotos.</string>
-    <string name="event_empty_analyzing">Die Vorschläge erscheinen, sobald alle Fotos dieses Ereignisses analysiert sind.</string>
+    <string name="event_empty_analyzing">Die ersten Vorschläge erscheinen, sobald alle Fotos dieses Ereignisses technisch geprüft sind.</string>
     <string name="event_empty_planning">Die Vorschläge werden gerade zusammengestellt.</string>
 
     <!-- Posts -->
@@ -243,7 +240,7 @@
     <string name="post_variant_main">Vorschlag</string>
     <string name="post_variant_alt">Alternative %1$d</string>
     <string name="post_open">Ansehen &amp; teilen</string>
-    <string name="post_order_hint">Reihenfolge: stärkstes Bild zuerst, ruhiger Abschluss am Ende. Zuschnitt 4:5 wie im Instagram-Feed.</string>
+    <string name="post_order_hint">Reihenfolge: stärkstes Bild zuerst, ruhiger Abschluss am Ende, dazwischen nach Aufnahmezeit. Zuschnitt 4:5 wie im Instagram-Feed.</string>
     <string name="post_caption_title">Caption</string>
     <string name="post_caption_short">Kurz</string>
     <string name="post_caption_story">Erzählend</string>
@@ -439,9 +436,24 @@
     <string name="event_rules_default">Aus: Standard der Post-Regeln (%1$d Posts, %2$d–%3$d Bilder)</string>
     <string name="event_rules_summary">%1$d Posts · %2$d–%3$d Bilder pro Post (Standard)</string>
     <string name="event_rules_summary_own">%1$d Posts · %2$d–%3$d Bilder pro Post (nur dieses Event)</string>
-    <string name="event_rules_hint">Gilt nur für dieses Event. Bearbeitete und gepostete Posts bleiben unverändert.</string>
+    <string name="event_rules_hint">Gilt nur für dieses Event. Du bekommst genau so viele Posts, solange die Fotos für mindestens %1$d Bilder pro Post reichen – bei wenigen Fotos werden die Posts kürzer. Bearbeitete und gepostete Posts zählen mit und bleiben unverändert.</string>
     <!-- Freunden zeigen -->
     <string name="friends_share">Freunden zeigen</string>
     <string name="friends_share_hint">Schickt alle Bilder als nummerierte Collage in der Post-Reihenfolge, mit der Caption – z. B. per WhatsApp, um Meinungen einzuholen.</string>
     <string name="friends_share_title">Post Freunden zeigen</string>
+    <!-- Ort, vorläufige Vorschläge -->
+    <string name="detail_ai_notes">Notizen der KI</string>
+    <string name="detail_place">Ort: %1$s</string>
+    <string name="detail_no_place">Kein Ort im Foto gespeichert</string>
+    <string name="settings_section_place">Aufnahmeort</string>
+    <string name="settings_use_place">Ort in Texten verwenden</string>
+    <string name="settings_use_place_desc">PostBuddy liest den Ort aus deinen Fotos und nennt ihn in neuen Captions und Hashtags. Der Ortsname wird ohne Internet auf dem Gerät bestimmt.</string>
+    <string name="settings_place_counts">Ort gefunden in %1$d von %2$d Fotos</string>
+    <string name="settings_place_none">In den bisher gelesenen %1$d Fotos ist kein Ort gespeichert. Tipp: In der Kamera-App die Standort-Option einschalten.</string>
+    <string name="settings_geonames">Ortsnamen: GeoNames (geonames.org), Lizenz CC BY 4.0</string>
+    <string name="provisional_title">Vorläufige Vorschläge</string>
+    <string name="provisional_body">Bisher zählt nur die Technik (Schärfe, Licht, Augen). Sobald die KI alle Fotos bewertet hat, werden Auswahl und Texte automatisch erneuert.</string>
+    <string name="provisional_body_waiting">Bisher zählt nur die Technik (Schärfe, Licht, Augen). Die KI bewertet die Fotos beim nächsten Laden – oder gleich:</string>
+    <string name="event_status_provisional">Vorläufige Vorschläge – KI-Bewertung folgt</string>
+    <string name="post_caption_after_rating">Die Texte folgen, sobald die KI alle Fotos dieses Events bewertet hat.</string>
 </resources>

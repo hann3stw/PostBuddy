@@ -57,23 +57,30 @@ object TikTokFrame {
      * @param width, height Bildgröße nach EXIF-Drehung
      * @param instagram 4:5-Ausschnitt des Posts (normiert)
      * @param faces Gesichter, normiert 0..1
+     * @param subjects Motive, normiert 0..1 (zählen nur ohne Gesichter)
      */
-    fun layout(width: Int, height: Int, instagram: SmartCrop.Rect, faces: List<SmartCrop.Rect>): SmartCrop.Rect {
+    fun layout(
+        width: Int,
+        height: Int,
+        instagram: SmartCrop.Rect,
+        faces: List<SmartCrop.Rect>,
+        subjects: List<SmartCrop.Rect> = emptyList(),
+    ): SmartCrop.Rect {
         if (width <= 0 || height <= 0) return SmartCrop.Rect(0f, 0f, 1f, 1f)
         if (width.toFloat() / height >= BLUR_FROM_RATIO) return fit(width, height)
         val cw = (instagram.right - instagram.left).coerceIn(0.01f, 1f)
         val ch = (instagram.bottom - instagram.top).coerceIn(0.01f, 1f)
         val regionW = max(1, (cw * width).roundToInt())
         val regionH = max(1, (ch * height).roundToInt())
-        // Gesichter in Koordinaten des Instagram-Ausschnitts (nur, was darin liegt).
-        val inside = faces.mapNotNull { f ->
+        // In Koordinaten des Instagram-Ausschnitts umrechnen (nur, was darin liegt).
+        fun inside(boxes: List<SmartCrop.Rect>) = boxes.mapNotNull { f ->
             val l = ((f.left - instagram.left) / cw).coerceIn(0f, 1f)
             val t = ((f.top - instagram.top) / ch).coerceIn(0f, 1f)
             val r = ((f.right - instagram.left) / cw).coerceIn(0f, 1f)
             val b = ((f.bottom - instagram.top) / ch).coerceIn(0f, 1f)
             if (r - l > 0.001f && b - t > 0.001f) SmartCrop.Rect(l, t, r, b) else null
         }
-        val sub = SmartCrop.crop(regionW, regionH, ASPECT, inside)
+        val sub = SmartCrop.crop(regionW, regionH, ASPECT, inside(faces), inside(subjects))
         return SmartCrop.Rect(
             instagram.left + sub.left * cw,
             instagram.top + sub.top * ch,

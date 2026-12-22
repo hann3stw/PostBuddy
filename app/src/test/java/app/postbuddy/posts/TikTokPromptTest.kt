@@ -45,5 +45,7 @@ class TikTokPromptTest {
         assertTrue(p.contains("German"))
         assertTrue(p.contains("never more than 90"))
         assertTrue(p.contains("1. beach (sunset)"))
+        val withPlace = TikTokPrompt.user("x", listOf(PostPhotoInfo("beach", emptyList(), "")), CaptionLanguage.DE, moment = "Where: Lissabon, Portugal")
+        assertTrue(withPlace.contains("\nWhere: Lissabon, Portugal\n"))
     }
 }

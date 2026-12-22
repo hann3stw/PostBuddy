@@ -36,11 +36,42 @@ class SmartCropTest {
     }
 
     @Test
+    fun `without faces the subject is centred`() {
+        val dog = Rect(0.7f, 0.4f, 0.9f, 0.8f)
+        val r = SmartCrop.crop(4000, 3000, aspect, emptyList(), listOf(dog))
+        assertTrue(r.left <= dog.left && r.right >= dog.right)
+        assertEquals(aspect, (r.right - r.left) * 4000 / 3000, 1e-3f)
+        // Gesichter gehen vor.
+        val face = Rect(0.1f, 0.3f, 0.2f, 0.5f)
+        val withFace = SmartCrop.crop(4000, 3000, aspect, listOf(face), listOf(dog))
+        assertEquals(SmartCrop.crop(4000, 3000, aspect, listOf(face)), withFace)
+    }
+
+    @Test
+    fun `a second subject joins only if it fits`() {
+        val main = Rect(0.5f, 0.3f, 0.7f, 0.7f)
+        val close = Rect(0.35f, 0.3f, 0.45f, 0.7f)
+        val far = Rect(0f, 0.3f, 0.1f, 0.7f)
+        val both = SmartCrop.crop(4000, 3000, aspect, emptyList(), listOf(main, far, close))
+        assertTrue(both.left <= close.left && both.right >= main.right)
+        assertTrue(both.left > far.right)
+    }
+
+    @Test
+    fun `a subject taller than the crop keeps its top`() {
+        val r = SmartCrop.crop(1080, 1920, aspect, emptyList(), listOf(Rect(0.2f, 0.1f, 0.8f, 0.98f)))
+        assertTrue(r.top <= 0.1f && r.bottom < 0.98f)
+    }
+
+    @Test
     fun `crop never leaves the image`() {
         for (face in listOf(Rect(0f, 0f, 0.1f, 0.1f), Rect(0.9f, 0.9f, 1f, 1f))) {
             for ((w, h) in listOf(4000 to 3000, 3000 to 4000, 1000 to 1000, 1080 to 1920)) {
                 val r = SmartCrop.crop(w, h, aspect, listOf(face))
                 assertTrue(r.left >= -1e-4f && r.top >= -1e-4f && r.right <= 1.0001f && r.bottom <= 1.0001f)
+                val s = SmartCrop.crop(w, h, aspect, emptyList(), listOf(face))
+                assertTrue(s.left >= -1e-4f && s.top >= -1e-4f && s.right <= 1.0001f && s.bottom <= 1.0001f)
+                assertEquals(aspect, (s.right - s.left) * w / ((s.bottom - s.top) * h), 1e-2f)
             }
         }
     }

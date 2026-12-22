@@ -11,7 +11,9 @@ package app.postbuddy.ai
  * - Scheitert die Bewertung (z. B. abgebrochene Antwort), kommt das nächste
  *   Bild der Serie dran – höchstens [MAX_TRIES_PER_SERIES] Versuche.
  *
- * Reihenfolge: neueste zuerst (die sind für den nächsten Post am wichtigsten).
+ * Reihenfolge: ein Ereignis nach dem anderen – das zuletzt geöffnete zuerst,
+ * dann das neueste. So sind dessen Vorschläge früh fertig. Innerhalb eines
+ * Ereignisses neueste Fotos zuerst.
  */
 object AiCandidates {
     const val MAX_TRIES_PER_SERIES = 2
@@ -29,9 +31,14 @@ object AiCandidates {
         val isGroupBest: Boolean = false,
         /** Erfolgreich bewertet (nicht gescheitert). */
         val rated: Boolean = done,
+        val eventId: Long = 0,
+        /** Wann das Ereignis zuletzt geöffnet wurde (0 = nie). */
+        val eventOpenedAt: Long = 0,
+        val eventCreatedAt: Long = 0,
     )
 
-    data class Selection(val pending: List<Long>, val done: Int) {
+    /** [nextEventId] = Ereignis des nächsten Fotos, null = alles bewertet. */
+    data class Selection(val pending: List<Long>, val done: Int, val nextEventId: Long? = null) {
         val total get() = pending.size + done
     }
 
@@ -58,6 +65,12 @@ object AiCandidates {
                 }
             }
         }
-        return Selection(pending.sortedByDescending { it.capturedAt }.map { it.photoId }, done)
+        pending.sortWith(
+            compareByDescending<Row> { it.eventOpenedAt }
+                .thenByDescending { it.eventCreatedAt }
+                .thenByDescending { it.eventId }
+                .thenByDescending { it.capturedAt },
+        )
+        return Selection(pending.map { it.photoId }, done, pending.firstOrNull()?.eventId)
     }
 }

@@ -202,6 +202,7 @@ fun EventStatus(item: EventItem, scanning: Boolean) {
         e.photoCount == 0 && (scanning || e.lastScanAt == null) -> stringResource(R.string.event_status_scanning) to false
         e.photoCount == 0 -> stringResource(R.string.event_status_empty) to false
         e.pendingCount > 0 -> pluralStringResource(R.plurals.event_status_analyzing, e.pendingCount, e.pendingCount) to false
+        e.postCount > 0 && e.provisional -> stringResource(R.string.event_status_provisional) to false
         e.postCount > 0 -> pluralStringResource(R.plurals.event_status_posts, e.postCount, e.postCount) to false
         else -> stringResource(R.string.event_status_planning) to false
     }

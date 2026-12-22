@@ -46,17 +46,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.postbuddy.R
 import app.postbuddy.data.db.AnalysisState
-import android.widget.Toast
-import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.TextButton
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
-import app.postbuddy.ai.AiPrompt
 import app.postbuddy.data.db.PhotoAnalysisEntity
 import app.postbuddy.data.db.PhotoWithAnalysis
 import app.postbuddy.ui.common.PbCard
 import app.postbuddy.ui.common.SectionLabel
+import app.postbuddy.place.PlaceNames
 import app.postbuddy.ui.common.appViewModel
+import app.postbuddy.ui.common.currentLocale
 import app.postbuddy.ui.common.formatScore
 import app.postbuddy.ui.common.imageModel
 import app.postbuddy.ui.common.problemLabels
@@ -106,6 +102,14 @@ fun PhotoDetailScreen(photoId: Long, onBack: () -> Unit, onOpenPhoto: (Long) -> 
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                state.meta?.let { meta ->
+                    Text(
+                        meta.toPlace()?.let { stringResource(R.string.detail_place, PlaceNames.label(it, currentLocale())) }
+                            ?: stringResource(R.string.detail_no_place),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
 
             val analysis = state.analysis
@@ -232,8 +236,6 @@ private fun AiCard(a: PhotoAnalysisEntity, state: PhotoDetailState) {
         InfoText(stringResource(R.string.detail_ai_failed, ai.error.orEmpty()))
         return
     }
-    val clipboard = LocalClipboardManager.current
-    val context = LocalContext.current
     PbCard {
         SectionLabel(stringResource(R.string.detail_ai_title))
         Spacer(Modifier.height(6.dp))
@@ -272,28 +274,13 @@ private fun AiCard(a: PhotoAnalysisEntity, state: PhotoDetailState) {
             )
         }
 
-        val hashtags = ai.hashtags.split(' ').filter { it.isNotBlank() }.take(AiPrompt.MAX_HASHTAGS)
-            .joinToString(" ") { "#$it" }
-        if (ai.caption.isNotBlank() || hashtags.isNotBlank()) {
+        // Ältere Bewertungen haben statt der Notizen noch eine Mini-Caption.
+        val notes = ai.details.ifBlank { ai.caption }
+        if (notes.isNotBlank()) {
             Spacer(Modifier.height(16.dp))
-            SectionLabel(stringResource(R.string.detail_ai_caption))
+            SectionLabel(stringResource(R.string.detail_ai_notes))
             Spacer(Modifier.height(6.dp))
-            SelectionContainer {
-                Column {
-                    if (ai.caption.isNotBlank()) Text(ai.caption, style = MaterialTheme.typography.bodyLarge)
-                    if (hashtags.isNotBlank()) {
-                        Spacer(Modifier.height(6.dp))
-                        Text(hashtags, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
-                    }
-                }
-            }
-            Spacer(Modifier.height(8.dp))
-            TextButton(
-                onClick = {
-                    clipboard.setText(AnnotatedString(listOf(ai.caption, hashtags).filter { it.isNotBlank() }.joinToString("\n\n")))
-                    Toast.makeText(context, R.string.detail_ai_copied, Toast.LENGTH_SHORT).show()
-                },
-            ) { Text(stringResource(R.string.detail_ai_copy)) }
+            Text(notes, style = MaterialTheme.typography.bodyMedium)
         }
 
         val tags = ai.tags.split(',').filter { it.isNotBlank() }

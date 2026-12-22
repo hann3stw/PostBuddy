@@ -4,7 +4,7 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 
-/** Sprache für Bildbeschreibung, Caption und Hashtags. */
+/** Sprache für Bildnotizen, Caption und Hashtags. */
 enum class CaptionLanguage(val code: String, val promptName: String) {
     DE("de", "German"),
     EN("en", "English"),
@@ -26,9 +26,9 @@ data class AiOutput(
     /** Technische Mängel (Unschärfe, Körnung, Lichter) wirken gewollt/künstlerisch. */
     val flawsIntentional: Boolean,
     val subject: String,
+    /** Sachliche Notizen zum Bild, Grundlage der Post-Texte. */
+    val details: String,
     val tags: List<String>,
-    val caption: String,
-    val hashtags: List<String>,
     val reason: String,
 )
 
@@ -40,10 +40,7 @@ class AiParseException(message: String) : Exception(message)
  */
 object AiPrompt {
     /** Erhöhen, wenn sich Prompt oder Auswertung ändern → Fotos werden neu bewertet. */
-    const val VERSION = 1
-
-    /** Instagram und TikTok empfehlen 3–5 passende Hashtags statt vieler. */
-    const val MAX_HASHTAGS = 5
+    const val VERSION = 2
 
     const val SYSTEM = "You are an experienced photo editor and social media expert. You help a person choose " +
         "photos from their own camera roll to post on Instagram and TikTok. Judge honestly and use the full " +
@@ -61,9 +58,8 @@ object AiPrompt {
             "hook": how likely this image makes someone stop scrolling within half a second as the first image of a post, 1-10
             "flaws_intentional": true if visible blur, grain, very dark or blown-out areas look like a deliberate artistic choice (motion blur, silhouette, high-key, film look), otherwise false
             "subject": what the photo shows, at most 12 words, in $lang
+            "details": factual notes in $lang for someone who writes the caption without seeing the photo: who or what is doing what, setting, weather, expressions, striking objects, readable signs; 1 to 2 short sentences, no praise, no guessing of names or places
             "tags": 3 to 8 short lowercase keywords in English (scene, mood, subjects)
-            "caption": an Instagram caption in $lang, 1 to 2 short sentences, natural and personal, no hashtags, at most one emoji
-            "hashtags": 3 to 5 relevant hashtags without the # sign, a mix of one popular and several specific ones
             "reason": one short sentence in $lang naming the main strength or weakness for posting
         """.trimIndent()
     }
@@ -78,11 +74,10 @@ object AiPrompt {
         "hook":{"type":"integer","minimum":1,"maximum":10},
         "flaws_intentional":{"type":"boolean"},
         "subject":{"type":"string"},
+        "details":{"type":"string"},
         "tags":{"type":"array","items":{"type":"string"}},
-        "caption":{"type":"string"},
-        "hashtags":{"type":"array","items":{"type":"string"}},
         "reason":{"type":"string"}},
-        "required":["aesthetic","composition","light","moment","hook","flaws_intentional","subject","tags","caption","hashtags","reason"]}
+        "required":["aesthetic","composition","light","moment","hook","flaws_intentional","subject","details","tags","reason"]}
     """.trimIndent().replace("\n", "")
 
     /**
@@ -111,13 +106,8 @@ object AiPrompt {
             hook = hook,
             flawsIntentional = obj.bool("flaws_intentional"),
             subject = obj.text("subject").take(200),
+            details = obj.text("details").take(400),
             tags = obj.list("tags").map { it.lowercase() }.distinct().take(8),
-            caption = obj.text("caption").take(600),
-            hashtags = obj.list("hashtags")
-                .map { it.trim().removePrefix("#").replace(" ", "") }
-                .filter { it.isNotEmpty() }
-                .distinctBy { it.lowercase() }
-                .take(MAX_HASHTAGS),
             reason = obj.text("reason").take(300),
         )
     }

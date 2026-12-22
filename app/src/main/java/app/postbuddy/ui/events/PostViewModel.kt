@@ -7,6 +7,8 @@ import app.postbuddy.AppContainer
 import app.postbuddy.data.db.Platform
 import app.postbuddy.data.db.PostEntity
 import app.postbuddy.data.db.PostPhotoWithPhoto
+import app.postbuddy.data.db.PostStatus
+import app.postbuddy.place.PhotoMoment
 import app.postbuddy.posts.PostCheck
 import app.postbuddy.posts.PostRulesConfig
 import app.postbuddy.posts.SmartCrop
@@ -37,7 +39,15 @@ data class PostScreenState(
     val platform: Platform = Platform.INSTAGRAM,
     /** 9:16-Ausschnitt je Bild (null = wird noch berechnet). */
     val tiktokFrames: List<SmartCrop.Rect>? = null,
+    /** Wann und wo die Bilder entstanden (Ort nur, wenn er in die Texte darf). */
+    val moments: List<PhotoMoment> = emptyList(),
+    /** Die KI bewertet noch Fotos des Ereignisses; Texte folgen danach. */
+    val ratingPending: Boolean = false,
 ) {
+    /** Der Vorschlag selbst ist vorläufig (bearbeitete und gepostete Posts bleiben, wie sie sind). */
+    val provisional: Boolean
+        get() = ratingPending && post?.kept == false && post.status == PostStatus.SUGGESTED
+
     val tiktokHashtags: List<String>
         get() = post?.tiktokHashtags?.split(' ')?.filter { it.isNotBlank() }.orEmpty()
 
@@ -85,13 +95,26 @@ class PostViewModel(private val container: AppContainer, private val postId: Lon
         container.postPlanner.tiktokFrames(it)
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val ratingPending = postDao.observe(postId).filterNotNull().map { it.eventId }.distinctUntilChanged()
+        .flatMapLatest { container.database.eventDao().observe(it) }
+        .map { it?.provisional == true }
+        .distinctUntilChanged()
+
+    private val moments = combine(
+        container.database.photoMetaDao().observeForPost(postId),
+        container.settingsRepository.settings.map { it.usePlace }.distinctUntilChanged(),
+    ) { list, usePlace ->
+        list.map { PhotoMoment(PhotoMoment.parse(it.takenLocal), it.toPlace()?.takeIf { usePlace }) }
+    }
+
     val uiState: StateFlow<PostScreenState> = combine(
-        combine(postDao.observe(postId), postDao.observePhotosOf(postId), ::Pair),
+        combine(postDao.observe(postId), postDao.observePhotosOf(postId), moments, ratingPending) { p, ph, m, r -> Quad(p, ph, m, r) },
         container.settingsRepository.settings,
         container.modelStore.installed,
         busy,
         combine(checks, container.postRules.rules, platform, layouts) { c, r, p, l -> Quad(c, r, p, l) },
-    ) { (post, photos), settings, installed, (exporting, failed), (checks, rules, platform, layouts) ->
+    ) { (post, photos, moments, ratingPending), settings, installed, (exporting, failed), (checks, rules, platform, layouts) ->
         PostScreenState(
             post = post,
             photos = photos,
@@ -103,6 +126,8 @@ class PostViewModel(private val container: AppContainer, private val postId: Lon
             rules = rules,
             platform = platform,
             tiktokFrames = layouts,
+            moments = moments,
+            ratingPending = ratingPending,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PostScreenState())
 

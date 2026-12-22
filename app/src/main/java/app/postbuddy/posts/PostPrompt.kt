@@ -16,15 +16,26 @@ data class PostTexts(
 )
 
 /** Ein Bild des Posts, wie das Sprachmodell es sieht (aus der Einzelbewertung). */
-data class PostPhotoInfo(val subject: String, val tags: List<String>, val note: String)
+data class PostPhotoInfo(
+    val subject: String,
+    val tags: List<String>,
+    /** Sachliche Notizen zum Bild. */
+    val note: String,
+    /** Tageszeit und ggf. Ort, z. B. "evening, Sintra". */
+    val moment: String = "",
+)
 
 /**
  * Prompt für die Post-Texte. Das Modell sieht nicht die Bilder selbst,
- * sondern ihre Beschreibungen aus der KI-Bewertung – das ist schnell und
- * reicht für gute Captions. Die Regeln entsprechen den Post-Regeln
- * (erste Zeile trägt allein, keine Engagement-Floskeln, 3–5 gezielte Hashtags).
+ * sondern sachliche Notizen aus der KI-Bewertung, dazu Datum, Tageszeit und
+ * Ort der Aufnahmen – das ist schnell und reicht für gute Captions. Die Regeln
+ * entsprechen den Post-Regeln (erste Zeile trägt allein, keine
+ * Engagement-Floskeln, 3–5 gezielte Hashtags).
  */
 object PostPrompt {
+
+    /** Erhöhen, wenn sich die Post-Prompts deutlich ändern → offene Vorschläge bekommen neue Texte. */
+    const val VERSION = 2
 
     const val SYSTEM = "You write social media captions for a person's own Instagram photo posts. Sound like a " +
         "real person, not like a brand or an advertisement. Never invent facts such as names, places or dates " +
@@ -43,30 +54,61 @@ object PostPrompt {
         language: CaptionLanguage,
         rules: PostRulesConfig = PostRulesConfig(),
         style: CaptionStyle = CaptionStyle.NONE,
+        /** Datum und Orte (siehe PhotoMoment.summary), leer = unbekannt. */
+        moment: String = "",
     ): String {
         val tags = if (rules.minHashtags == rules.maxHashtags) "${rules.maxHashtags}" else "${rules.minHashtags} to ${rules.maxHashtags}"
         val lang = language.promptName
-        val list = photos.mapIndexed { i, p ->
-            buildString {
-                append("${i + 1}. ").append(p.subject.ifBlank { "photo" })
-                if (p.tags.isNotEmpty()) append(" (").append(p.tags.joinToString(", ")).append(")")
-                if (p.note.isNotBlank()) append(" – ").append(p.note)
-            }
-        }.joinToString("\n")
         return """
             The person collected the photos of one event in a folder named "$eventName". Use this name only if it describes the occasion or place (e.g. "Lisa's birthday", "Lisbon"); ignore it if it is technical (dates, "Camera", "Folder").
-            The Instagram carousel shows these ${photos.size} photos in this order:
-            $list
+            The Instagram carousel shows these ${photos.size} photos in this order (notes, not finished sentences):
+            {{PHOTOS}}
 
             Write everything in $lang. Return one JSON object with exactly these fields:
             "caption_short": one line, at most 12 words, that works on its own (hook, curiosity, place or moment)
             "caption_story": a first line that works on its own, then 1 to 2 short sentences of context; weave in place, subject or occasion naturally
             "caption_funny": a light, witty version in 1 to 2 lines
-            "hashtags": $tags specific hashtags without the # sign, a mix of place, subject or niche, and theme; no generic giant tags like photooftheday, instagood, fyp or love
+            "hashtags": $tags specific hashtags without the # sign, a mix of place (if known), subject or niche, and theme; no generic giant tags like photooftheday, instagood, fyp or love
             "music": a music mood for the post in $lang, 2 to 5 words (for example "calm, lo-fi" or "upbeat summer pop")
+            Write about the occasion as a whole, the way the person would tell a friend. Pick one or two concrete details from the notes instead of listing the photos. Avoid empty phrases such as "unforgettable moments", "making memories" or "good vibes only".
             Rules for all captions: no hashtags inside the captions, at most one emoji each, at most one casual question to invite comments, no engagement bait such as "like if" or "tag a friend".
-        """.trimIndent() + styleBlock(style)
+        """.trimIndent().fillIn(photos, moment) + styleBlock(style)
     }
+
+    /** Nach trimIndent einsetzen: Mehrzeilige Einsätze würden sonst die Einrückung stören. */
+    internal fun String.fillIn(photos: List<PostPhotoInfo>, moment: String): String =
+        replace("{{PHOTOS}}", photoList(photos) + momentBlock(moment))
+
+    private fun momentBlock(moment: String): String = if (moment.isBlank()) "" else "\n\n" + moment +
+        "\nThis information comes from the photo files and is reliable. Mention the place where it sounds natural. " +
+        "Use date and time of day only for the mood (summer evening, weekend); never write a date or clock time."
+
+    /**
+     * Die Bilder als nummerierte Liste. Bei vielen Bildern werden die Notizen
+     * kürzer, damit Prompt und Antwort zusammen ins Modell passen.
+     */
+    internal fun photoList(photos: List<PostPhotoInfo>): String {
+        val noteChars = if (photos.isEmpty()) 0 else (NOTE_BUDGET_CHARS / photos.size).coerceAtMost(MAX_NOTE_CHARS)
+        return photos.mapIndexed { i, p ->
+            buildString {
+                append("${i + 1}. ").append(p.subject.ifBlank { "photo" })
+                if (p.moment.isNotBlank()) append(" [").append(p.moment).append("]")
+                if (p.tags.isNotEmpty() && photos.size <= MAX_PHOTOS_WITH_TAGS) append(" (").append(p.tags.joinToString(", ")).append(")")
+                if (p.note.isNotBlank()) append(" – ").append(shorten(p.note, noteChars))
+            }
+        }.joinToString("\n")
+    }
+
+    private fun shorten(text: String, max: Int): String {
+        val t = text.trim().replace(Regex("\\s+"), " ")
+        if (t.length <= max) return t
+        return t.take(max).substringBeforeLast(' ').trimEnd(',', ';', ':', ' ') + "…"
+    }
+
+    /** Alle Notizen zusammen (≈ 550 Token von 2048 für Prompt und Antwort). */
+    private const val NOTE_BUDGET_CHARS = 1800
+    private const val MAX_NOTE_CHARS = 260
+    private const val MAX_PHOTOS_WITH_TAGS = 8
 
     /** Gelernter Stil: frühere Captions als Vorbild für Ton und Länge, nie für den Inhalt. */
     fun styleBlock(style: CaptionStyle): String {

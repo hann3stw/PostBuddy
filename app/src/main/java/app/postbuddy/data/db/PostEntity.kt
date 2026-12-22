@@ -164,6 +164,8 @@ data class PlanRow(
     val subject: String?,
     val caption: String?,
     val tags: String?,
+    /** Erkannte Motive für den Zuschnitt (siehe SubjectFinder). */
+    val subjects: String?,
     /** Schon auf Instagram gepostet oder in einem bearbeiteten Post verwendet. */
     val posted: Boolean,
 )
@@ -189,8 +191,13 @@ data class EventPhotoRow(
     val aesthetic: Float?,
 )
 
-/** Bildgröße (nach EXIF-Drehung). */
-data class PhotoSize(val width: Int, val height: Int)
+/** Bildgröße (nach EXIF-Drehung) und erkannte Motive, Grundlage des Zuschnitts. */
+data class PhotoFrame(
+    @ColumnInfo(name = "photo_id") val photoId: Long,
+    val width: Int,
+    val height: Int,
+    val subjects: String?,
+)
 
 /** Gesichtsrechteck (Analysebild-Pixel) für den Zuschnitt. */
 data class FaceBoxRow(
@@ -200,6 +207,9 @@ data class FaceBoxRow(
     @ColumnInfo(name = "box_right") val right: Int,
     @ColumnInfo(name = "box_bottom") val bottom: Int,
 )
+
+/** Vorläufige Vorschläge bekommen noch keine Texte: Sie ändern sich, sobald die KI alle Fotos bewertet hat. */
+private const val FINAL = "event_id NOT IN (SELECT id FROM events WHERE provisional = 1)"
 
 @Dao
 interface PostDao {
@@ -211,6 +221,13 @@ interface PostDao {
 
     @Query("SELECT * FROM posts WHERE event_id = :eventId AND platform = :platform AND status = 'SUGGESTED'")
     suspend fun suggested(eventId: Long, platform: Platform): List<PostEntity>
+
+    /** Gepostete und bearbeitete Posts – sie zählen bei einer festen Anzahl Posts mit. */
+    @Query(
+        "SELECT COUNT(*) FROM posts WHERE event_id = :eventId AND platform = :platform " +
+            "AND (status = 'POSTED' OR edited = 1 OR tiktok_posted_at IS NOT NULL)",
+    )
+    suspend fun countKept(eventId: Long, platform: Platform): Int
 
     @Query("DELETE FROM posts WHERE event_id = :eventId AND platform = :platform AND status = 'SUGGESTED' AND edited = 0 AND tiktok_posted_at IS NULL")
     suspend fun deleteSuggested(eventId: Long, platform: Platform)
@@ -261,10 +278,10 @@ interface PostDao {
     )
     fun observePhotosOf(postId: Long): Flow<List<PostPhotoWithPhoto>>
 
-    @Query("SELECT * FROM posts WHERE status = 'SUGGESTED' AND caption_short IS NULL AND caption_error IS NULL ORDER BY variant, slot, id")
+    @Query("SELECT * FROM posts WHERE status = 'SUGGESTED' AND caption_short IS NULL AND caption_error IS NULL AND $FINAL ORDER BY variant, slot, id")
     suspend fun withoutCaptions(): List<PostEntity>
 
-    @Query("SELECT COUNT(*) FROM posts WHERE status = 'SUGGESTED' AND caption_short IS NULL AND caption_error IS NULL")
+    @Query("SELECT COUNT(*) FROM posts WHERE status = 'SUGGESTED' AND caption_short IS NULL AND caption_error IS NULL AND $FINAL")
     suspend fun countWithoutCaptions(): Int
 
     @Query(
@@ -295,12 +312,12 @@ interface PostDao {
 
     /** Erst wenn die Instagram-Texte stehen; Vorschläge vor Geposteten. */
     @Query(
-        "SELECT * FROM posts WHERE tiktok_title IS NULL AND tiktok_error IS NULL AND tiktok_posted_at IS NULL " +
+        "SELECT * FROM posts WHERE tiktok_title IS NULL AND tiktok_error IS NULL AND tiktok_posted_at IS NULL AND $FINAL " +
             "ORDER BY status DESC, variant, slot, id",
     )
     suspend fun withoutTikTokTexts(): List<PostEntity>
 
-    @Query("SELECT COUNT(*) FROM posts WHERE tiktok_title IS NULL AND tiktok_error IS NULL AND tiktok_posted_at IS NULL")
+    @Query("SELECT COUNT(*) FROM posts WHERE tiktok_title IS NULL AND tiktok_error IS NULL AND tiktok_posted_at IS NULL AND $FINAL")
     suspend fun countWithoutTikTokTexts(): Int
 
     @Query(
@@ -375,7 +392,7 @@ interface PostDao {
 
     @Query(
         "SELECT a.photo_id, a.group_id, a.captured_at, a.width, a.height, a.final_score, a.has_me, a.is_group_best, " +
-            "a.face_count, a.largest_face_area, a.mean_r, a.mean_g, a.mean_b, a.mean_saturation, a.embedding, " +
+            "a.face_count, a.largest_face_area, a.mean_r, a.mean_g, a.mean_b, a.mean_saturation, a.embedding, a.subjects, " +
             "CASE WHEN ai.ok = 1 THEN ai.hook END AS hook, CASE WHEN ai.ok = 1 THEN ai.aesthetic END AS aesthetic, " +
             "CASE WHEN ai.ok = 1 THEN ai.subject END AS subject, CASE WHEN ai.ok = 1 THEN ai.caption END AS caption, " +
             "CASE WHEN ai.ok = 1 THEN ai.tags END AS tags, " +
@@ -401,8 +418,8 @@ interface PostDao {
     )
     fun observeEventPhotos(eventId: Long): Flow<List<EventPhotoRow>>
 
-    @Query("SELECT width, height FROM photo_analysis WHERE photo_id = :photoId")
-    suspend fun photoSize(photoId: Long): PhotoSize?
+    @Query("SELECT photo_id, width, height, subjects FROM photo_analysis WHERE photo_id = :photoId")
+    suspend fun photoFrame(photoId: Long): PhotoFrame?
 
     @Query("SELECT f.photo_id, f.box_left, f.box_top, f.box_right, f.box_bottom FROM photo_face f WHERE f.photo_id IN (:photoIds)")
     suspend fun faceBoxes(photoIds: List<Long>): List<FaceBoxRow>

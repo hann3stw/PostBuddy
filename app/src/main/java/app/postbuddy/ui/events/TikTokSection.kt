@@ -1,6 +1,5 @@
 package app.postbuddy.ui.events
 
-import android.text.format.DateUtils
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -16,27 +15,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.postbuddy.R
-import app.postbuddy.posts.PostExporter
 import app.postbuddy.posts.TikTokFrame
 import app.postbuddy.ui.common.PbCard
 import app.postbuddy.ui.common.SectionLabel
@@ -67,67 +57,6 @@ fun TikTokPager(state: PostScreenState) {
                 .padding(top = 12.dp, end = 84.dp)
                 .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
                 .padding(horizontal = 10.dp, vertical = 4.dp),
-        )
-    }
-}
-
-/** Teilen an TikTok, Status „Auf TikTok gepostet“. */
-@Composable
-fun TikTokShare(
-    state: PostScreenState,
-    onShare: () -> Unit,
-    onMarkPosted: () -> Unit,
-    onUnmark: () -> Unit,
-) {
-    val post = state.post ?: return
-    val context = LocalContext.current
-    val installed = remember { PostExporter.tiktokPackage(context) != null }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        post.tiktokPostedAt?.let { at ->
-            PbCard {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.secondary)
-                    Spacer(Modifier.width(12.dp))
-                    Text(
-                        stringResource(
-                            R.string.tiktok_posted_at,
-                            DateUtils.getRelativeTimeSpanString(at, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString(),
-                        ),
-                        style = MaterialTheme.typography.titleSmall,
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-                Spacer(Modifier.height(8.dp))
-                TextButton(onClick = onUnmark) { Text(stringResource(R.string.post_unmark)) }
-            }
-        }
-        Button(onClick = onShare, enabled = !state.exporting, modifier = Modifier.fillMaxWidth()) {
-            if (state.exporting) {
-                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                Spacer(Modifier.width(10.dp))
-                Text(stringResource(R.string.post_preparing))
-            } else {
-                Icon(Icons.Filled.Share, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(10.dp))
-                Text(stringResource(if (installed) R.string.tiktok_share else R.string.post_share))
-            }
-        }
-        if (!post.postedOnTikTok) {
-            OutlinedButton(onClick = onMarkPosted, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.tiktok_mark_posted))
-            }
-        }
-        if (state.photos.size > TikTokFrame.MAX_PHOTOS) {
-            Text(
-                stringResource(R.string.tiktok_too_many, TikTokFrame.MAX_PHOTOS),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.error,
-            )
-        }
-        Text(
-            stringResource(R.string.tiktok_share_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -177,6 +106,11 @@ fun TikTokTexts(state: PostScreenState, onCopy: (String) -> Unit, onRewrite: () 
                 TextButton(onClick = onEdit) { Text(stringResource(R.string.text_write_own)) }
             }
         }
+        state.ratingPending -> Text(
+            stringResource(R.string.post_caption_after_rating),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         else -> Row(verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
             Spacer(Modifier.width(12.dp))

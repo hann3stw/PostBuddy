@@ -1,6 +1,7 @@
 package app.postbuddy.posts
 
 import app.postbuddy.ai.AiParseException
+import app.postbuddy.posts.PostPrompt.fillIn
 import app.postbuddy.ai.CaptionLanguage
 import app.postbuddy.learning.CaptionStyle
 import com.google.gson.JsonObject
@@ -30,27 +31,23 @@ object TikTokPrompt {
         language: CaptionLanguage,
         rules: PostRulesConfig = PostRulesConfig(),
         style: CaptionStyle = CaptionStyle.NONE,
+        /** Datum und Orte (siehe PhotoMoment.summary), leer = unbekannt. */
+        moment: String = "",
     ): String {
         val tags = if (rules.minHashtags == rules.maxHashtags) "${rules.maxHashtags}" else "${rules.minHashtags} to ${rules.maxHashtags}"
         val lang = language.promptName
-        val list = photos.mapIndexed { i, p ->
-            buildString {
-                append("${i + 1}. ").append(p.subject.ifBlank { "photo" })
-                if (p.tags.isNotEmpty()) append(" (").append(p.tags.joinToString(", ")).append(")")
-                if (p.note.isNotBlank()) append(" – ").append(p.note)
-            }
-        }.joinToString("\n")
         return """
             The person collected the photos of one event in a folder named "$eventName". Use this name only if it describes the occasion or place (e.g. "Lisa's birthday", "Lisbon"); ignore it if it is technical (dates, "Camera", "Folder").
-            The TikTok photo post shows these ${photos.size} photos in this order:
-            $list
+            The TikTok photo post shows these ${photos.size} photos in this order (notes, not finished sentences):
+            {{PHOTOS}}
 
             Write everything in $lang. Return one JSON object with exactly these fields:
             "title": the hook shown on the post, ideally under 60 characters and never more than 90; it should make people stop scrolling and swipe through the photos (curiosity, a feeling or a bold statement); no hashtags, at most one emoji
             "description": 2 to 4 short sentences (about 150 to 400 characters) that tell the story behind the photos; name the place, activity or subject in the first sentence with the plain words people would type into TikTok search; no hashtags, at most one emoji, at most one casual question
-            "hashtags": $tags specific hashtags without the # sign, a mix of place, subject or niche, and theme; no generic giant tags like fyp, foryou, viral or photooftheday
+            "hashtags": $tags specific hashtags without the # sign, a mix of place (if known), subject or niche, and theme; no generic giant tags like fyp, foryou, viral or photooftheday
+            Tell it as one story instead of listing the photos, and use concrete details from the notes instead of empty phrases such as "unforgettable moments" or "making memories".
             Never use engagement bait such as "like if", "follow for more" or "tag a friend".
-        """.trimIndent() + styleBlock(style)
+        """.trimIndent().fillIn(photos, moment) + styleBlock(style)
     }
 
     /** Gelernter Stil: frühere TikTok-Texte als Vorbild für Ton und Länge, nie für den Inhalt. */

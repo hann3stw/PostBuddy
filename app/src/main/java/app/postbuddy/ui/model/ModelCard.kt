@@ -223,7 +223,7 @@ private fun TestResult(test: ModelTestState) {
                 String.format(Locale.getDefault(), "%.1f", r.durationMs / 1000f),
                 formatScore(r.aesthetic / 10f),
                 formatScore(r.hook / 10f),
-                r.caption,
+                r.details.ifBlank { r.subject },
             )
         }
     }

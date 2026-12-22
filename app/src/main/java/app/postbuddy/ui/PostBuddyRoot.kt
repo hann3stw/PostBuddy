@@ -1,6 +1,7 @@
 package app.postbuddy.ui
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
@@ -96,7 +97,8 @@ fun PostBuddyRoot() {
         NavHost(
             navController = navController,
             startDestination = TopLevel.Home.route,
-            modifier = Modifier.padding(padding),
+            // Schon abgezogene Systemleisten nicht in den Screens noch einmal abziehen.
+            modifier = Modifier.padding(padding).consumeWindowInsets(padding),
         ) {
             composable(TopLevel.Home.route) {
                 HomeScreen(

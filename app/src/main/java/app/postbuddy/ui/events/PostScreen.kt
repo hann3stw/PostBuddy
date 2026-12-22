@@ -3,6 +3,7 @@ package app.postbuddy.ui.events
 import android.content.ActivityNotFoundException
 import android.text.format.DateUtils
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,6 +34,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -72,6 +74,8 @@ import app.postbuddy.R
 import app.postbuddy.data.db.Platform
 import app.postbuddy.data.db.PostEntity
 import app.postbuddy.data.db.PostStatus
+import app.postbuddy.place.PhotoMoment
+import app.postbuddy.place.PlaceNames
 import app.postbuddy.posts.PostExporter
 import app.postbuddy.ui.common.CroppedPhoto
 import app.postbuddy.ui.common.PbCard
@@ -81,7 +85,10 @@ import app.postbuddy.ui.common.EditField
 import app.postbuddy.ui.common.TextEditDialog
 import app.postbuddy.posts.TikTokFrame
 import app.postbuddy.ui.common.appViewModel
+import app.postbuddy.ui.common.currentLocale
 import kotlinx.coroutines.launch
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -218,6 +225,20 @@ fun PostScreen(postId: Long, onBack: () -> Unit, onEdit: (tiktok: Boolean) -> Un
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
+        // Teilen ist immer erreichbar, egal wie weit man gescrollt hat.
+        bottomBar = {
+            if (post != null) {
+                val tiktok = state.platform == Platform.TIKTOK
+                ShareBar(
+                    tiktok = tiktok,
+                    exporting = state.exporting,
+                    failed = state.exportFailed,
+                    posted = if (tiktok) post.postedOnTikTok else post.status == PostStatus.POSTED,
+                    onShare = { if (tiktok) shareTikTok() else share() },
+                    onMarkPosted = { if (tiktok) markTikTokPosted() else markPosted() },
+                )
+            }
+        },
     ) { padding ->
         if (post == null) return@Scaffold
         Column(
@@ -242,39 +263,39 @@ fun PostScreen(postId: Long, onBack: () -> Unit, onEdit: (tiktok: Boolean) -> Un
                     }
                 }
             }
-            if (state.platform == Platform.TIKTOK) {
-                if (state.photos.isNotEmpty()) {
-                    TikTokPager(state)
+            val tiktok = state.platform == Platform.TIKTOK
+
+            // --- Bilder (so, wie sie gepostet werden) ------------------------
+            if (state.photos.isNotEmpty()) {
+                if (tiktok) TikTokPager(state) else InstagramPager(state)
+                Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    MomentLine(state.moments)
                     Text(
-                        stringResource(R.string.tiktok_frame_hint),
+                        stringResource(if (tiktok) R.string.tiktok_frame_hint else R.string.post_order_hint),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 20.dp),
                     )
-                }
-                Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    TikTokShare(
-                        state,
-                        onShare = { shareTikTok() },
-                        onMarkPosted = { markTikTokPosted() },
-                        onUnmark = { vm.setTikTokPosted(false) },
-                    )
-                    FriendsButton(enabled = !state.exporting, onClick = { shareFriends() })
-                    if (post.status == PostStatus.SUGGESTED) {
-                        OutlinedButton(onClick = { onEdit(true) }, modifier = Modifier.fillMaxWidth()) {
-                            Icon(Icons.Filled.Edit, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.post_edit_tiktok))
-                        }
-                    }
-                    if (state.exportFailed) {
+                    if (tiktok && state.photos.size > TikTokFrame.MAX_PHOTOS) {
                         Text(
-                            stringResource(R.string.post_export_failed),
+                            stringResource(R.string.tiktok_too_many, TikTokFrame.MAX_PHOTOS),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.error,
                         )
                     }
-                    SectionLabel(stringResource(R.string.tiktok_texts_title), Modifier.padding(top = 8.dp))
+                }
+            }
+
+            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                if (state.provisional) ProvisionalCard(running = true, onAnalyzeNow = null)
+                if (tiktok) {
+                    post.tiktokPostedAt?.let { PostedCard(R.string.tiktok_posted_at, it) { vm.setTikTokPosted(false) } }
+                } else if (post.status == PostStatus.POSTED) {
+                    PostedCard(R.string.post_posted_at, post.postedAt ?: System.currentTimeMillis()) { vm.setPosted(false) }
+                }
+
+                // --- Texte ---------------------------------------------------
+                if (tiktok) {
+                    SectionLabel(stringResource(R.string.tiktok_texts_title))
                     TikTokTexts(
                         state,
                         onCopy = { text ->
@@ -284,116 +305,46 @@ fun PostScreen(postId: Long, onBack: () -> Unit, onEdit: (tiktok: Boolean) -> Un
                         onRewrite = vm::rewriteTikTokTexts,
                         onEdit = { editing = "tiktok" },
                     )
-                    MusicTip(post)
-                }
-                return@Column
-            }
-            // --- Bilder (so, wie sie gepostet werden) ------------------------
-            if (state.photos.isNotEmpty()) {
-                val pager = rememberPagerState { state.photos.size }
-                Box {
-                    HorizontalPager(
-                        state = pager,
-                        contentPadding = PaddingValues(horizontal = 20.dp),
-                        pageSpacing = 8.dp,
-                    ) { page ->
-                        CroppedPhoto(state.photos[page], Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)))
-                    }
-                    Text(
-                        "${pager.currentPage + 1} / ${state.photos.size}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color.White,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(top = 12.dp, end = 32.dp)
-                            .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                } else {
+                    SectionLabel(stringResource(R.string.post_caption_title))
+                    CaptionChoice(
+                        state,
+                        onChoose = vm::chooseCaption,
+                        onRetry = vm::rewriteCaptions,
+                        onEdit = { editing = "caption" },
                     )
+                    if (state.hashtags.isNotEmpty() || post.hasCaptions) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            SectionLabel(stringResource(R.string.post_hashtags_title), Modifier.weight(1f))
+                            TextButton(onClick = { editing = "hashtags" }) { Text(stringResource(R.string.text_edit)) }
+                        }
+                        Text(
+                            state.hashtags.joinToString("  ") { "#$it" },
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.secondary,
+                        )
+                    }
                 }
                 Text(
-                    stringResource(R.string.post_order_hint),
+                    stringResource(if (tiktok) R.string.tiktok_share_hint else R.string.post_share_hint),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 20.dp),
                 )
-            }
-
-            Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                // --- Teilen / Status -----------------------------------------
-                if (post.status == PostStatus.POSTED) {
-                    PbCard {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.secondary)
-                            Spacer(Modifier.width(12.dp))
-                            Text(
-                                stringResource(
-                                    R.string.post_posted_at,
-                                    DateUtils.getRelativeTimeSpanString(
-                                        post.postedAt ?: System.currentTimeMillis(),
-                                        System.currentTimeMillis(),
-                                        DateUtils.MINUTE_IN_MILLIS,
-                                    ).toString(),
-                                ),
-                                style = MaterialTheme.typography.titleSmall,
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        Spacer(Modifier.height(8.dp))
-                        TextButton(onClick = { vm.setPosted(false) }) { Text(stringResource(R.string.post_unmark)) }
-                    }
-                }
-                ShareButtons(
-                    exporting = state.exporting,
-                    posted = post.status == PostStatus.POSTED,
-                    onShare = { share() },
-                    onMarkPosted = { markPosted() },
-                )
-                FriendsButton(enabled = !state.exporting, onClick = { shareFriends() })
-                if (post.status == PostStatus.SUGGESTED) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedButton(onClick = { onEdit(false) }, modifier = Modifier.weight(1f)) {
-                            Icon(Icons.Filled.Edit, null, Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.post_edit))
-                        }
-                        if (post.edited) {
-                            Spacer(Modifier.width(8.dp))
-                            TextButton(onClick = { confirmDiscard = true }) { Text(stringResource(R.string.post_discard_edits)) }
-                        }
-                    }
-                }
-                PostCheckCard(state.checks, state.rules)
-                if (state.exportFailed) {
-                    Text(
-                        stringResource(R.string.post_export_failed),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
-
-                // --- Texte ---------------------------------------------------
-                SectionLabel(stringResource(R.string.post_caption_title), Modifier.padding(top = 8.dp))
-                CaptionChoice(
-                    state,
-                    onChoose = vm::chooseCaption,
-                    onRetry = vm::rewriteCaptions,
-                    onEdit = { editing = "caption" },
-                )
-
-                if (state.hashtags.isNotEmpty() || post.hasCaptions) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        SectionLabel(stringResource(R.string.post_hashtags_title), Modifier.weight(1f))
-                        TextButton(onClick = { editing = "hashtags" }) { Text(stringResource(R.string.text_edit)) }
-                    }
-                    Text(
-                        state.hashtags.joinToString("  ") { "#$it" },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.secondary,
-                    )
-                }
-
-                // --- Musik-Tipp ----------------------------------------------
                 MusicTip(post)
+
+                // --- Prüfen und ändern ---------------------------------------
+                if (!tiktok) PostCheckCard(state.checks, state.rules)
+                if (post.status == PostStatus.SUGGESTED) {
+                    OutlinedButton(onClick = { onEdit(tiktok) }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Filled.Edit, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(if (tiktok) R.string.post_edit_tiktok else R.string.post_edit))
+                    }
+                    if (post.edited && !tiktok) {
+                        TextButton(onClick = { confirmDiscard = true }) { Text(stringResource(R.string.post_discard_edits)) }
+                    }
+                }
+                FriendsButton(enabled = !state.exporting, onClick = { shareFriends() })
             }
         }
     }
@@ -510,32 +461,123 @@ private fun FriendsButton(enabled: Boolean, onClick: () -> Unit) {
     }
 }
 
+/** Feste Leiste unten: teilen und als gepostet markieren. */
 @Composable
-private fun ShareButtons(exporting: Boolean, posted: Boolean, onShare: () -> Unit, onMarkPosted: () -> Unit) {
+private fun ShareBar(
+    tiktok: Boolean,
+    exporting: Boolean,
+    failed: Boolean,
+    posted: Boolean,
+    onShare: () -> Unit,
+    onMarkPosted: () -> Unit,
+) {
     val context = LocalContext.current
-    val instagram = remember { PostExporter.isInstagramInstalled(context) }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(onClick = onShare, enabled = !exporting, modifier = Modifier.fillMaxWidth()) {
-            if (exporting) {
-                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                Spacer(Modifier.width(10.dp))
-                Text(stringResource(R.string.post_preparing))
+    val installed = remember(tiktok) {
+        if (tiktok) PostExporter.tiktokPackage(context) != null else PostExporter.isInstagramInstalled(context)
+    }
+    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Column(
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 4.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (failed) {
+                Text(
+                    stringResource(R.string.post_export_failed),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(bottom = 6.dp),
+                )
+            }
+            Button(onClick = onShare, enabled = !exporting, modifier = Modifier.fillMaxWidth()) {
+                if (exporting) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(10.dp))
+                    Text(stringResource(R.string.post_preparing))
+                } else {
+                    Icon(Icons.Filled.Share, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Text(
+                        stringResource(
+                            when {
+                                !installed -> R.string.post_share
+                                tiktok -> R.string.tiktok_share
+                                else -> R.string.post_share_instagram
+                            },
+                        ),
+                    )
+                }
+            }
+            if (!posted) {
+                TextButton(onClick = onMarkPosted) {
+                    Text(stringResource(if (tiktok) R.string.tiktok_mark_posted else R.string.post_mark_posted))
+                }
             } else {
-                Icon(Icons.Filled.Share, null, Modifier.size(18.dp))
-                Spacer(Modifier.width(10.dp))
-                Text(stringResource(if (instagram) R.string.post_share_instagram else R.string.post_share))
+                Spacer(Modifier.height(6.dp))
             }
         }
-        if (!posted) {
-            OutlinedButton(onClick = onMarkPosted, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.post_mark_posted))
-            }
+    }
+}
+
+@Composable
+private fun InstagramPager(state: PostScreenState) {
+    val pager = rememberPagerState { state.photos.size }
+    Box {
+        HorizontalPager(
+            state = pager,
+            contentPadding = PaddingValues(horizontal = 20.dp),
+            pageSpacing = 8.dp,
+        ) { page ->
+            CroppedPhoto(state.photos[page], Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)))
         }
         Text(
-            stringResource(R.string.post_share_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            "${pager.currentPage + 1} / ${state.photos.size}",
+            style = MaterialTheme.typography.labelMedium,
+            color = Color.White,
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 12.dp, end = 32.dp)
+                .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+                .padding(horizontal = 10.dp, vertical = 4.dp),
         )
+    }
+}
+
+/** "15. August 2026 · Lissabon, Portugal" – was die KI für die Texte über Zeit und Ort weiß. */
+@Composable
+private fun MomentLine(moments: List<PhotoMoment>) {
+    val locale = currentLocale()
+    val text = remember(moments, locale) {
+        val format = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(locale)
+        val days = moments.mapNotNull { it.time?.toLocalDate() }
+        val date = when {
+            days.isEmpty() -> null
+            days.min() == days.max() -> format.format(days.min())
+            else -> format.format(days.min()) + " – " + format.format(days.max())
+        }
+        val places = PhotoMoment.places(moments).joinToString(" / ") { PlaceNames.label(it, locale) }
+        listOfNotNull(date, places.takeIf { it.isNotBlank() }).joinToString(" · ")
+    }
+    if (text.isNotBlank()) Text(text, style = MaterialTheme.typography.bodyMedium)
+}
+
+@Composable
+private fun PostedCard(@StringRes label: Int, at: Long, onUnmark: () -> Unit) {
+    PbCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.CheckCircle, null, tint = MaterialTheme.colorScheme.secondary)
+            Spacer(Modifier.width(12.dp))
+            Text(
+                stringResource(
+                    label,
+                    DateUtils.getRelativeTimeSpanString(at, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString(),
+                ),
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.weight(1f),
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        TextButton(onClick = onUnmark) { Text(stringResource(R.string.post_unmark)) }
     }
 }
 
@@ -613,6 +655,14 @@ private fun CaptionChoice(state: PostScreenState, onChoose: (Int) -> Unit, onRet
                 TextButton(onClick = onRetry) { Text(stringResource(R.string.post_caption_retry)) }
                 TextButton(onClick = onEdit) { Text(stringResource(R.string.text_write_own)) }
             }
+        }
+        state.ratingPending -> Column {
+            Text(
+                stringResource(R.string.post_caption_after_rating),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            TextButton(onClick = onEdit) { Text(stringResource(R.string.text_write_own)) }
         }
         else -> Row(verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)

@@ -61,6 +61,8 @@ data class PhotoAnalysisEntity(
     @ColumnInfo(name = "eye_open_min") val eyeOpenMin: Float? = null,
     /** … und die Kopfneigung dieses Gesichts in Grad (negativ = nach unten). */
     @ColumnInfo(name = "head_pitch") val headPitch: Float? = null,
+    /** Erkannte Motive für den Zuschnitt, wichtigstes zuerst (siehe SubjectFinder.encode). */
+    val subjects: String? = null,
 
     // --- Scores 0..1 -------------------------------------------------------
     @ColumnInfo(name = "sharpness_score") val sharpnessScore: Float,

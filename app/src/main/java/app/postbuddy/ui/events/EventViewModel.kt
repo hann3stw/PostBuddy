@@ -49,6 +49,11 @@ data class EventRulesUi(
 
 class EventViewModel(private val container: AppContainer, private val eventId: Long) : ViewModel() {
 
+    init {
+        // Dieses Ereignis kommt in der Analyse zuerst dran.
+        viewModelScope.launch { container.eventCoordinator.onEventOpened(eventId) }
+    }
+
     val rules: StateFlow<EventRulesUi?> = combine(
         container.database.eventDao().observe(eventId),
         container.postRules.rules,

@@ -197,7 +197,7 @@ fun EventScreen(eventId: Long, onBack: () -> Unit, onOpenPost: (Long) -> Unit) {
                     )
                 }
                 items(state.edited, key = { "edited_${it.post.id}" }) { p ->
-                    EditedCard(p, onOpen = { onOpenPost(p.post.id) })
+                    EditedCard(p, event.summary.provisional, onOpen = { onOpenPost(p.post.id) })
                 }
             }
 
@@ -214,8 +214,13 @@ fun EventScreen(eventId: Long, onBack: () -> Unit, onOpenPost: (Long) -> Unit) {
                         }
                     }
                 }
+                if (event.summary.provisional && state.slots.isNotEmpty()) {
+                    item {
+                        ProvisionalCard(running = state.analysis is AnalysisRunState.Running, onAnalyzeNow = { vm.analyzeNow() })
+                    }
+                }
                 items(state.slots, key = { "slot_${it.slot}" }) { slot ->
-                    SlotCard(slot, onOpenPost)
+                    SlotCard(slot, event.summary.provisional, onOpenPost)
                 }
             }
 
@@ -281,9 +286,27 @@ private fun EmptySuggestions(pending: Int, photos: Int, analysis: AnalysisRunSta
     }
 }
 
+/** Vorschläge nur nach Technik: werden besser, sobald die KI alle Fotos bewertet hat. */
+@Composable
+fun ProvisionalCard(running: Boolean, onAnalyzeNow: (() -> Unit)?) {
+    PbCard {
+        Text(stringResource(R.string.provisional_title), style = MaterialTheme.typography.titleSmall)
+        Spacer(Modifier.height(4.dp))
+        Text(
+            stringResource(if (running || onAnalyzeNow == null) R.string.provisional_body else R.string.provisional_body_waiting),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (!running && onAnalyzeNow != null) {
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(onClick = onAnalyzeNow) { Text(stringResource(R.string.analysis_start_now)) }
+        }
+    }
+}
+
 /** Ein Vorschlag mit Umschalter Vorschlag / Alternative 1 / Alternative 2. */
 @Composable
-private fun SlotCard(slot: SlotUi, onOpenPost: (Long) -> Unit) {
+private fun SlotCard(slot: SlotUi, provisional: Boolean, onOpenPost: (Long) -> Unit) {
     var selected by rememberSaveable(slot.slot) { mutableIntStateOf(0) }
     val current = slot.variants.getOrElse(selected) { slot.variants.first() }
     PbCard {
@@ -322,14 +345,14 @@ private fun SlotCard(slot: SlotUi, onOpenPost: (Long) -> Unit) {
             }
         }
         Spacer(Modifier.height(12.dp))
-        CaptionPreview(current)
+        CaptionPreview(current, provisional)
         Spacer(Modifier.height(12.dp))
         Button(onClick = { onOpenPost(current.post.id) }) { Text(stringResource(R.string.post_open)) }
     }
 }
 
 @Composable
-private fun EditedCard(p: PostUi, onOpen: () -> Unit) {
+private fun EditedCard(p: PostUi, provisional: Boolean, onOpen: () -> Unit) {
     PbCard {
         Text(
             stringResource(if (p.post.edited) R.string.post_title_edited else R.string.post_title_tiktok),
@@ -356,18 +379,19 @@ private fun EditedCard(p: PostUi, onOpen: () -> Unit) {
             }
         }
         Spacer(Modifier.height(12.dp))
-        CaptionPreview(p)
+        CaptionPreview(p, provisional)
         Spacer(Modifier.height(12.dp))
         Button(onClick = onOpen) { Text(stringResource(R.string.post_open)) }
     }
 }
 
 @Composable
-private fun CaptionPreview(p: PostUi) {
+private fun CaptionPreview(p: PostUi, provisional: Boolean) {
     val post = p.post
     val text = when {
         post.hasCaptions || post.captionCustom != null -> post.chosenCaptionText.orEmpty()
         post.captionError != null -> stringResource(R.string.post_caption_failed)
+        provisional -> stringResource(R.string.post_caption_after_rating)
         else -> stringResource(R.string.post_caption_pending)
     }
     Text(
@@ -507,7 +531,7 @@ private fun EventRulesDialog(rules: EventRulesUi, onDismiss: () -> Unit, onSave:
                     steps = PostRules.INSTAGRAM_MAX_PHOTOS - 2,
                 )
                 Text(
-                    stringResource(R.string.event_rules_hint),
+                    stringResource(R.string.event_rules_hint, minPhotos.roundToInt()),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

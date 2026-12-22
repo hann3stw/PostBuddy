@@ -27,9 +27,11 @@ interface AnalysisDao {
 
     // --- Warteschlange --------------------------------------------------------
 
+    /** Zuletzt geöffnetes Ereignis zuerst, dann das neueste – so wird eines nach dem anderen fertig. */
     @Query(
-        "SELECT p.* FROM photos p WHERE p.missing = 0 AND p.analysis_state = 'PENDING' AND $ELIGIBLE " +
-            "ORDER BY p.last_modified DESC LIMIT :limit",
+        "SELECT p.* FROM photos p LEFT JOIN events e ON e.id = p.event_id " +
+            "WHERE p.missing = 0 AND p.analysis_state = 'PENDING' AND $ELIGIBLE " +
+            "ORDER BY COALESCE(e.opened_at, 0) DESC, COALESCE(e.created_at, 0) DESC, p.event_id, p.last_modified DESC LIMIT :limit",
     )
     suspend fun nextPending(cutoff: Long, limit: Int): List<PhotoEntity>
 
@@ -145,20 +147,22 @@ interface AnalysisDao {
      */
     @Query(
         "SELECT a.photo_id, a.group_id, a.technical_score, a.captured_at, a.has_me, a.is_group_best, " +
+            "p.event_id, COALESCE(e.opened_at, 0) AS event_opened_at, COALESCE(e.created_at, 0) AS event_created_at, " +
             "(ai.photo_id IS NOT NULL AND ai.ai_version >= :aiVersion) AS done, " +
             "(ai.photo_id IS NOT NULL AND ai.ai_version >= :aiVersion AND ai.ok = 1) AS rated " +
             "FROM photo_analysis a JOIN photos p ON p.id = a.photo_id " +
-            "LEFT JOIN photo_ai ai ON ai.photo_id = a.photo_id " +
+            "LEFT JOIN photo_ai ai ON ai.photo_id = a.photo_id LEFT JOIN events e ON e.id = p.event_id " +
             "WHERE p.missing = 0 AND p.analysis_state IN ('DONE', 'PENDING') AND $ELIGIBLE",
     )
     suspend fun aiCandidateRows(cutoff: Long, aiVersion: Int): List<AiCandidateRow>
 
     @Query(
         "SELECT a.photo_id, a.group_id, a.technical_score, a.captured_at, a.has_me, a.is_group_best, " +
+            "p.event_id, COALESCE(e.opened_at, 0) AS event_opened_at, COALESCE(e.created_at, 0) AS event_created_at, " +
             "(ai.photo_id IS NOT NULL AND ai.ai_version >= :aiVersion) AS done, " +
             "(ai.photo_id IS NOT NULL AND ai.ai_version >= :aiVersion AND ai.ok = 1) AS rated " +
             "FROM photo_analysis a JOIN photos p ON p.id = a.photo_id " +
-            "LEFT JOIN photo_ai ai ON ai.photo_id = a.photo_id " +
+            "LEFT JOIN photo_ai ai ON ai.photo_id = a.photo_id LEFT JOIN events e ON e.id = p.event_id " +
             "WHERE p.missing = 0 AND p.analysis_state IN ('DONE', 'PENDING') AND $ELIGIBLE",
     )
     fun observeAiCandidateRows(cutoff: Long, aiVersion: Int): Flow<List<AiCandidateRow>>
