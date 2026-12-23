@@ -236,7 +236,8 @@ Standortdaten.
 
 ```bash
 ./gradlew assembleDebug          # Debug-APK (parallel zur Release-Version installierbar)
-./gradlew testDebugUnitTest      # Unit-Tests
+./gradlew testDebugUnitTest      # Unit-Tests und Klick-Test durch die App (ohne Handy)
+PB_SHOTS_DIR=/pfad ./gradlew testDebugUnitTest --tests '*PostFlowTest*'   # dazu Screenshots
 ```
 
 Zum Kalibrieren an eigenen Fotos (nur lokal, Fotos nie ins Repository): Bilder als PPM in einen

@@ -36,6 +36,8 @@ data class EventUiState(
     val scan: ScanState = ScanState.Idle,
     val analysis: AnalysisRunState = AnalysisRunState.Idle,
     val loaded: Boolean = false,
+    /** KI an und Modell installiert (sonst gibt es keine Texte). */
+    val aiReady: Boolean = true,
 )
 
 /** Anzahl Posts und Fotos pro Post: wirksame Werte und Standard aus den Post-Regeln. */
@@ -88,7 +90,8 @@ class EventViewModel(private val container: AppContainer, private val eventId: L
         posts,
         container.workScheduler.scanState,
         container.workScheduler.analysisState,
-    ) { summary, posts, scan, analysis ->
+        combine(container.settingsRepository.settings, container.modelStore.installed) { s, installed -> s.aiEnabled && installed },
+    ) { summary, posts, scan, analysis, aiReady ->
         EventUiState(
             event = summary?.let { toItem(it) },
             own = posts.filter { it.post.status == PostStatus.SUGGESTED && it.post.own && it.photos.isNotEmpty() }
@@ -103,6 +106,7 @@ class EventViewModel(private val container: AppContainer, private val eventId: L
             scan = scan,
             analysis = analysis,
             loaded = true,
+            aiReady = aiReady,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EventUiState())
 

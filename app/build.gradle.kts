@@ -81,6 +81,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    testOptions {
+        unitTests.isIncludeAndroidResources = true // für Robolectric
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -93,9 +97,22 @@ kotlin {
     }
 }
 
+// Android-Laufzeit für Robolectric (SDK 34) über Gradle laden, damit sie im Cache
+// bleibt und Robolectric nicht bei jedem Lauf selbst herunterlädt.
+val robolectricSdk: Configuration by configurations.creating
+val copyRobolectricSdk by tasks.registering(Copy::class) {
+    from(robolectricSdk)
+    into(layout.buildDirectory.dir("robolectric-sdk"))
+}
+
 tasks.withType<Test>().configureEach {
+    dependsOn(copyRobolectricSdk)
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", layout.buildDirectory.dir("robolectric-sdk").get().asFile.path)
     // Für CalibrationTest: Ordner mit echten Fotos (nur lokal, nie im Repository).
     System.getenv("PB_CALIB_DIR")?.let { environment("PB_CALIB_DIR", it) }
+    // Für PostFlowTest: Ordner, in dem Screenshots landen sollen (sonst keine).
+    System.getenv("PB_SHOTS_DIR")?.let { environment("PB_SHOTS_DIR", it) }
 }
 
 ksp {
@@ -137,4 +154,10 @@ dependencies {
     implementation(libs.litert) // MobileFaceNet: Gesichter wiedererkennen ("Das bin ich")
 
     testImplementation(libs.junit)
+    // App, Datenbank und Bildschirme ohne Handy testen
+    testImplementation(libs.robolectric)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    testImplementation(libs.androidx.work.testing)
+    robolectricSdk("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7") { isTransitive = false }
 }

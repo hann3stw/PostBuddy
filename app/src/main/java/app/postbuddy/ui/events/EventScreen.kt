@@ -11,6 +11,7 @@ import android.text.format.DateUtils
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -205,7 +206,7 @@ fun EventScreen(eventId: Long, onBack: () -> Unit, onOpenPost: (Long) -> Unit, o
             if (state.own.isNotEmpty()) {
                 item { SectionLabel(stringResource(R.string.event_own_title)) }
                 items(state.own, key = { "own_${it.post.id}" }) { p ->
-                    KeptCard(p, event.summary.provisional, onOpen = { onOpenPost(p.post.id) }, onDelete = { deleting = p.post })
+                    KeptCard(p, event.summary.provisional, state.aiReady, onOpen = { onOpenPost(p.post.id) }, onDelete = { deleting = p.post })
                 }
             }
 
@@ -218,7 +219,7 @@ fun EventScreen(eventId: Long, onBack: () -> Unit, onOpenPost: (Long) -> Unit, o
                     )
                 }
                 items(state.edited, key = { "edited_${it.post.id}" }) { p ->
-                    KeptCard(p, event.summary.provisional, onOpen = { onOpenPost(p.post.id) }, onDelete = { deleting = p.post })
+                    KeptCard(p, event.summary.provisional, state.aiReady, onOpen = { onOpenPost(p.post.id) }, onDelete = { deleting = p.post })
                 }
             }
 
@@ -243,7 +244,7 @@ fun EventScreen(eventId: Long, onBack: () -> Unit, onOpenPost: (Long) -> Unit, o
                     }
                 }
                 items(state.slots, key = { "slot_${it.variants.first().post.id}" }) { slot ->
-                    SlotCard(slot, event.summary.provisional, onOpenPost, onDelete = { deleting = it })
+                    SlotCard(slot, event.summary.provisional, state.aiReady, onOpenPost, onDelete = { deleting = it })
                 }
             }
 
@@ -372,7 +373,13 @@ fun ProvisionalCard(running: Boolean, onAnalyzeNow: (() -> Unit)?) {
 
 /** Ein Vorschlag mit Umschalter Vorschlag / Alternative 1 / Alternative 2. */
 @Composable
-private fun SlotCard(slot: SlotUi, provisional: Boolean, onOpenPost: (Long) -> Unit, onDelete: (PostEntity) -> Unit) {
+private fun SlotCard(
+    slot: SlotUi,
+    provisional: Boolean,
+    aiReady: Boolean,
+    onOpenPost: (Long) -> Unit,
+    onDelete: (PostEntity) -> Unit,
+) {
     var selected by rememberSaveable(slot.variants.first().post.id) { mutableIntStateOf(0) }
     val current = slot.variants.getOrElse(selected) { slot.variants.first() }
     PbCard {
@@ -384,7 +391,8 @@ private fun SlotCard(slot: SlotUi, provisional: Boolean, onOpenPost: (Long) -> U
         )
         if (slot.variants.size > 1) {
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Bricht um, statt den Text im letzten Chip zu zerteilen (Handy-Breite: 384 dp).
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 slot.variants.forEachIndexed { i, _ ->
                     FilterChip(
                         selected = i == selected,
@@ -411,7 +419,7 @@ private fun SlotCard(slot: SlotUi, provisional: Boolean, onOpenPost: (Long) -> U
             }
         }
         Spacer(Modifier.height(12.dp))
-        CaptionPreview(current, provisional)
+        CaptionPreview(current, provisional, aiReady)
         Spacer(Modifier.height(12.dp))
         Button(onClick = { onOpenPost(current.post.id) }) { Text(stringResource(R.string.post_open)) }
     }
@@ -419,7 +427,7 @@ private fun SlotCard(slot: SlotUi, provisional: Boolean, onOpenPost: (Long) -> U
 
 /** Selbst angelegter, bearbeiteter oder auf TikTok geposteter Post. */
 @Composable
-private fun KeptCard(p: PostUi, provisional: Boolean, onOpen: () -> Unit, onDelete: () -> Unit) {
+private fun KeptCard(p: PostUi, provisional: Boolean, aiReady: Boolean, onOpen: () -> Unit, onDelete: () -> Unit) {
     PbCard {
         PostCardTitle(
             stringResource(
@@ -452,18 +460,19 @@ private fun KeptCard(p: PostUi, provisional: Boolean, onOpen: () -> Unit, onDele
             }
         }
         Spacer(Modifier.height(12.dp))
-        CaptionPreview(p, provisional)
+        CaptionPreview(p, provisional, aiReady)
         Spacer(Modifier.height(12.dp))
         Button(onClick = onOpen) { Text(stringResource(R.string.post_open)) }
     }
 }
 
 @Composable
-private fun CaptionPreview(p: PostUi, provisional: Boolean) {
+private fun CaptionPreview(p: PostUi, provisional: Boolean, aiReady: Boolean) {
     val post = p.post
     val text = when {
         post.hasCaptions || post.captionCustom != null -> post.chosenCaptionText.orEmpty()
         !post.wantsCaptions -> stringResource(R.string.post_no_texts)
+        !aiReady -> stringResource(R.string.post_caption_no_ai)
         post.captionError != null -> stringResource(R.string.post_caption_failed)
         provisional -> stringResource(R.string.post_caption_after_rating)
         else -> stringResource(R.string.post_caption_pending)
