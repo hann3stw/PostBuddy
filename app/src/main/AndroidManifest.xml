@@ -5,8 +5,8 @@
     <!--
         Bewusst KEINE Speicher-Berechtigungen: Der Fotoordner wird über das
         Storage Access Framework (nur Lesezugriff) freigegeben.
-        allowBackup=false: Alle (späteren) Lerndaten bleiben lokal; Backups
-        laufen nur über den expliziten Export in den Einstellungen.
+        allowBackup=false: Posts, Gesichts- und Lerndaten bleiben lokal und
+        landen nicht im Google-Backup.
     -->
     <!-- Lange Bildanalyse als Vordergrund-Dienst ("lokale Dateiverarbeitung") -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

@@ -6,8 +6,8 @@ Schlüssel einmal an und hinterlegst ihn als GitHub Secret. Die CI signiert dami
 
 > ⚠️ **Sichere die Datei `postbuddy-release.jks` und die Passwörter gut, z. B. im Passwortmanager.**
 > Wenn sie verloren gehen, kann keine neue Version mehr als Update installiert werden. Du
-> müsstest PostBuddy dann deinstallieren, und alle Lerndaten auf dem Handy wären weg
-> (außer du hast sie vorher in den Einstellungen exportiert).
+> müsstest PostBuddy dann deinstallieren, und alle Posts und Lerndaten auf dem Handy wären weg
+> (eine Sicherung gibt es in der App noch nicht).
 
 ## 1. Schlüssel erzeugen (einmalig, am Computer)
 

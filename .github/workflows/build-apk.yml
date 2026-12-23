@@ -99,6 +99,23 @@ jobs:
               --target "$GITHUB_SHA" --title "PostBuddy $VERSION (Test-Build $BRANCH)" --notes "$notes" --prerelease
           fi
 
+      # Für den Play Store (docs/PLAY_STORE.md); für die Test-Builds unnötig.
+      - name: App-Bundle bauen
+        if: github.ref_name == 'main' || github.event_name == 'workflow_dispatch'
+        env:
+          PB_KEYSTORE_PASSWORD: ${{ secrets.SIGNING_KEYSTORE_PASSWORD }}
+          PB_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          PB_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon bundleRelease -PversionCode=${{ steps.version.outputs.code }}
+
+      - name: App-Bundle ablegen
+        if: github.ref_name == 'main' || github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: PostBuddy-AAB
+          path: app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+
       - name: Alte Test-Builds aufräumen (die neuesten 5 bleiben)
         if: github.ref_name != 'main'
         env:

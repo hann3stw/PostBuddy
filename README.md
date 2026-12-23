@@ -24,6 +24,9 @@ Beim ersten Mal fragt Android, ob der Browser Apps installieren darf. Das musst 
 - Nicht abschaltbar: Die Gesichtserkennung meldet den Google-Play-Diensten auf dem Gerät höchstens
   alle 30 Minuten Laufzeit und Fehlercode.
 
+Datenschutzerklärung: [docs/PRIVACY.md](docs/PRIVACY.md). Vorbereitung für den Play Store:
+[docs/PLAY_STORE.md](docs/PLAY_STORE.md).
+
 ## Stand der Etappen
 
 | # | Etappe | Status |

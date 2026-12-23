@@ -41,6 +41,12 @@ android {
         noCompress += "tflite"
     }
 
+    bundle {
+        // Die Sprache lässt sich in der App umstellen, deshalb müssen beide
+        // immer dabei sein. Der Play Store ließe sonst die andere weg.
+        language { enableSplit = false }
+    }
+
     signingConfigs {
         if (keystorePath != null) {
             create("release") {
