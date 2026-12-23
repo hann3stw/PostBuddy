@@ -489,4 +489,25 @@
     <string name="post_delete_no_replacement">There are not enough other good photos left for a new suggestion.</string>
     <string name="event_all_deleted">No suggestions left: you deleted them all. Tap “New suggestions” to get new ones, or create a post yourself.</string>
     <string name="event_status_no_posts">No open posts</string>
+    <!-- Fehlermeldungen und Messwerte -->
+    <string name="error_no_folder_access">No access to the photo folder</string>
+    <string name="error_model_load">The AI model could not be loaded. %1$s</string>
+    <string name="model_error_size">The file is incomplete. Please download it again.</string>
+    <string name="model_error_checksum">The file is damaged. Please download it again.</string>
+    <string name="model_error_too_small">The file is too small for a language model.</string>
+    <string name="model_error_unreadable">The file could not be read.</string>
+    <string name="model_error_network">The download was interrupted several times. Please try again later, it will continue where it stopped.</string>
+    <string name="model_error_space">Not enough storage. Free up another %1$s and try again.</string>
+    <string name="model_error_disk_full">Storage is full. Free up some space and try again.</string>
+    <string name="model_low_ram">Your phone has little memory (%1$s). The AI model is meant for phones with 8 GB or more and may be very slow or stop here. You still get suggestions without the model, just no texts.</string>
+    <string name="detail_ai_unusable">AI rating failed: the model’s answer was not usable.</string>
+    <string name="measure_edges">Edge sharpness: %1$s</string>
+    <string name="measure_laplace">Laplace: %1$s (overall %2$s)</string>
+    <string name="measure_clipping">Highlights ≥250: %1$s %% · Shadows ≤5: %2$s %%</string>
+    <string name="measure_luma">Brightness Ø: %1$s · Noise σ: %2$s</string>
+    <string name="measure_colour">Saturation Ø: %1$s · Smile: %2$s</string>
+    <string name="measure_face">Face: brightness %1$s · highlights %2$s %%</string>
+    <string name="measure_eyes">Eyes open: %1$s · Head tilt: %2$s°</string>
+    <string name="measure_size">Original: %1$d × %2$d</string>
+    <string name="measure_size_raw">Original: %1$d × %2$d (RAW preview)</string>
 </resources>

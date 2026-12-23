@@ -487,4 +487,25 @@
     <string name="post_delete_no_replacement">Für einen neuen Vorschlag sind nicht genug andere gute Fotos übrig.</string>
     <string name="event_all_deleted">Keine Vorschläge mehr: Du hast alle gelöscht. Neue bekommst du mit „Neue Vorschläge“, oder du legst selbst einen Post an.</string>
     <string name="event_status_no_posts">Keine offenen Posts</string>
+    <!-- Fehlermeldungen und Messwerte -->
+    <string name="error_no_folder_access">Kein Zugriff auf den Fotoordner</string>
+    <string name="error_model_load">KI-Modell lässt sich nicht laden. %1$s</string>
+    <string name="model_error_size">Die Datei ist unvollständig. Bitte erneut laden.</string>
+    <string name="model_error_checksum">Die Datei ist beschädigt. Bitte erneut laden.</string>
+    <string name="model_error_too_small">Die Datei ist zu klein für ein Sprachmodell.</string>
+    <string name="model_error_unreadable">Die Datei lässt sich nicht lesen.</string>
+    <string name="model_error_network">Der Download ist mehrmals abgebrochen. Bitte später erneut versuchen, er macht an derselben Stelle weiter.</string>
+    <string name="model_error_space">Zu wenig Speicherplatz. Gib noch %1$s frei und versuche es erneut.</string>
+    <string name="model_error_disk_full">Der Speicher ist voll. Gib Platz frei und versuche es erneut.</string>
+    <string name="model_low_ram">Dein Handy hat wenig Arbeitsspeicher (%1$s). Das KI-Modell ist für Handys ab 8 GB gedacht und kann hier sehr langsam sein oder abbrechen. Ohne das Modell bekommst du trotzdem Vorschläge, nur keine Texte.</string>
+    <string name="detail_ai_unusable">KI-Bewertung fehlgeschlagen: Die Antwort des Modells war unbrauchbar.</string>
+    <string name="measure_edges">Kantenschärfe: %1$s</string>
+    <string name="measure_laplace">Laplace: %1$s (gesamt %2$s)</string>
+    <string name="measure_clipping">Lichter ≥250: %1$s %% · Tiefen ≤5: %2$s %%</string>
+    <string name="measure_luma">Helligkeit Ø: %1$s · Rauschen σ: %2$s</string>
+    <string name="measure_colour">Sättigung Ø: %1$s · Lächeln: %2$s</string>
+    <string name="measure_face">Gesicht: Helligkeit %1$s · Lichter %2$s %%</string>
+    <string name="measure_eyes">Augen offen: %1$s · Kopfneigung: %2$s°</string>
+    <string name="measure_size">Original: %1$d × %2$d</string>
+    <string name="measure_size_raw">Original: %1$d × %2$d (RAW-Vorschau)</string>
 </resources>

@@ -5,6 +5,9 @@ import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.net.Uri
+import android.system.ErrnoException
+import android.system.OsConstants
+import android.text.format.Formatter
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
@@ -19,6 +22,7 @@ import app.postbuddy.ai.ModelStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -54,12 +58,21 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
             Log.e(TAG, "Prüfung fehlgeschlagen", e)
             store.partFile.delete()
             Result.failure(workDataOf(KEY_ERROR to e.message))
+        } catch (e: NoSpaceException) {
+            Log.w(TAG, "Zu wenig Speicherplatz", e)
+            Result.failure(workDataOf(KEY_ERROR to e.message))
         } catch (e: IOException) {
             Log.w(TAG, "Übertragung unterbrochen", e)
+            // Speicher voll: Wiederholen bringt nichts, solange niemand Platz schafft.
+            if ((e.cause as? ErrnoException)?.errno == OsConstants.ENOSPC) {
+                return Result.failure(workDataOf(KEY_ERROR to text(R.string.model_error_disk_full)))
+            }
             if (source == null && runAttemptCount < MAX_ATTEMPTS) {
                 Result.retry() // Netzwerk weg o. Ä.: WorkManager versucht es später weiter.
             } else {
-                Result.failure(workDataOf(KEY_ERROR to "${e::class.simpleName}: ${e.message}"))
+                Result.failure(
+                    workDataOf(KEY_ERROR to text(if (source != null) R.string.model_error_unreadable else R.string.model_error_network)),
+                )
             }
         } catch (e: Exception) {
             Log.e(TAG, "Modell konnte nicht geladen werden", e)
@@ -77,6 +90,7 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
             have = 0L
         }
         if (have < ModelSpec.SIZE_BYTES) {
+            requireSpace(ModelSpec.SIZE_BYTES - have)
             val conn = open(URL(ModelSpec.URL), have)
             try {
                 val append = when (conn.responseCode) {
@@ -123,7 +137,7 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
     private suspend fun verify() {
         val part = store.partFile
         if (part.length() != ModelSpec.SIZE_BYTES) {
-            throw VerificationException("Unerwartete Dateigröße: ${part.length()} statt ${ModelSpec.SIZE_BYTES} Bytes")
+            throw VerificationException(text(R.string.model_error_size))
         }
         report(STAGE_VERIFY, 0, part.length())
         var lastReport = 0L
@@ -134,7 +148,7 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
             }
         }
         if (!sha.equals(ModelSpec.SHA256, ignoreCase = true)) {
-            throw VerificationException("Prüfsumme stimmt nicht – Datei beschädigt, bitte erneut laden")
+            throw VerificationException(text(R.string.model_error_checksum))
         }
     }
 
@@ -143,18 +157,31 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
     private suspend fun importFrom(uri: Uri) = withContext(Dispatchers.IO) {
         val resolver = applicationContext.contentResolver
         val size = resolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: -1L
+        store.partFile.delete()
+        if (size > 0) requireSpace(size)
         resolver.openInputStream(uri)?.use { input ->
             FileOutputStream(store.partFile, false).use { out -> copy(input, out, 0L, size) }
-        } ?: throw IOException("Datei nicht lesbar")
+        } ?: throw FileNotFoundException("keine Daten")
         // Unbekannte Dateien (andere Modell-Variante) nicht ablehnen; ob sie
         // funktionieren, zeigt der Modell-Test. Nur offensichtlich Falsches abfangen.
         if (store.partFile.length() < MIN_MODEL_BYTES) {
-            throw VerificationException("Datei zu klein für ein Sprachmodell")
+            throw VerificationException(text(R.string.model_error_too_small))
         }
         runCatching { resolver.releasePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
     }
 
     // --- gemeinsam -----------------------------------------------------------
+
+    private fun text(id: Int, vararg args: Any): String = applicationContext.getString(id, *args)
+
+    /** Bricht vor der Übertragung ab, wenn der Platz nicht reicht. */
+    private fun requireSpace(bytes: Long) {
+        val missing = ModelStore.missingSpace(bytes, store.freeSpace())
+        if (missing > 0) {
+            throw NoSpaceException(text(R.string.model_error_space, Formatter.formatShortFileSize(applicationContext, missing)))
+        }
+        store.makeRoom(bytes)
+    }
 
     private suspend fun copy(input: InputStream, out: FileOutputStream, start: Long, total: Long) {
         val buf = ByteArray(1 shl 16)
@@ -219,6 +246,7 @@ class ModelDownloadWorker(context: Context, params: WorkerParameters) : Coroutin
         return ForegroundInfo(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
     }
 
+    private class NoSpaceException(message: String) : Exception(message)
     private class VerificationException(message: String) : Exception(message)
 
     companion object {

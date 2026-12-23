@@ -45,6 +45,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.postbuddy.R
+import app.postbuddy.ai.AiParseException
 import app.postbuddy.data.db.AnalysisState
 import app.postbuddy.data.db.PhotoAnalysisEntity
 import app.postbuddy.data.db.PhotoWithAnalysis
@@ -233,7 +234,9 @@ private fun AiCard(a: PhotoAnalysisEntity, state: PhotoDetailState) {
         return
     }
     if (!ai.ok) {
-        InfoText(stringResource(R.string.detail_ai_failed, ai.error.orEmpty()))
+        val error = ai.error.orEmpty()
+        val unusable = error.startsWith(AiParseException::class.simpleName.orEmpty())
+        InfoText(if (unusable) stringResource(R.string.detail_ai_unusable) else stringResource(R.string.detail_ai_failed, error))
         return
     }
     PbCard {
@@ -363,26 +366,28 @@ private fun SeriesStrip(series: List<PhotoWithAnalysis>, currentId: Long, onOpen
     }
 }
 
-/** Rohwerte zum Kalibrieren der Schwellen (technisch, bewusst nicht übersetzt). */
+/** Rohwerte zum Kalibrieren der Schwellen. */
 @Composable
 private fun MeasurementsCard(a: PhotoAnalysisEntity) {
-    val l = Locale.getDefault()
     PbCard {
         SectionLabel(stringResource(R.string.detail_measurements))
         Spacer(Modifier.height(8.dp))
+        fun num(value: Float?, digits: Int) = value?.let { "%.${digits}f".format(Locale.getDefault(), it) } ?: "–"
+        val face = a.faceMeanLuma
+        val eyes = a.eyeOpenMin
         val lines = listOfNotNull(
-            if (a.edgeRatio >= 0f) "Kantenschärfe: %.2f".format(l, a.edgeRatio) else "Kantenschärfe: –",
-            "Laplace: %.0f (gesamt %.0f)".format(l, a.sharpnessRaw, a.sharpnessGlobalRaw),
-            "Lichter ≥250: %.1f %% · Tiefen ≤5: %.1f %%".format(l, a.highlightsClipped * 100, a.shadowsCrushed * 100),
-            "Helligkeit Ø: %.0f · Rauschen σ: %.1f".format(l, a.meanLuma, a.noiseSigma),
-            "Sättigung Ø: %.2f · Lächeln: %s".format(l, a.meanSaturation, a.maxSmile?.let { "%.2f".format(l, it) } ?: "–"),
-            a.faceMeanLuma?.let {
-                "Gesicht: Helligkeit %.0f · Lichter %.1f %%".format(l, it, (a.faceHighlightsClipped ?: 0f) * 100)
+            stringResource(R.string.measure_edges, num(a.edgeRatio.takeIf { it >= 0f }, 2)),
+            stringResource(R.string.measure_laplace, num(a.sharpnessRaw, 0), num(a.sharpnessGlobalRaw, 0)),
+            stringResource(R.string.measure_clipping, num(a.highlightsClipped * 100, 1), num(a.shadowsCrushed * 100, 1)),
+            stringResource(R.string.measure_luma, num(a.meanLuma, 0), num(a.noiseSigma, 1)),
+            stringResource(R.string.measure_colour, num(a.meanSaturation, 2), num(a.maxSmile, 2)),
+            if (face != null) {
+                stringResource(R.string.measure_face, num(face, 0), num((a.faceHighlightsClipped ?: 0f) * 100, 1))
+            } else {
+                null
             },
-            a.eyeOpenMin?.let {
-                "Augen offen: %.2f · Kopfneigung: %.0f°".format(l, it, a.headPitch ?: 0f)
-            },
-            "Original: %d × %d%s".format(l, a.width, a.height, if (a.fromRawPreview) " (RAW-Vorschau)" else ""),
+            if (eyes != null) stringResource(R.string.measure_eyes, num(eyes, 2), num(a.headPitch ?: 0f, 0)) else null,
+            stringResource(if (a.fromRawPreview) R.string.measure_size_raw else R.string.measure_size, a.width, a.height),
         )
         lines.forEach {
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

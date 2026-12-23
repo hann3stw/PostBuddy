@@ -1,5 +1,7 @@
 package app.postbuddy.ui.model
 
+import android.app.ActivityManager
+import android.content.Context
 import android.content.Intent
 import android.text.format.Formatter
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -136,6 +138,15 @@ fun ModelCard(full: Boolean) {
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                val ram = remember { totalRam(context) }
+                if (ram < ModelSpec.MIN_RAM_BYTES) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        stringResource(R.string.model_low_ram, Formatter.formatShortFileSize(context, ram)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.secondary,
+                    )
+                }
                 Spacer(Modifier.height(12.dp))
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = vm::download) { Text(stringResource(R.string.model_download)) }
@@ -238,5 +249,9 @@ private fun TestResult(test: ModelTestState) {
         color = if (test is ModelTestState.Failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
+
+/** Arbeitsspeicher, den Android den Apps zur Verfügung stellt. */
+private fun totalRam(context: Context): Long =
+    ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }.totalMem
 
 private fun percent(done: Long, total: Long): Int = if (total > 0) (done * 100 / total).toInt() else 0

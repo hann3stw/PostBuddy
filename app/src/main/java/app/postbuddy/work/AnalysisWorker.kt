@@ -103,7 +103,7 @@ class AnalysisWorker(context: Context, params: WorkerParameters) : CoroutineWork
                     throw e
                 } catch (e: ModelLoadException) {
                     Log.e(TAG, "KI-Modell nicht ladbar", e)
-                    return Result.failure(workDataOf(KEY_ERROR to "KI-Modell: ${e.message}"))
+                    return Result.failure(workDataOf(KEY_ERROR to text(R.string.error_model_load, e.message.orEmpty())))
                 } catch (e: Throwable) {
                     Log.e(TAG, "Post-Texte fehlgeschlagen: ${post.id} (TikTok: $tiktok)", e)
                     if (tiktok) planner.markTikTokFailed(post, e) else planner.markCaptionFailed(post, e)
@@ -149,7 +149,7 @@ class AnalysisWorker(context: Context, params: WorkerParameters) : CoroutineWork
                     } catch (e: SecurityException) {
                         // Ordnerzugriff entzogen: alle weiteren Fotos würden auch scheitern.
                         Log.w(TAG, "Kein Zugriff mehr", e)
-                        return Result.failure(workDataOf(KEY_ERROR to "Kein Zugriff auf den Fotoordner"))
+                        return Result.failure(workDataOf(KEY_ERROR to text(R.string.error_no_folder_access)))
                     } catch (e: Throwable) {
                         // OutOfMemoryError eingeschlossen: ein kaputtes Foto darf den Lauf nicht beenden.
                         Log.e(TAG, "Analyse fehlgeschlagen: ${photo.displayName}", e)
@@ -228,11 +228,11 @@ class AnalysisWorker(context: Context, params: WorkerParameters) : CoroutineWork
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: SecurityException) {
-                        return Result.failure(workDataOf(KEY_ERROR to "Kein Zugriff auf den Fotoordner"))
+                        return Result.failure(workDataOf(KEY_ERROR to text(R.string.error_no_folder_access)))
                     } catch (e: ModelLoadException) {
                         // Modell lässt sich gar nicht laden → Lauf abbrechen, Fehler zeigen.
                         Log.e(TAG, "KI-Modell nicht ladbar", e)
-                        return Result.failure(workDataOf(KEY_ERROR to "KI-Modell: ${e.message}"))
+                        return Result.failure(workDataOf(KEY_ERROR to text(R.string.error_model_load, e.message.orEmpty())))
                     } catch (e: Throwable) {
                         Log.e(TAG, "KI-Bewertung fehlgeschlagen: ${photo.displayName}", e)
                         repo.saveAi(ai.failure(photo, e, session.backend))
@@ -257,6 +257,9 @@ class AnalysisWorker(context: Context, params: WorkerParameters) : CoroutineWork
         Log.i(TAG, "KI-Bewertung beendet: $done Fotos")
         return null
     }
+
+    /** Meldung in der App-Sprache. */
+    private fun text(id: Int, vararg args: Any): String = applicationContext.getString(id, *args)
 
     private suspend fun report(phase: Int, done: Int, total: Int) {
         setProgress(workDataOf(KEY_PHASE to phase, KEY_DONE to done, KEY_TOTAL to total))

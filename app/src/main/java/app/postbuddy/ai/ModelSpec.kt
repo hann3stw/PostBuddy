@@ -14,5 +14,10 @@ object ModelSpec {
     private const val REVISION = "2e12bfd869b2962984f97a1f2a26807316d534cc"
     const val URL = "https://huggingface.co/$REPO/resolve/$REVISION/$FILE_NAME"
     const val SIZE_BYTES = 2_588_147_712L
+    /**
+     * Darunter warnt die App vor dem Download. 8-GB-Handys melden gut 7 GB,
+     * weil das System einen Teil für sich reserviert; 6-GB-Handys unter 6.
+     */
+    const val MIN_RAM_BYTES = 6_500_000_000L
     const val SHA256 = "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c"
 }
