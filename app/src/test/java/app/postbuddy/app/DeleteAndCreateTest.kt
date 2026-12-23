@@ -124,4 +124,28 @@ class DeleteAndCreateTest {
         assertNull(container.postEditor.create(event, emptyList()))
         assertNull(container.postEditor.create(event + 99, listOf(1L)))
     }
+
+    @Test
+    fun `own texts keep the post and free its place without repeating its photos`() = runBlocking {
+        val event = TestData.event(container, 60)
+        container.postPlanner.planAll()
+        val changes = listOf<suspend (Long) -> Unit>(
+            { container.postEditor.setCustomCaption(it, "Mein Text") },
+            { container.postEditor.setHashtags(it, "sommer") },
+            { container.postEditor.setTikTokTexts(it, "Titel", "Beschreibung", "sommer") },
+        )
+        for (change in changes) {
+            val post = main(event).first()
+            val kept = photos(post)
+            change(post.id)
+            assertEquals("Post bleibt", kept, photos(dao.get(post.id)!!))
+            val open = dao.suggested(event, Platform.INSTAGRAM).filter { !it.kept }
+            assertTrue("keine Fotos doppelt", open.none { p -> photos(p).any { it in kept } })
+        }
+        // Noch einmal am selben Post ändern baut die übrigen nicht neu.
+        val edited = dao.suggested(event, Platform.INSTAGRAM).first { it.edited }
+        val before = main(event).map { it.id }
+        container.postEditor.setCustomCaption(edited.id, "Noch ein Text")
+        assertEquals(before, main(event).map { it.id })
+    }
 }

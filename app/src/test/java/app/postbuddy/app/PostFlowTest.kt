@@ -1,13 +1,10 @@
 package app.postbuddy.app
 
-import android.graphics.Bitmap
-import android.graphics.Canvas
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -15,61 +12,22 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
-import androidx.test.core.app.ActivityScenario
-import app.postbuddy.AppContainer
-import app.postbuddy.MainActivity
 import app.postbuddy.PostBuddyApp
 import app.postbuddy.data.db.Platform
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import org.robolectric.shadows.ShadowDialog
-import java.io.File
 
-/**
- * Klickt sich durch die echte App: Post löschen, ersetzen und anlegen.
- * Mit PB_SHOTS_DIR=/pfad entstehen dabei Screenshots.
- */
+/** Klickt sich durch die echte App: Post löschen, ersetzen und anlegen. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = PostBuddyApp::class, qualifiers = "de-w384dp-h832dp-xhdpi")
-class PostFlowTest {
-
-    @get:Rule(order = 0)
-    val work = WorkRule()
-
-    @get:Rule(order = 1)
-    val ui = createEmptyComposeRule()
-
-    private lateinit var activity: MainActivity
-
-    private val container: AppContainer get() = (RuntimeEnvironment.getApplication() as PostBuddyApp).container
-
-    private fun shot(name: String, dialog: Boolean = false) {
-        val dir = System.getenv("PB_SHOTS_DIR")?.let(::File) ?: return
-        ui.waitForIdle()
-        dir.mkdirs()
-        val window = if (dialog) ShadowDialog.getLatestDialog().window!! else activity.window
-        val view = window.decorView
-        val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
-        ui.runOnUiThread { view.draw(Canvas(image)) }
-        File(dir, "$name.png").outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
-    }
-
-    private fun waitForText(text: String) = ui.waitUntil(10_000) {
-        ui.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
-    }
-
-    private fun waitGone(text: String) = ui.waitUntil(10_000) {
-        ui.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isEmpty()
-    }
+class PostFlowTest : AppUiTest() {
 
     private fun ids(eventId: Long) = runBlocking {
         container.database.postDao().suggested(eventId, Platform.INSTAGRAM)
@@ -85,7 +43,7 @@ class PostFlowTest {
 
     private fun openEvent(photos: Int): Long {
         val event = runBlocking { TestData.event(container, photos, images = true).also { container.postPlanner.planAll() } }
-        ActivityScenario.launch(MainActivity::class.java).onActivity { activity = it }
+        launch()
         waitForText("Sommerfest")
         ui.onAllNodesWithText("Sommerfest").onFirst().performClick()
         waitForText("Eigenen Post anlegen")

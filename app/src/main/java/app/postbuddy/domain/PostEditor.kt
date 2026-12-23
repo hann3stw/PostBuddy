@@ -5,6 +5,7 @@ import app.postbuddy.data.db.Platform
 import app.postbuddy.data.db.PostBuddyDatabase
 import app.postbuddy.data.db.PostEntity
 import app.postbuddy.data.db.PostPhotoEntity
+import app.postbuddy.data.db.PostStatus
 import app.postbuddy.learning.FeedbackSource
 import app.postbuddy.learning.LearningRepository
 import app.postbuddy.posts.PostPlanner
@@ -179,27 +180,41 @@ class PostEditor(
         if (t.isEmpty()) {
             postDao.clearCustomCaption(postId)
         } else {
-            postDao.setCustomCaption(postId, t, System.currentTimeMillis())
-            postDao.setEdited(postId, true)
+            keep(postId) { postDao.setCustomCaption(postId, t, System.currentTimeMillis()) }
         }
     }
 
     /** Eigene Hashtags (Instagram), Eingabe mit oder ohne #. */
     suspend fun setHashtags(postId: Long, raw: String) {
-        postDao.setHashtags(postId, cleanTags(raw), System.currentTimeMillis())
-        postDao.setEdited(postId, true)
+        keep(postId) { postDao.setHashtags(postId, cleanTags(raw), System.currentTimeMillis()) }
     }
 
     /** Eigene TikTok-Texte; der Post bleibt danach erhalten. */
     suspend fun setTikTokTexts(postId: Long, title: String, description: String, hashtags: String) {
-        postDao.setTikTokTextsEdited(
-            postId,
-            TikTokFrame.shortenTitle(title),
-            description.trim(),
-            cleanTags(hashtags),
-            System.currentTimeMillis(),
-        )
+        keep(postId) {
+            postDao.setTikTokTextsEdited(
+                postId,
+                TikTokFrame.shortenTitle(title),
+                description.trim(),
+                cleanTags(hashtags),
+                System.currentTimeMillis(),
+            )
+        }
+    }
+
+    /**
+     * Texte speichern und den Post behalten. War er bisher ein Vorschlag, werden
+     * die übrigen ohne seine Fotos neu gebaut – sonst blieben seine Alternativen
+     * mit denselben Fotos stehen.
+     */
+    private suspend fun keep(postId: Long, save: suspend () -> Unit) {
+        val post = postDao.get(postId) ?: return
+        save()
         postDao.setEdited(postId, true)
+        if (post.status == PostStatus.SUGGESTED && !post.kept) {
+            planner.planAll()
+            scheduler.requestAnalysis(manual = true)
+        }
     }
 
     private fun cleanTags(raw: String): String = raw

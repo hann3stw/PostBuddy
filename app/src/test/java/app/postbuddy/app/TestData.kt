@@ -1,5 +1,6 @@
 package app.postbuddy.app
 
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -22,6 +23,10 @@ object TestData {
     suspend fun event(container: AppContainer, photos: Int, name: String = "Sommerfest", images: Boolean = false): Long {
         val db = container.database
         val eventId = db.eventDao().insert(EventEntity(treeUri = "content://test/$name", name = name, createdAt = 1L))
+        // Zugriff auf den Ordner, wie nach der Auswahl im System-Dialog
+        container.appContext.contentResolver.takePersistableUriPermission(
+            Uri.parse("content://test/$name"), Intent.FLAG_GRANT_READ_URI_PERMISSION,
+        )
         val dir = File(container.appContext.cacheDir, "fotos").apply { mkdirs() }
         db.photoDao().insertAll(
             (1..photos).map { i ->
