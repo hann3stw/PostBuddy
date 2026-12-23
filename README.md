@@ -14,6 +14,16 @@ Zielgerät: Samsung Galaxy S24+ (Exynos 2400, 12 GB RAM), Android 14+. Mindestve
 
 Beim ersten Mal fragt Android, ob der Browser Apps installieren darf. Das musst du einmal erlauben.
 
+## Datenschutz
+
+- Fotos, Orte, Analysen, Gesichtsdaten und alles Gelernte bleiben auf dem Gerät. Internet braucht die
+  App nur für den einmaligen Download des KI-Modells.
+- ML Kit und MediaPipe würden von sich aus Nutzungsstatistiken an Google senden (Gerätemodell,
+  App-Version, Laufzeiten, keine Bilder). Das Versandziel ist im Manifest entfernt, dann verwirft die
+  Bibliothek sie. Die CI prüft das bei jeder APK.
+- Nicht abschaltbar: Die Gesichtserkennung meldet den Google-Play-Diensten auf dem Gerät höchstens
+  alle 30 Minuten Laufzeit und Fehlercode.
+
 ## Stand der Etappen
 
 | # | Etappe | Status |

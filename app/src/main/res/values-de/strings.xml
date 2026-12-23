@@ -35,7 +35,7 @@
     <string name="settings_charging_only">Schwere Analyse nur beim Laden</string>
     <string name="settings_charging_only_desc">Bildanalyse und Lernen laufen im Hintergrund nur, während das Handy lädt. Manuell starten kannst du sie jederzeit.</string>
     <string name="settings_section_privacy">Datenschutz</string>
-    <string name="settings_privacy_body">PostBuddy arbeitet offline. Einzige Ausnahme: Das KI-Modell wird auf deinen Wunsch einmalig von Hugging Face heruntergeladen. Fotos, Aufnahmeorte, Analysen, Gesichtsdaten („Das bin ich“) und alles, was die App aus deinen Entscheidungen lernt, bleiben auf diesem Gerät. Nichts wird hochgeladen. Geteilte Bilder enthalten keine Standortdaten.</string>
+    <string name="settings_privacy_body">PostBuddy arbeitet offline. Einzige Ausnahme: Das KI-Modell wird auf deinen Wunsch einmalig von Hugging Face heruntergeladen. Fotos, Aufnahmeorte, Analysen, Gesichtsdaten („Das bin ich“) und alles, was die App aus deinen Entscheidungen lernt, bleiben auf diesem Gerät. Nichts davon wird hochgeladen, und der Statistik-Versand der eingebauten Google-Bibliotheken ist abgeschaltet. Nur die Gesichtserkennung meldet den Google-Play-Diensten auf dem Gerät Laufzeit und Fehlercodes, nie Bilder. Geteilte Bilder enthalten keine Standortdaten.</string>
     <string name="settings_section_about">Über</string>
     <string name="settings_version">Version %1$s</string>
 

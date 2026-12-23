@@ -72,6 +72,14 @@ jobs:
           apk=app/build/outputs/apk/release/app-release.apk
           apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$apksigner" verify --print-certs "$apk"
+          # Datenschutz: Das Versandziel für Nutzungsstatistiken muss entfernt bleiben.
+          aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$aapt2" dump xmltree --file AndroidManifest.xml "$apk" > manifest.txt
+          grep -q "app.postbuddy" manifest.txt
+          if grep -q "CctBackendFactory" manifest.txt; then
+            echo "::error title=Datenschutz::Die APK enthält wieder den Statistik-Versand (CctBackendFactory)."
+            exit 1
+          fi
           cp "$apk" PostBuddy.apk
 
       - name: Release veröffentlichen

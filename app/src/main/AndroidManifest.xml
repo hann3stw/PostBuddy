@@ -62,6 +62,15 @@
         <uses-native-library android:name="libOpenCL.so" android:required="false" />
         <uses-native-library android:name="libvndksupport.so" android:required="false" />
 
+        <!--
+            Nutzungsstatistiken von ML Kit und MediaPipe abschalten: Ohne dieses
+            Versandziel verwirft die Bibliothek sie, statt sie an Google zu senden.
+            Die CI prüft, dass es nicht wieder in die APK gelangt.
+        -->
+        <service
+            android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
+            tools:node="remove" />
+
         <!-- WorkManager-Dienst für lange Jobs: Typ für Android 14+ festlegen -->
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
