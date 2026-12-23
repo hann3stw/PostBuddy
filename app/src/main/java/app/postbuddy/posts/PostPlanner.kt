@@ -18,6 +18,8 @@ import app.postbuddy.data.db.FaceBoxRow
 import app.postbuddy.data.db.Platform
 import app.postbuddy.data.db.PlanRow
 import app.postbuddy.data.db.PostEntity
+import app.postbuddy.data.db.PostStatus
+import app.postbuddy.data.db.RemovedPostEntity
 import app.postbuddy.data.db.PostPhotoEntity
 import app.postbuddy.data.db.PostBuddyDatabase
 import app.postbuddy.data.settings.SettingsRepository
@@ -42,6 +44,8 @@ import kotlin.math.roundToInt
  *   erhalten, wenn ein Post gleich bleibt.
  * - Gepostete Posts bleiben unangetastet; ihre Fotos werden nicht erneut
  *   vorgeschlagen.
+ * - Gelöschte Posts kommen nicht wieder. Löschen ändert die übrigen
+ *   Vorschläge nicht.
  */
 class PostPlanner(
     private val database: PostBuddyDatabase,
@@ -63,8 +67,7 @@ class PostPlanner(
 
     private suspend fun planAllLocked(platform: Platform): Int {
         val s = settings.current()
-        val aiActive = s.aiEnabled && ai.store.isInstalled()
-        val aiPending = if (aiActive) analysis.aiSelection().pending.toSet() else emptySet()
+        val aiPending = aiPending()
         // Sprache geändert → Texte der offenen Vorschläge neu schreiben lassen.
         postDao.clearCaptionsNotIn(s.captionLanguage.code)
         postDao.clearTikTokTextsNotIn(s.captionLanguage.code)
@@ -81,6 +84,10 @@ class PostPlanner(
         return planned
     }
 
+    /** Fotos, die die KI noch bewertet (leer ohne KI-Modell). */
+    private suspend fun aiPending(): Set<Long> =
+        if (settings.current().aiEnabled && ai.store.isInstalled()) analysis.aiSelection().pending.toSet() else emptySet()
+
     private suspend fun plan(
         event: EventEntity,
         rows: List<PlanRow>,
@@ -88,15 +95,15 @@ class PostPlanner(
         taste: TasteModel,
         provisional: Boolean,
     ): Boolean {
-        val pool = rows.filter { it.isGroupBest && !it.posted }
-        val signature = if (provisional) provisionalSignature(event, rows) else signature(event, pool, taste)
+        val pool = rows.pool()
+        val signature = signature(event, rows, taste, provisional)
         if (signature == event.planSignature) return false
 
         val candidates = pool.map { it.toCandidate(taste) }
-        // Eigene Anzahl für dieses Ereignis: Gepostete und bearbeitete Posts zählen mit,
-        // ein weiterer Vorschlag bleibt aber immer.
-        val exactPosts = event.maxPosts?.let { (it - postDao.countKept(event.id, platform)).coerceAtLeast(1) }
-        val planned = PostBuilder.plan(candidates, event.planSeed, event.rules(rules.current()), exactPosts)
+        val eventRules = event.rules(rules.current())
+        val removed = removed(event.id)
+        val quota = PostBuilder.quota(event.maxPosts, eventRules.maxPosts, postDao.countKept(event.id, platform), removed)
+        val planned = PostBuilder.plan(candidates, event.planSeed, eventRules, quota.build, removed, quota.limit)
         val faces = postDao.faceBoxes(planned.flatMap { it.photoIds }.distinct()).groupBy { it.photoId }
         val rowById = pool.associateBy { it.photoId }
         val now = System.currentTimeMillis()
@@ -150,13 +157,123 @@ class PostPlanner(
         return true
     }
 
+    private suspend fun removed(eventId: Long): List<PostBuilder.Removed> = postDao.removed(eventId).map { r ->
+        PostBuilder.Removed(r.photoIds.split(',').mapNotNull { it.toLongOrNull() }.toSet(), r.replaced, r.wasKept)
+    }
+
+    // --- Löschen --------------------------------------------------------------------
+
+    /** Lässt sich der Post durch einen neuen Vorschlag ersetzen (genug andere gute Fotos)? */
+    suspend fun canReplace(postId: Long): Boolean = lock.withLock {
+        withContext(Dispatchers.Default) {
+            val post = postDao.get(postId)
+            val event = post?.let { eventDao.get(it.eventId) }
+            event != null && findReplacement(event, post, learning.taste()) != null
+        }
+    }
+
+    /**
+     * Löscht einen Post – einen Vorschlag samt seinen Alternativen. Die
+     * übrigen Vorschläge bleiben genau so, wie sie sind.
+     * @param replace einen neuen Vorschlag an seine Stelle setzen
+     * @return false, wenn es dafür nicht genug Fotos gibt (dann bleibt alles, wie es ist)
+     */
+    suspend fun delete(postId: Long, replace: Boolean): Boolean = lock.withLock {
+        withContext(Dispatchers.Default) {
+            val post = postDao.get(postId) ?: return@withContext true
+            val event = eventDao.get(post.eventId) ?: return@withContext true
+            val upToDate = currentSignature(event, post.platform) == event.planSignature
+            val taste = learning.taste()
+            val replacement = if (replace) findReplacement(event, post, taste) ?: return@withContext false else null
+            val isSuggestion = post.isPlainSuggestion
+
+            database.withTransaction {
+                val doomed = withAlternatives(post)
+                val photoIds = doomed.flatMap { d -> postDao.rawPhotos(d.id).map { it.photoId } }.distinct()
+                doomed.forEach { postDao.delete(it.id) }
+                if (!post.own) {
+                    postDao.insertRemoved(
+                        RemovedPostEntity(
+                            eventId = event.id,
+                            photoIds = photoIds.joinToString(","),
+                            wasKept = !isSuggestion,
+                            replaced = replacement != null,
+                            createdAt = System.currentTimeMillis(),
+                        ),
+                    )
+                }
+                if (replacement != null) {
+                    val slot = if (isSuggestion) post.slot else nextSlot(event.id, post.platform)
+                    insertPost(
+                        PostEntity(
+                            eventId = event.id,
+                            platform = post.platform,
+                            slot = slot,
+                            variant = 0,
+                            createdAt = System.currentTimeMillis(),
+                            signature = textSignature(event.name, replacement),
+                        ),
+                        replacement,
+                    )
+                } else if (isSuggestion) {
+                    postDao.closeSlot(event.id, post.platform, post.slot)
+                }
+            }
+            // Wieder freie Fotos sind kein Grund, die übrigen Vorschläge neu zu bauen.
+            if (upToDate) eventDao.setPlanSignature(event.id, currentSignature(event, post.platform))
+            Log.i(TAG, "Post $postId gelöscht${if (replacement != null) " und ersetzt" else ""}")
+            true
+        }
+    }
+
+    /** Speichert einen Post mit automatisch zugeschnittenen Fotos (in einer Transaktion aufrufen). */
+    suspend fun insertPost(post: PostEntity, photoIds: List<Long>): Long {
+        val id = postDao.insertPost(post)
+        postDao.insertPhotos(
+            photoIds.mapIndexed { i, photoId ->
+                val c = autoCrop(photoId)
+                PostPhotoEntity(id, i, photoId, c.left, c.top, c.right, c.bottom)
+            },
+        )
+        return id
+    }
+
+    private suspend fun findReplacement(event: EventEntity, post: PostEntity, taste: TasteModel): List<Long>? {
+        if (post.own || post.status == PostStatus.POSTED || post.postedOnTikTok) return null
+        val candidates = postDao.planRows(event.id, post.platform).pool().map { it.toCandidate(taste) }
+        val doomed = withAlternatives(post)
+        val rejected = removed(event.id).flatMap { it.photoIds } + doomed.flatMap { d -> postDao.rawPhotos(d.id).map { it.photoId } }
+        val doomedIds = doomed.map { it.id }.toSet()
+        val others = postDao.suggested(event.id, post.platform).filter { !it.kept && it.id !in doomedIds }
+        val photos = others.associateWith { o -> postDao.rawPhotos(o.id).map { it.photoId } }
+        // Am liebsten Fotos, die auch in keiner Alternative stecken.
+        val inAny = photos.values.flatten().toSet()
+        val inMain = photos.filterKeys { it.variant == 0 }.values.flatten().toSet()
+        val eventRules = event.rules(rules.current())
+        return PostBuilder.replacement(candidates, inAny, rejected.toSet(), event.planSeed, eventRules)
+            ?: PostBuilder.replacement(candidates, inMain, rejected.toSet(), event.planSeed, eventRules)
+    }
+
+    private val PostEntity.isPlainSuggestion get() = status == PostStatus.SUGGESTED && !kept
+
+    private suspend fun withAlternatives(post: PostEntity): List<PostEntity> =
+        if (post.isPlainSuggestion) postDao.slotPosts(post.eventId, post.platform, post.slot) else listOf(post)
+
+    private suspend fun nextSlot(eventId: Long, platform: Platform): Int =
+        postDao.suggested(eventId, platform).filter { !it.kept }.maxOfOrNull { it.slot + 1 } ?: 0
+
     /**
      * Schreibt die Texte eines Posts mit dem Sprachmodell (muss in einer
      * offenen [AiService.Session] laufen, die der Aufrufer hält).
      */
     suspend fun writeCaptions(session: AiService.Session, post: PostEntity) {
+        if (postDao.get(post.id) == null) return // inzwischen gelöscht
         val language = settings.current().captionLanguage
         val (infos, moment) = photoInfos(post.id, language)
+        if (infos.isEmpty()) {
+            postDao.setCaptionError(post.id, "Keine Fotos")
+            return
+        }
         val eventName = eventDao.get(post.eventId)?.name.orEmpty()
         val r = rules.current()
         val style = learning.instagramStyle(excludePostId = post.id)
@@ -180,6 +297,7 @@ class PostPlanner(
 
     /** Titel, Beschreibung und Hashtags der TikTok-Version (in offener Session). */
     suspend fun writeTikTokTexts(session: AiService.Session, post: PostEntity) {
+        if (postDao.get(post.id) == null) return // inzwischen gelöscht
         val language = settings.current().captionLanguage
         val (infos, moment) = photoInfos(post.id, language)
         if (infos.isEmpty()) {
@@ -217,7 +335,8 @@ class PostPlanner(
         val names = Locale.forLanguageTag(language.code)
         val perPhoto = PhotoMoment.perPhoto(moments, names)
         val infos = ids.mapIndexed { i, id ->
-            val a = ai[id]?.takeIf { it.ok }
+            // Aus Serien bewertet die KI nur ein Bild; seine Notizen passen auch zu den fast gleichen.
+            val a = ai[id]?.takeIf { it.ok } ?: database.analysisDao().aiOfSeries(id)
             PostPhotoInfo(
                 subject = a?.subject.orEmpty(),
                 tags = a?.tags?.split(',')?.filter { it.isNotBlank() }.orEmpty(),
@@ -268,8 +387,19 @@ class PostPlanner(
 
     // --- Hilfen -----------------------------------------------------------------
 
+    /** Fotos, aus denen Vorschläge entstehen dürfen. */
+    private fun List<PlanRow>.pool() = filter { it.isGroupBest && !it.posted }
+
+    private suspend fun currentSignature(event: EventEntity, platform: Platform): String {
+        val rows = postDao.planRows(event.id, platform)
+        val aiPending = aiPending()
+        return signature(event, rows, learning.taste(), provisional = rows.any { it.photoId in aiPending })
+    }
+
     /** Ändert sich etwas davon, werden die Vorschläge neu gebaut. */
-    private fun signature(event: EventEntity, pool: List<PlanRow>, taste: TasteModel): String {
+    private fun signature(event: EventEntity, rows: List<PlanRow>, taste: TasteModel, provisional: Boolean): String {
+        if (provisional) return provisionalSignature(event, rows)
+        val pool = rows.pool()
         val parts = pool.sortedBy { it.photoId }.joinToString(";") {
             "${it.photoId}:${(it.finalScore * 100).roundToInt()}:${it.hook?.roundToInt() ?: -1}:${if (it.hasMe) 1 else 0}"
         }

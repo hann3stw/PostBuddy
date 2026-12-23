@@ -67,6 +67,8 @@ data class EventSummary(
     @ColumnInfo(name = "cover_id") val coverId: Long?,
     /** Die Vorschläge sind vorläufig (KI-Bewertung läuft noch). */
     val provisional: Boolean,
+    /** Vorschläge gelöscht, ohne dass etwas nachrückt. */
+    @ColumnInfo(name = "removed_count") val removedCount: Int,
 )
 
 @Dao
@@ -98,7 +100,8 @@ interface EventDao {
             " (SELECT COUNT(*) FROM posts s WHERE s.event_id = e.id AND s.status = 'SUGGESTED' AND (s.edited = 1 OR s.tiktok_posted_at IS NOT NULL))) AS post_count, " +
             "(SELECT COUNT(*) FROM posts s WHERE s.event_id = e.id AND s.status = 'POSTED') AS posted_count, " +
             "(SELECT a.photo_id FROM photo_analysis a JOIN photos p ON p.id = a.photo_id " +
-            " WHERE p.event_id = e.id AND p.missing = 0 ORDER BY a.final_score + a.has_me * 0.15 DESC LIMIT 1) AS cover_id, e.provisional " +
+            " WHERE p.event_id = e.id AND p.missing = 0 ORDER BY a.final_score + a.has_me * 0.15 DESC LIMIT 1) AS cover_id, e.provisional, " +
+            "(SELECT COUNT(*) FROM removed_posts r WHERE r.event_id = e.id AND r.replaced = 0) AS removed_count " +
             "FROM events e ORDER BY e.created_at DESC",
     )
     fun observeSummaries(): Flow<List<EventSummary>>

@@ -49,12 +49,25 @@ class EventCoordinator(
 
     /** Eigene Anzahl Posts / Fotos pro Post für ein Ereignis (null = Standard). */
     suspend fun setEventRules(eventId: Long, maxPosts: Int?, minPhotos: Int?, maxPhotos: Int?) {
+        // Neue Anzahl eingestellt → gelöschte Posts ziehen davon nichts mehr ab.
+        if (database.eventDao().get(eventId)?.maxPosts != maxPosts) database.postDao().clearRemoved(eventId)
         database.eventDao().setRules(eventId, maxPosts, minPhotos, maxPhotos)
         replan()
     }
 
-    /** "Neue Vorschläge": andere Auswahl, neue Captions – sofort. */
+    /** Lässt sich der Post durch einen neuen Vorschlag ersetzen? */
+    suspend fun canReplacePost(postId: Long): Boolean = planner.canReplace(postId)
+
+    /** Post löschen; mit [replace] tritt ein neuer Vorschlag an seine Stelle. */
+    suspend fun deletePost(postId: Long, replace: Boolean): Boolean {
+        val done = planner.delete(postId, replace)
+        if (done && replace) scheduler.requestAnalysis(manual = true)
+        return done
+    }
+
+    /** "Neue Vorschläge": andere Auswahl, neue Captions – sofort. Gelöschte Posts zählen nicht mehr. */
     suspend fun newSuggestions(eventId: Long) {
+        database.postDao().clearRemoved(eventId)
         database.eventDao().bumpSeed(eventId)
         replan()
     }
@@ -86,12 +99,14 @@ class EventCoordinator(
     /** TikTok-Texte eines Posts neu schreiben lassen. */
     suspend fun rewriteTikTokTexts(postId: Long) {
         database.postDao().clearTikTokTexts(postId)
+        database.postDao().requestTikTokTexts(postId)
         scheduler.requestAnalysis(manual = true)
     }
 
     /** Texte eines Posts neu schreiben lassen. */
     suspend fun rewriteCaptions(postId: Long) {
         database.postDao().clearCaptions(postId)
+        database.postDao().requestCaptions(postId)
         scheduler.requestAnalysis(manual = true)
     }
 

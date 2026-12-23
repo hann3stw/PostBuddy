@@ -1,7 +1,9 @@
 package app.postbuddy.domain
 
 import androidx.room.withTransaction
+import app.postbuddy.data.db.Platform
 import app.postbuddy.data.db.PostBuddyDatabase
+import app.postbuddy.data.db.PostEntity
 import app.postbuddy.data.db.PostPhotoEntity
 import app.postbuddy.learning.FeedbackSource
 import app.postbuddy.learning.LearningRepository
@@ -23,6 +25,39 @@ class PostEditor(
     private val learning: LearningRepository,
 ) {
     private val postDao get() = database.postDao()
+
+    /**
+     * Eigener Post aus ausgewählten Fotos, in dieser Reihenfolge und ohne
+     * Texte. Die Vorschläge der KI bleiben davon unberührt.
+     */
+    suspend fun create(eventId: Long, photoIds: List<Long>): Long? {
+        val ids = photoIds.distinct().take(PostRules.INSTAGRAM_MAX_PHOTOS)
+        val event = database.eventDao().get(eventId) ?: return null
+        if (ids.isEmpty()) return null
+        return database.withTransaction {
+            planner.insertPost(
+                PostEntity(
+                    eventId = eventId,
+                    platform = Platform.INSTAGRAM,
+                    slot = 0,
+                    variant = 0,
+                    createdAt = System.currentTimeMillis(),
+                    signature = planner.textSignature(event.name, ids),
+                    edited = true,
+                    own = true,
+                ),
+                ids,
+            )
+        }
+    }
+
+    /**
+     * Gelernt (Etappe 6). Eigene Posts zählen erst, wenn du sie postest: Sonst
+     * würde jede Änderung daran die Vorschläge der KI neu mischen.
+     */
+    private suspend fun learn(postId: Long, photoId: Long, source: FeedbackSource) {
+        if (postDao.get(postId)?.own != true) learning.record(photoId, source)
+    }
 
     /** Neue Reihenfolge (Foto-IDs); Zuschnitte wandern mit. */
     suspend fun reorder(postId: Long, photoIds: List<Long>) = edit(postId) { photos ->
@@ -48,9 +83,9 @@ class PostEditor(
             }
         }
         if (changed) {
-            // Gelernt (Etappe 6): das gewählte Foto bevorzugt, das ersetzte weniger.
-            learning.record(newPhotoId, FeedbackSource.SWAPPED_IN)
-            oldPhotoId?.let { learning.record(it, FeedbackSource.SWAPPED_OUT) }
+            // Das gewählte Foto bevorzugt, das ersetzte weniger.
+            learn(postId, newPhotoId, FeedbackSource.SWAPPED_IN)
+            oldPhotoId?.let { learn(postId, it, FeedbackSource.SWAPPED_OUT) }
         }
     }
 
@@ -59,7 +94,7 @@ class PostEditor(
         val changed = edit(postId) { photos ->
             if (photos.any { it.photoId == photoId }) photos else photos + PostPhotoEntity(postId, 0, photoId, 0f, 0f, 1f, 1f).withCrop(crop)
         }
-        if (changed) learning.record(photoId, FeedbackSource.ADDED)
+        if (changed) learn(postId, photoId, FeedbackSource.ADDED)
     }
 
     suspend fun remove(postId: Long, position: Int) {
@@ -72,7 +107,7 @@ class PostEditor(
                 photos.filter { it.position != position }
             }
         }
-        if (changed) removed?.let { learning.record(it, FeedbackSource.REMOVED) }
+        if (changed) removed?.let { learn(postId, it, FeedbackSource.REMOVED) }
     }
 
     suspend fun setCrop(postId: Long, position: Int, crop: SmartCrop.Rect) = edit(postId) { photos ->
@@ -100,8 +135,8 @@ class PostEditor(
 
     /**
      * Editor verlassen: Hat sich die Foto-Auswahl geändert, werden die Texte
-     * neu geschrieben. Die übrigen Vorschläge werden ohne die Fotos dieses
-     * Posts neu gebaut.
+     * neu geschrieben (deine eigenen bleiben). Die übrigen Vorschläge werden
+     * ohne die Fotos dieses Posts neu gebaut.
      */
     suspend fun finish(postId: Long, photosBefore: Set<Long>) {
         val post = postDao.get(postId) ?: return
@@ -109,12 +144,13 @@ class PostEditor(
         val now = postDao.rawPhotos(postId).map { it.photoId }
         if (now.toSet() != photosBefore) {
             postDao.clearCaptions(postId)
-            if (!post.postedOnTikTok) postDao.clearTikTokTexts(postId)
+            if (!post.postedOnTikTok && post.tiktokEditedAt == null) postDao.clearTikTokTexts(postId)
         }
         val eventName = database.eventDao().get(post.eventId)?.name.orEmpty()
         postDao.setSignature(postId, planner.textSignature(eventName, now))
         planner.planAll()
-        scheduler.requestAnalysis(manual = true)
+        // Eigener Post ohne KI-Texte: nichts zu tun für die KI.
+        if (!post.own || post.captionsRequested || post.tiktokRequested) scheduler.requestAnalysis(manual = true)
     }
 
     /** Bearbeitung verwerfen: Der Post wird wieder ein normaler Vorschlag und neu gebaut. */

@@ -87,6 +87,7 @@ fun TikTokTexts(state: PostScreenState, onCopy: (String) -> Unit, onRewrite: () 
                 }
             }
         }
+        !post.wantsTikTokTexts -> NoTexts(aiReady = state.aiReady && !post.postedOnTikTok, onWrite = onEdit, onAi = onRewrite)
         !state.aiReady -> Column {
             Text(
                 stringResource(R.string.post_caption_no_ai),
@@ -115,7 +116,7 @@ fun TikTokTexts(state: PostScreenState, onCopy: (String) -> Unit, onRewrite: () 
             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
             Spacer(Modifier.width(12.dp))
             Text(
-                stringResource(if (post.hasCaptions) R.string.tiktok_texts_pending else R.string.tiktok_texts_waiting),
+                stringResource(if (post.hasCaptions || !post.wantsCaptions) R.string.tiktok_texts_pending else R.string.tiktok_texts_waiting),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

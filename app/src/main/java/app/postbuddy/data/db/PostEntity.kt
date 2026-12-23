@@ -77,6 +77,16 @@ data class PostEntity(
     @ColumnInfo(name = "hashtags_edited", defaultValue = "0") val hashtagsEdited: Boolean = false,
     /** TikTok-Texte von dir geändert (Zeitpunkt) → werden nicht neu erzeugt. */
     @ColumnInfo(name = "tiktok_edited_at") val tiktokEditedAt: Long? = null,
+    // --- Selbst angelegte Posts -------------------------------------------------
+    /**
+     * Von dir angelegt (dann ist auch [edited] gesetzt). Kommt zu den
+     * Vorschlägen dazu: zählt nicht zur Anzahl Posts, und seine Fotos dürfen
+     * weiter vorgeschlagen werden, bis er gepostet ist.
+     */
+    @ColumnInfo(defaultValue = "0") val own: Boolean = false,
+    /** Texte ausdrücklich angefordert – eigene Posts bekommen sonst keine von der KI. */
+    @ColumnInfo(name = "captions_requested", defaultValue = "0") val captionsRequested: Boolean = false,
+    @ColumnInfo(name = "tiktok_requested", defaultValue = "0") val tiktokRequested: Boolean = false,
 ) {
     /** Die Caption, die geteilt wird. */
     val chosenCaptionText: String?
@@ -96,7 +106,34 @@ data class PostEntity(
     val postedOnTikTok get() = tiktokPostedAt != null
     /** Bleibt beim Neubau der Vorschläge erhalten. */
     val kept get() = edited || postedOnTikTok
+    /** Die KI schreibt (demnächst) Texte für diesen Post. */
+    val wantsCaptions get() = !own || captionsRequested
+    val wantsTikTokTexts get() = !own || tiktokRequested
 }
+
+/**
+ * Ein gelöschter Post. Beim nächsten Neubau der Vorschläge kommt er nicht
+ * wieder (siehe [app.postbuddy.posts.PostBuilder.plan]). "Neue Vorschläge"
+ * vergisst alle gelöschten Posts des Ereignisses.
+ */
+@Entity(
+    tableName = "removed_posts",
+    foreignKeys = [
+        ForeignKey(entity = EventEntity::class, parentColumns = ["id"], childColumns = ["event_id"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("event_id")],
+)
+data class RemovedPostEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "event_id") val eventId: Long,
+    /** Fotos des Posts und seiner Alternativen, durch Komma getrennt. */
+    @ColumnInfo(name = "photo_ids") val photoIds: String,
+    /** War bearbeitet oder gepostet (zählte also schon vorher extra). */
+    @ColumnInfo(name = "was_kept") val wasKept: Boolean,
+    /** Durch einen neuen Vorschlag ersetzt (sonst rückt nichts nach). */
+    val replaced: Boolean,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+)
 
 /** Ein Bild eines Posts samt Zuschnitt (normiert 0..1 im gedrehten Originalbild). */
 @Entity(
@@ -166,7 +203,7 @@ data class PlanRow(
     val tags: String?,
     /** Erkannte Motive für den Zuschnitt (siehe SubjectFinder). */
     val subjects: String?,
-    /** Schon auf Instagram gepostet oder in einem bearbeiteten Post verwendet. */
+    /** Schon gepostet oder in einem bearbeiteten Vorschlag verwendet (eigene Posts erst, wenn gepostet). */
     val posted: Boolean,
 )
 
@@ -176,6 +213,7 @@ data class EventPhotoRow(
     @ColumnInfo(name = "group_id") val groupId: Long,
     @ColumnInfo(name = "group_size") val groupSize: Int,
     @ColumnInfo(name = "is_group_best") val isGroupBest: Boolean,
+    @ColumnInfo(name = "captured_at") val capturedAt: Long,
     val width: Int,
     val height: Int,
     @ColumnInfo(name = "final_score") val finalScore: Float,
@@ -211,6 +249,10 @@ data class FaceBoxRow(
 /** Vorläufige Vorschläge bekommen noch keine Texte: Sie ändern sich, sobald die KI alle Fotos bewertet hat. */
 private const val FINAL = "event_id NOT IN (SELECT id FROM events WHERE provisional = 1)"
 
+/** Eigene Posts bekommen Texte nur auf Wunsch. */
+private const val WANTS_CAPTIONS = "(own = 0 OR captions_requested = 1)"
+private const val WANTS_TIKTOK = "(own = 0 OR tiktok_requested = 1)"
+
 @Dao
 interface PostDao {
     @Insert
@@ -222,9 +264,9 @@ interface PostDao {
     @Query("SELECT * FROM posts WHERE event_id = :eventId AND platform = :platform AND status = 'SUGGESTED'")
     suspend fun suggested(eventId: Long, platform: Platform): List<PostEntity>
 
-    /** Gepostete und bearbeitete Posts – sie zählen bei einer festen Anzahl Posts mit. */
+    /** Gepostete und bearbeitete Posts – sie zählen bei einer festen Anzahl Posts mit (selbst angelegte nicht). */
     @Query(
-        "SELECT COUNT(*) FROM posts WHERE event_id = :eventId AND platform = :platform " +
+        "SELECT COUNT(*) FROM posts WHERE event_id = :eventId AND platform = :platform AND own = 0 " +
             "AND (status = 'POSTED' OR edited = 1 OR tiktok_posted_at IS NOT NULL)",
     )
     suspend fun countKept(eventId: Long, platform: Platform): Int
@@ -278,10 +320,10 @@ interface PostDao {
     )
     fun observePhotosOf(postId: Long): Flow<List<PostPhotoWithPhoto>>
 
-    @Query("SELECT * FROM posts WHERE status = 'SUGGESTED' AND caption_short IS NULL AND caption_error IS NULL AND $FINAL ORDER BY variant, slot, id")
+    @Query("SELECT * FROM posts WHERE status = 'SUGGESTED' AND caption_short IS NULL AND caption_error IS NULL AND $FINAL AND $WANTS_CAPTIONS ORDER BY variant, slot, id")
     suspend fun withoutCaptions(): List<PostEntity>
 
-    @Query("SELECT COUNT(*) FROM posts WHERE status = 'SUGGESTED' AND caption_short IS NULL AND caption_error IS NULL AND $FINAL")
+    @Query("SELECT COUNT(*) FROM posts WHERE status = 'SUGGESTED' AND caption_short IS NULL AND caption_error IS NULL AND $FINAL AND $WANTS_CAPTIONS")
     suspend fun countWithoutCaptions(): Int
 
     @Query(
@@ -308,16 +350,50 @@ interface PostDao {
     )
     suspend fun clearCaptionsNotIn(language: String)
 
+    @Query("UPDATE posts SET captions_requested = 1 WHERE id = :id")
+    suspend fun requestCaptions(id: Long)
+
+    @Query("UPDATE posts SET tiktok_requested = 1 WHERE id = :id")
+    suspend fun requestTikTokTexts(id: Long)
+
+    // --- Löschen -----------------------------------------------------------------
+
+    @Query("DELETE FROM posts WHERE id = :id")
+    suspend fun delete(id: Long)
+
+    /** Ein Vorschlag samt seinen Alternativen. */
+    @Query(
+        "SELECT * FROM posts WHERE event_id = :eventId AND platform = :platform AND slot = :slot " +
+            "AND status = 'SUGGESTED' AND edited = 0 AND tiktok_posted_at IS NULL ORDER BY variant",
+    )
+    suspend fun slotPosts(eventId: Long, platform: Platform, slot: Int): List<PostEntity>
+
+    /** Nach dem Löschen eines Vorschlags aufrücken (Post 3 heißt dann Post 2). */
+    @Query(
+        "UPDATE posts SET slot = slot - 1 WHERE event_id = :eventId AND platform = :platform AND slot > :slot " +
+            "AND status = 'SUGGESTED' AND edited = 0 AND tiktok_posted_at IS NULL",
+    )
+    suspend fun closeSlot(eventId: Long, platform: Platform, slot: Int)
+
+    @Insert
+    suspend fun insertRemoved(removed: RemovedPostEntity)
+
+    @Query("SELECT * FROM removed_posts WHERE event_id = :eventId ORDER BY id")
+    suspend fun removed(eventId: Long): List<RemovedPostEntity>
+
+    @Query("DELETE FROM removed_posts WHERE event_id = :eventId")
+    suspend fun clearRemoved(eventId: Long)
+
     // --- TikTok-Texte ------------------------------------------------------------
 
     /** Erst wenn die Instagram-Texte stehen; Vorschläge vor Geposteten. */
     @Query(
-        "SELECT * FROM posts WHERE tiktok_title IS NULL AND tiktok_error IS NULL AND tiktok_posted_at IS NULL AND $FINAL " +
+        "SELECT * FROM posts WHERE tiktok_title IS NULL AND tiktok_error IS NULL AND tiktok_posted_at IS NULL AND $FINAL AND $WANTS_TIKTOK " +
             "ORDER BY status DESC, variant, slot, id",
     )
     suspend fun withoutTikTokTexts(): List<PostEntity>
 
-    @Query("SELECT COUNT(*) FROM posts WHERE tiktok_title IS NULL AND tiktok_error IS NULL AND tiktok_posted_at IS NULL AND $FINAL")
+    @Query("SELECT COUNT(*) FROM posts WHERE tiktok_title IS NULL AND tiktok_error IS NULL AND tiktok_posted_at IS NULL AND $FINAL AND $WANTS_TIKTOK")
     suspend fun countWithoutTikTokTexts(): Int
 
     @Query(
@@ -397,7 +473,7 @@ interface PostDao {
             "CASE WHEN ai.ok = 1 THEN ai.subject END AS subject, CASE WHEN ai.ok = 1 THEN ai.caption END AS caption, " +
             "CASE WHEN ai.ok = 1 THEN ai.tags END AS tags, " +
             "EXISTS(SELECT 1 FROM post_photos pp JOIN posts s ON s.id = pp.post_id " +
-            " WHERE pp.photo_id = a.photo_id AND (s.status = 'POSTED' OR s.edited = 1 OR s.tiktok_posted_at IS NOT NULL) AND s.platform = :platform) AS posted " +
+            " WHERE pp.photo_id = a.photo_id AND (s.status = 'POSTED' OR (s.edited = 1 AND s.own = 0) OR s.tiktok_posted_at IS NOT NULL) AND s.platform = :platform) AS posted " +
             "FROM photo_analysis a JOIN photos p ON p.id = a.photo_id LEFT JOIN photo_ai ai ON ai.photo_id = a.photo_id " +
             "WHERE p.event_id = :eventId AND p.missing = 0 AND p.analysis_state = 'DONE'",
     )
@@ -409,7 +485,7 @@ interface PostDao {
             "p.last_modified AS p_last_modified, p.discovered_at AS p_discovered_at, " +
             "p.analysis_state AS p_analysis_state, p.missing AS p_missing, " +
             "p.initial_import AS p_initial_import, p.analysis_error AS p_analysis_error, p.event_id AS p_event_id, " +
-            "a.group_id, a.group_size, a.is_group_best, a.width, a.height, a.final_score, a.has_me, a.face_count, " +
+            "a.group_id, a.group_size, a.is_group_best, a.captured_at, a.width, a.height, a.final_score, a.has_me, a.face_count, " +
             "a.mean_r, a.mean_g, a.mean_b, a.mean_saturation, a.embedding, " +
             "CASE WHEN ai.ok = 1 THEN ai.hook END AS hook, CASE WHEN ai.ok = 1 THEN ai.aesthetic END AS aesthetic " +
             "FROM photos p JOIN photo_analysis a ON a.photo_id = p.id LEFT JOIN photo_ai ai ON ai.photo_id = p.id " +

@@ -106,7 +106,7 @@ interface FeedbackDao {
     @Query(
         "SELECT id, caption_short, caption_story, caption_funny, caption_custom, chosen_caption, " +
             "tiktok_title, tiktok_description, (status = 'POSTED') AS posted FROM posts " +
-            "WHERE caption_short IS NOT NULL AND ((status = 'POSTED' AND posted_at > :since) OR " +
+            "WHERE (caption_short IS NOT NULL OR caption_custom IS NOT NULL) AND ((status = 'POSTED' AND posted_at > :since) OR " +
             " (caption_custom IS NOT NULL AND caption_edited_at > :since)) " +
             "ORDER BY MAX(COALESCE(posted_at, 0), COALESCE(caption_edited_at, 0)) DESC LIMIT :limit",
     )
@@ -124,7 +124,7 @@ interface FeedbackDao {
     @Query(
         "SELECT id, caption_short, caption_story, caption_funny, caption_custom, chosen_caption, " +
             "tiktok_title, tiktok_description, (status = 'POSTED') AS posted FROM posts " +
-            "WHERE caption_short IS NOT NULL AND ((status = 'POSTED' AND posted_at > :since) OR " +
+            "WHERE (caption_short IS NOT NULL OR caption_custom IS NOT NULL) AND ((status = 'POSTED' AND posted_at > :since) OR " +
             " (caption_custom IS NOT NULL AND caption_edited_at > :since)) " +
             "ORDER BY MAX(COALESCE(posted_at, 0), COALESCE(caption_edited_at, 0)) DESC",
     )

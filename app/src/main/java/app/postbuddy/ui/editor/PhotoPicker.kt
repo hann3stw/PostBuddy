@@ -12,10 +12,12 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -109,8 +111,9 @@ fun PhotoPicker(
     }
 }
 
+/** @param number Platz im neuen Post (Mehrfachauswahl); null = nicht ausgewählt */
 @Composable
-private fun PickerCell(p: PickerPhoto, onPick: (Long) -> Unit) {
+internal fun PickerCell(p: PickerPhoto, onPick: (Long) -> Unit, number: Int? = null) {
     val context = LocalContext.current
     val inPost = p.use == PhotoUse.ThisPost
     Box(
@@ -118,7 +121,13 @@ private fun PickerCell(p: PickerPhoto, onPick: (Long) -> Unit) {
             .fillMaxWidth()
             .aspectRatio(PICKER_ASPECT)
             .clip(RoundedCornerShape(8.dp))
-            .then(if (p.row.hasMe) Modifier.border(2.dp, MaterialTheme.colorScheme.secondary, RoundedCornerShape(8.dp)) else Modifier)
+            .then(
+                when {
+                    number != null -> Modifier.border(4.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(8.dp))
+                    p.row.hasMe -> Modifier.border(2.dp, MaterialTheme.colorScheme.secondary, RoundedCornerShape(8.dp))
+                    else -> Modifier
+                },
+            )
             .alpha(if (inPost) 0.35f else 1f)
             .clickable(enabled = !inPost) { onPick(p.row.photo.id) },
     ) {
@@ -138,10 +147,23 @@ private fun PickerCell(p: PickerPhoto, onPick: (Long) -> Unit) {
                 .background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
                 .padding(horizontal = 6.dp, vertical = 2.dp),
         )
+        if (number != null) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(8.dp)
+                    .size(26.dp)
+                    .background(MaterialTheme.colorScheme.primary, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("$number", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimary)
+            }
+        }
         val label = when (val u = p.use) {
             PhotoUse.ThisPost -> stringResource(R.string.picker_in_post)
             PhotoUse.Posted -> stringResource(R.string.picker_posted)
             PhotoUse.OtherEdited -> stringResource(R.string.picker_other_edited)
+            PhotoUse.Own -> stringResource(R.string.post_title_own)
             is PhotoUse.Suggestion -> stringResource(R.string.post_title, u.slot + 1)
             null -> null
         }

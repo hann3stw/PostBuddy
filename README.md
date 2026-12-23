@@ -198,6 +198,19 @@ nutzt dieselben Fotos in derselben Reihenfolge als Foto-Slideshow (1080×1920, h
   mit der Caption über die normale Teilen-Auswahl (z. B. WhatsApp). Im TikTok-Tab mit den
   9:16-Ausschnitten sowie Titel und Beschreibung.
 
+**Posts selbst anlegen und löschen** (Datenbank v13, Tabelle `removed_posts`), auch ohne KI-Modell:
+
+- **Eigener Post:** „Eigenen Post anlegen“ im Event, Fotos in der gewünschten Reihenfolge antippen
+  (höchstens 20, auch solche aus anderen Posts). Der Zuschnitt ist automatisch, danach geht alles wie
+  bei bearbeiteten Posts. Texte schreibst du selbst oder lässt sie auf Knopfdruck schreiben. Eigene
+  Posts kommen zur eingestellten Anzahl dazu und ändern die Vorschläge nicht; erst wenn sie gepostet
+  sind, werden ihre Fotos nicht mehr vorgeschlagen.
+- **Löschen:** in jeder Post-Karte und im Post. Bei Vorschlägen (samt Alternativen) und bearbeiteten
+  Posts wählst du „Nur löschen“ (es rückt nichts nach) oder „Durch neuen Vorschlag ersetzen“
+  (höchstens die Hälfte der Bilder stammt aus gelöschten Posts; nur wenn genug gute Fotos übrig
+  sind). Die übrigen Posts bleiben unverändert, und der gelöschte kommt auch beim nächsten Neubau
+  nicht wieder. „Neue Vorschläge“ oder eine neue Anzahl Posts vergisst die gelöschten.
+
 **Aufnahmeort und -zeit** (`place/`, Datenbank v12, Tabelle `photo_meta`): PostBuddy liest GPS-Daten und
 Uhrzeit aus den EXIF-Daten und bestimmt den Ortsnamen ohne Internet mit einer Ortsliste in der APK
 (235 000 Orte ab 500 Einwohnern, 4 MB, [GeoNames](https://www.geonames.org), CC BY 4.0; erzeugt mit

@@ -438,7 +438,7 @@
     <string name="event_rules_default">Off: default from the post rules (%1$d posts, %2$d–%3$d photos)</string>
     <string name="event_rules_summary">%1$d posts · %2$d–%3$d photos per post (default)</string>
     <string name="event_rules_summary_own">%1$d posts · %2$d–%3$d photos per post (this event only)</string>
-    <string name="event_rules_hint">Applies to this event only. You get exactly this many posts as long as there are enough photos for at least %1$d per post – with few photos the posts get shorter. Edited and posted posts count too and stay unchanged.</string>
+    <string name="event_rules_hint">Applies to this event only. You get exactly this many posts as long as there are enough photos for at least %1$d per post – with few photos the posts get shorter. Edited and posted posts count too and stay unchanged; posts you create yourself come on top.</string>
     <!-- Show friends -->
     <string name="friends_share">Show friends</string>
     <string name="friends_share_hint">Sends all photos as a numbered collage in post order, with the caption – e.g. via WhatsApp to get opinions.</string>
@@ -458,4 +458,35 @@
     <string name="provisional_body_waiting">So far only technical quality counts (sharpness, light, eyes). The AI rates the photos the next time you charge – or right away:</string>
     <string name="event_status_provisional">Provisional suggestions – AI rating to follow</string>
     <string name="post_caption_after_rating">The texts follow once the AI has rated all photos of this event.</string>
+    <!-- Create and delete posts -->
+    <string name="new_post_button">Create your own post</string>
+    <string name="new_post_title">Choose photos</string>
+    <string name="new_post_hint">Tap the photos in the order you want them in the post. You can still change it later.</string>
+    <plurals name="new_post_pending">
+        <item quantity="one">%1$d photo is still being checked and will appear here afterwards.</item>
+        <item quantity="other">%1$d photos are still being checked and will appear here afterwards.</item>
+    </plurals>
+    <string name="new_post_sort_time">By time taken</string>
+    <string name="new_post_max">Instagram allows no more than %1$d photos.</string>
+    <string name="new_post_create_empty">Create post</string>
+    <plurals name="new_post_create">
+        <item quantity="one">Create post with %1$d photo</item>
+        <item quantity="other">Create post with %1$d photos</item>
+    </plurals>
+    <string name="post_title_own">Your own post</string>
+    <string name="event_own_title">Your own posts</string>
+    <string name="post_order_hint_own">In the order you chose. Cropped to 4:5 as in the Instagram feed.</string>
+    <string name="post_no_texts">No texts yet.</string>
+    <string name="text_write_ai">Let the AI write</string>
+    <string name="post_delete">Delete</string>
+    <string name="post_delete_title">Delete post?</string>
+    <string name="post_delete_body">The post disappears along with its alternatives. The other posts stay as they are, and your photos are kept.</string>
+    <string name="post_delete_body_edited">The post disappears along with your changes. The other posts stay as they are, and your photos are kept.</string>
+    <string name="post_delete_body_own">The post disappears along with your texts. Your photos are kept.</string>
+    <string name="post_delete_body_posted">The post only disappears from PostBuddy, it stays published. Its photos can then be suggested again.</string>
+    <string name="post_delete_only">Just delete</string>
+    <string name="post_delete_replace">Replace with a new suggestion</string>
+    <string name="post_delete_no_replacement">There are not enough other good photos left for a new suggestion.</string>
+    <string name="event_all_deleted">No suggestions left: you deleted them all. Tap “New suggestions” to get new ones, or create a post yourself.</string>
+    <string name="event_status_no_posts">No open posts</string>
 </resources>

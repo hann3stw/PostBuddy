@@ -185,6 +185,14 @@ interface AnalysisDao {
     @Query("SELECT * FROM photo_ai WHERE photo_id IN (:photoIds)")
     suspend fun aiFor(photoIds: List<Long>): List<PhotoAiEntity>
 
+    /** Bewertung eines anderen Bilds derselben Serie (fast gleiches Motiv). */
+    @Query(
+        "SELECT ai.* FROM photo_analysis a JOIN photo_analysis b ON b.group_id = a.group_id " +
+            "JOIN photo_ai ai ON ai.photo_id = b.photo_id WHERE a.photo_id = :photoId AND ai.ok = 1 " +
+            "ORDER BY b.is_group_best DESC LIMIT 1",
+    )
+    suspend fun aiOfSeries(photoId: Long): PhotoAiEntity?
+
     @Query("SELECT * FROM photo_ai WHERE photo_id = :photoId")
     fun observeAi(photoId: Long): Flow<PhotoAiEntity?>
 

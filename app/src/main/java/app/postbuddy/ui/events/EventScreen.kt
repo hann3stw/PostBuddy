@@ -26,6 +26,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
@@ -64,6 +66,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.postbuddy.R
+import app.postbuddy.data.db.PostEntity
 import app.postbuddy.ui.common.CroppedPhoto
 import app.postbuddy.ui.common.PbCard
 import app.postbuddy.ui.common.SectionLabel
@@ -75,7 +78,7 @@ import app.postbuddy.work.ScanState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EventScreen(eventId: Long, onBack: () -> Unit, onOpenPost: (Long) -> Unit) {
+fun EventScreen(eventId: Long, onBack: () -> Unit, onOpenPost: (Long) -> Unit, onNewPost: (eventId: Long) -> Unit) {
     val vm = appViewModel(key = "event_$eventId") { EventViewModel(it, eventId) }
     val state by vm.uiState.collectAsStateWithLifecycle()
     val pickFolder = rememberFolderPicker(vm::onFolderPicked)
@@ -83,6 +86,7 @@ fun EventScreen(eventId: Long, onBack: () -> Unit, onOpenPost: (Long) -> Unit) {
     var renaming by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf(false) }
     var editingRules by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf<PostEntity?>(null) }
     val rules by vm.rules.collectAsStateWithLifecycle()
 
     LifecycleResumeEffect(Unit) {
@@ -188,6 +192,23 @@ fun EventScreen(eventId: Long, onBack: () -> Unit, onOpenPost: (Long) -> Unit) {
                 }
             }
 
+            if (event.summary.photoCount > 0) {
+                item {
+                    OutlinedButton(onClick = { onNewPost(eventId) }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Filled.Add, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.new_post_button))
+                    }
+                }
+            }
+
+            if (state.own.isNotEmpty()) {
+                item { SectionLabel(stringResource(R.string.event_own_title)) }
+                items(state.own, key = { "own_${it.post.id}" }) { p ->
+                    KeptCard(p, event.summary.provisional, onOpen = { onOpenPost(p.post.id) }, onDelete = { deleting = p.post })
+                }
+            }
+
             if (state.edited.isNotEmpty()) {
                 item {
                     SectionLabel(
@@ -197,11 +218,13 @@ fun EventScreen(eventId: Long, onBack: () -> Unit, onOpenPost: (Long) -> Unit) {
                     )
                 }
                 items(state.edited, key = { "edited_${it.post.id}" }) { p ->
-                    EditedCard(p, event.summary.provisional, onOpen = { onOpenPost(p.post.id) })
+                    KeptCard(p, event.summary.provisional, onOpen = { onOpenPost(p.post.id) }, onDelete = { deleting = p.post })
                 }
             }
 
-            if (state.slots.isEmpty() && state.edited.isEmpty()) {
+            if (state.slots.isEmpty() && event.summary.removedCount > 0 && event.summary.pendingCount == 0) {
+                item { AllDeleted(onNewSuggestions = { vm.newSuggestions() }) }
+            } else if (state.slots.isEmpty() && state.edited.isEmpty()) {
                 item { EmptySuggestions(event.summary.pendingCount, event.summary.photoCount, state.analysis, vm::analyzeNow) }
             } else {
                 item {
@@ -219,20 +242,28 @@ fun EventScreen(eventId: Long, onBack: () -> Unit, onOpenPost: (Long) -> Unit) {
                         ProvisionalCard(running = state.analysis is AnalysisRunState.Running, onAnalyzeNow = { vm.analyzeNow() })
                     }
                 }
-                items(state.slots, key = { "slot_${it.slot}" }) { slot ->
-                    SlotCard(slot, event.summary.provisional, onOpenPost)
+                items(state.slots, key = { "slot_${it.variants.first().post.id}" }) { slot ->
+                    SlotCard(slot, event.summary.provisional, onOpenPost, onDelete = { deleting = it })
                 }
             }
 
             if (state.posted.isNotEmpty()) {
                 item { SectionLabel(stringResource(R.string.event_posted_title), Modifier.padding(top = 8.dp)) }
                 items(state.posted, key = { "posted_${it.post.id}" }) { p ->
-                    PostedRow(p, onClick = { onOpenPost(p.post.id) })
+                    PostedRow(p, onClick = { onOpenPost(p.post.id) }, onDelete = { deleting = p.post })
                 }
             }
         }
     }
 
+    deleting?.let { post ->
+        DeletePostDialog(
+            post = post,
+            canReplace = { vm.canReplace(post.id) },
+            onDelete = { replace -> vm.deletePost(post.id, replace); deleting = null },
+            onDismiss = { deleting = null },
+        )
+    }
     val r = rules
     if (editingRules && r != null) {
         EventRulesDialog(
@@ -286,6 +317,41 @@ private fun EmptySuggestions(pending: Int, photos: Int, analysis: AnalysisRunSta
     }
 }
 
+/** Alle Vorschläge gelöscht: Neue kommen erst auf Wunsch. */
+@Composable
+private fun AllDeleted(onNewSuggestions: () -> Unit) {
+    PbCard {
+        Text(
+            stringResource(R.string.event_all_deleted),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(12.dp))
+        OutlinedButton(onClick = onNewSuggestions) { Text(stringResource(R.string.event_new_suggestions)) }
+    }
+}
+
+/** Titelzeile einer Post-Karte mit Löschen-Knopf. */
+@Composable
+private fun PostCardTitle(title: String, onDelete: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+        DeleteButton(onDelete)
+    }
+}
+
+@Composable
+private fun DeleteButton(onDelete: () -> Unit) {
+    IconButton(onClick = onDelete) {
+        Icon(
+            Icons.Filled.Delete,
+            contentDescription = stringResource(R.string.post_delete),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
 /** Vorschläge nur nach Technik: werden besser, sobald die KI alle Fotos bewertet hat. */
 @Composable
 fun ProvisionalCard(running: Boolean, onAnalyzeNow: (() -> Unit)?) {
@@ -306,11 +372,11 @@ fun ProvisionalCard(running: Boolean, onAnalyzeNow: (() -> Unit)?) {
 
 /** Ein Vorschlag mit Umschalter Vorschlag / Alternative 1 / Alternative 2. */
 @Composable
-private fun SlotCard(slot: SlotUi, provisional: Boolean, onOpenPost: (Long) -> Unit) {
-    var selected by rememberSaveable(slot.slot) { mutableIntStateOf(0) }
+private fun SlotCard(slot: SlotUi, provisional: Boolean, onOpenPost: (Long) -> Unit, onDelete: (PostEntity) -> Unit) {
+    var selected by rememberSaveable(slot.variants.first().post.id) { mutableIntStateOf(0) }
     val current = slot.variants.getOrElse(selected) { slot.variants.first() }
     PbCard {
-        Text(stringResource(R.string.post_title, slot.slot + 1), style = MaterialTheme.typography.titleMedium)
+        PostCardTitle(stringResource(R.string.post_title, slot.slot + 1), onDelete = { onDelete(current.post) })
         Text(
             pluralStringResource(R.plurals.post_photo_count, current.photos.size, current.photos.size),
             style = MaterialTheme.typography.bodySmall,
@@ -351,12 +417,19 @@ private fun SlotCard(slot: SlotUi, provisional: Boolean, onOpenPost: (Long) -> U
     }
 }
 
+/** Selbst angelegter, bearbeiteter oder auf TikTok geposteter Post. */
 @Composable
-private fun EditedCard(p: PostUi, provisional: Boolean, onOpen: () -> Unit) {
+private fun KeptCard(p: PostUi, provisional: Boolean, onOpen: () -> Unit, onDelete: () -> Unit) {
     PbCard {
-        Text(
-            stringResource(if (p.post.edited) R.string.post_title_edited else R.string.post_title_tiktok),
-            style = MaterialTheme.typography.titleMedium,
+        PostCardTitle(
+            stringResource(
+                when {
+                    p.post.own -> R.string.post_title_own
+                    p.post.edited -> R.string.post_title_edited
+                    else -> R.string.post_title_tiktok
+                },
+            ),
+            onDelete,
         )
         if (p.post.edited && p.post.postedOnTikTok) {
             Text(stringResource(R.string.post_title_tiktok), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.secondary)
@@ -390,6 +463,7 @@ private fun CaptionPreview(p: PostUi, provisional: Boolean) {
     val post = p.post
     val text = when {
         post.hasCaptions || post.captionCustom != null -> post.chosenCaptionText.orEmpty()
+        !post.wantsCaptions -> stringResource(R.string.post_no_texts)
         post.captionError != null -> stringResource(R.string.post_caption_failed)
         provisional -> stringResource(R.string.post_caption_after_rating)
         else -> stringResource(R.string.post_caption_pending)
@@ -408,7 +482,7 @@ private fun CaptionPreview(p: PostUi, provisional: Boolean) {
 }
 
 @Composable
-private fun PostedRow(p: PostUi, onClick: () -> Unit) {
+private fun PostedRow(p: PostUi, onClick: () -> Unit, onDelete: () -> Unit) {
     PbCard(Modifier.clip(MaterialTheme.shapes.large).clickable(onClick = onClick)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             p.photos.firstOrNull()?.let {
@@ -438,6 +512,7 @@ private fun PostedRow(p: PostUi, onClick: () -> Unit) {
                     )
                 }
             }
+            DeleteButton(onDelete)
         }
     }
 }

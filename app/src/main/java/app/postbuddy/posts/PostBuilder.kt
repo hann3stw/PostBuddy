@@ -15,7 +15,8 @@ import kotlin.random.Random
  *    anderem Startbild und teils anderen Fotos.
  * 3. **Innerhalb eines Posts** (Post-Regeln): keine fast gleichen Bilder,
  *    einheitliche Farbstimmung, Abwechslung.
- * 4. **Reihenfolge:** stärkster Hook zuerst, zweitstärkster (aber anderer)
+ * 4. **Gelöschte Posts** kommen beim nächsten Bau nicht wieder ([Removed]).
+ * 5. **Reihenfolge:** stärkster Hook zuerst, zweitstärkster (aber anderer)
  *    Hook als Bild 2, ruhiger Abschluss am Ende, dazwischen in der
  *    Reihenfolge der Aufnahme (der Abend kommt nicht vor dem Mittag).
  */
@@ -39,6 +40,37 @@ object PostBuilder {
 
     data class PlannedPost(val slot: Int, val variant: Int, val photoIds: List<Long>)
 
+    /** Ein von dir gelöschter Post: kommt so nicht wieder. */
+    data class Removed(
+        val photoIds: Set<Long>,
+        /** true = ein anderer Vorschlag tritt an seine Stelle, false = es rückt nichts nach. */
+        val replaced: Boolean,
+        /** War schon bearbeitet oder gepostet. */
+        val wasKept: Boolean = false,
+    )
+
+    /**
+     * Wie viele Vorschläge es geben soll.
+     * @param build so viele Posts zusammenstellen (null = nach Menge der guten Fotos)
+     * @param limit davon höchstens so viele behalten (weniger nach dem Löschen)
+     */
+    data class Quota(val build: Int?, val limit: Int)
+
+    /**
+     * @param ownNumber eigene Anzahl Posts für das Ereignis (null = Standard)
+     * @param kept bearbeitete und gepostete Posts; sie zählen bei eigener Anzahl mit
+     */
+    fun quota(ownNumber: Int?, defaultMax: Int, kept: Int, removed: List<Removed>): Quota {
+        val gone = removed.filter { !it.replaced }
+        val goneKept = gone.count { it.wasKept }
+        val goneSuggestions = gone.size - goneKept
+        if (ownNumber == null) return Quota(null, (defaultMax - goneSuggestions).coerceAtLeast(0))
+        // Ein weiterer Vorschlag bleibt immer – außer du hast ihn gelöscht.
+        val wanted = (ownNumber - kept - goneKept).coerceAtLeast(1)
+        // Gelöschte bearbeitete Posts mitbauen: Sie fallen in plan() wieder heraus.
+        return Quota(wanted + goneKept, (wanted - goneSuggestions).coerceAtLeast(0))
+    }
+
     /** Bilder darüber gelten als "fast gleich" und werden stark abgewertet. */
     private const val REDUNDANT_SIM = PostRules.SIMILAR
     private const val REDUNDANCY_WEIGHT = 1.5f
@@ -48,17 +80,24 @@ object PostBuilder {
     private const val REUSE_PENALTY = 0.15f
     /** Weitere Bilder nur, solange sie mindestens so viel beitragen. */
     private const val MIN_GAIN = 0.4f
+    /** Ab diesem Anteil gleicher Fotos gilt ein neu gebauter Post als der gelöschte. */
+    private const val SAME_POST_SHARE = 0.5f
 
     /**
      * @param exactPosts null = Anzahl nach Menge der guten Fotos (höchstens
      *   maxPosts). Sonst genau so viele Posts, solange die Fotos für die
      *   Mindestzahl pro Post reichen – dann eben mit weniger Bildern pro Post.
+     * @param removed gelöschte Posts, älteste zuerst: Sie fallen heraus oder
+     *   werden ersetzt, die übrigen Posts bleiben dabei gleich.
+     * @param limit höchstens so viele Posts behalten (siehe [quota])
      */
     fun plan(
         candidates: List<Candidate>,
         seed: Int = 0,
         rules: PostRulesConfig = PostRulesConfig(),
         exactPosts: Int? = null,
+        removed: List<Removed> = emptyList(),
+        limit: Int = Int.MAX_VALUE,
     ): List<PlannedPost> {
         if (candidates.isEmpty()) return emptyList()
         val r = rules.sanitized()
@@ -92,9 +131,24 @@ object PostBuilder {
             remaining = remaining.filter { it.photoId !in used }
         }
 
+        // --- Gelöschte Posts nicht wiederbringen -------------------------------
+        val rejected = HashSet<Long>()
+        for (gone in removed) {
+            rejected += gone.photoIds
+            val same = mains.indices.maxByOrNull { share(mains[it], gone.photoIds) } ?: break
+            if (share(mains[same], gone.photoIds) < SAME_POST_SHARE) continue
+            val others = mains.filterIndexed { i, _ -> i != same }.flatMap { p -> p.map { it.photoId } }.toSet()
+            val other = if (gone.replaced) substitute(good, others, rejected, r) else null
+            if (other != null) mains[same] = other else mains.removeAt(same)
+        }
+        while (mains.size > limit) mains.removeAt(mains.lastIndex)
+        if (mains.isEmpty()) return emptyList()
+        val inMains = mains.flatMap { p -> p.map { it.photoId } }.toSet()
+
         // Übrige Fotos dem Post zuordnen, zu dessen Startbild sie am besten passen.
         val extras = mains.map { ArrayList<Candidate>() }
-        for (c in remaining) {
+        for (c in good) {
+            if (c.photoId in inMains || c.photoId in rejected) continue
             val best = mains.indices.maxBy { cosine(c.embedding, mains[it].first().embedding) }
             extras[best] += c
         }
@@ -123,6 +177,36 @@ object PostBuilder {
         }
         return result
     }
+
+    /**
+     * Ersatz für einen gelöschten Post, in Post-Reihenfolge. null = zu wenig
+     * andere gute Fotos übrig.
+     * @param used Fotos der übrigen Vorschläge
+     * @param rejected Fotos des gelöschten Posts (und früher gelöschter)
+     */
+    fun replacement(
+        candidates: List<Candidate>,
+        used: Set<Long>,
+        rejected: Set<Long>,
+        seed: Int = 0,
+        rules: PostRulesConfig = PostRulesConfig(),
+    ): List<Long>? {
+        val r = rules.sanitized()
+        val all = if (seed == 0) candidates else perturb(candidates, seed)
+        return substitute(all.filter { it.score >= r.minScore }, used, rejected, r)?.let { post -> order(post, r).map { it.photoId } }
+    }
+
+    /** Höchstens die Hälfte der Bilder darf aus gelöschten Posts stammen, sonst wäre es kein neuer Vorschlag. */
+    private fun substitute(good: List<Candidate>, used: Set<Long>, rejected: Set<Long>, r: PostRulesConfig): List<Candidate>? {
+        val (old, fresh) = good.filter { it.photoId !in used }.partition { it.photoId in rejected }
+        val missing = (r.minPhotos - fresh.size).coerceIn(0, fresh.size)
+        val pool = fresh + old.sortedByDescending { it.score }.take(missing)
+        if (pool.size < r.minPhotos) return null
+        return build(pool, r.maxPhotos, themed = true, avoidSeeds = emptySet(), reused = emptySet(), rules = r)
+    }
+
+    private fun share(post: List<Candidate>, photoIds: Set<Long>): Float =
+        if (post.isEmpty()) 0f else post.count { it.photoId in photoIds } / post.size.toFloat()
 
     /**
      * Baut einen Post: startet mit dem stärksten Hook (außer [avoidSeeds])

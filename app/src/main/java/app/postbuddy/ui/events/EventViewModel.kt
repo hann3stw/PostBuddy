@@ -28,6 +28,8 @@ data class EventUiState(
     /** null = lädt noch oder gelöscht. */
     val event: EventItem? = null,
     val slots: List<SlotUi> = emptyList(),
+    /** Selbst angelegte Posts (noch nicht auf Instagram gepostet). */
+    val own: List<PostUi> = emptyList(),
     /** Im Editor geänderte oder auf TikTok gepostete Posts (bleiben beim Neubau erhalten). */
     val edited: List<PostUi> = emptyList(),
     val posted: List<PostUi> = emptyList(),
@@ -89,7 +91,9 @@ class EventViewModel(private val container: AppContainer, private val eventId: L
     ) { summary, posts, scan, analysis ->
         EventUiState(
             event = summary?.let { toItem(it) },
-            edited = posts.filter { it.post.status == PostStatus.SUGGESTED && it.post.kept && it.photos.isNotEmpty() },
+            own = posts.filter { it.post.status == PostStatus.SUGGESTED && it.post.own && it.photos.isNotEmpty() }
+                .sortedByDescending { it.post.createdAt },
+            edited = posts.filter { it.post.status == PostStatus.SUGGESTED && it.post.kept && !it.post.own && it.photos.isNotEmpty() },
             slots = posts.filter { it.post.status == PostStatus.SUGGESTED && !it.post.kept && it.photos.isNotEmpty() }
                 .groupBy { it.post.slot }
                 .toSortedMap()
@@ -108,6 +112,11 @@ class EventViewModel(private val container: AppContainer, private val eventId: L
     }
 
     fun newSuggestions() = viewModelScope.launch { container.eventCoordinator.newSuggestions(eventId) }
+
+    suspend fun canReplace(postId: Long): Boolean = container.eventCoordinator.canReplacePost(postId)
+
+    fun deletePost(postId: Long, replace: Boolean) =
+        viewModelScope.launch { container.eventCoordinator.deletePost(postId, replace) }
 
     fun rename(name: String) = viewModelScope.launch { container.eventCoordinator.renameEvent(eventId, name) }
 

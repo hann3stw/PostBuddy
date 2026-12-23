@@ -27,7 +27,36 @@ sealed interface PhotoUse {
     data object ThisPost : PhotoUse
     data object Posted : PhotoUse
     data object OtherEdited : PhotoUse
+    /** In einem selbst angelegten Post. */
+    data object Own : PhotoUse
     data class Suggestion(val slot: Int) : PhotoUse
+}
+
+/** Verwendung je Foto; steckt es in mehreren Posts, gewinnt die wichtigste. */
+fun photoUses(posts: List<PostEntity>, used: List<PostPhotoWithPhoto>, thisPostId: Long? = null): Map<Long, PhotoUse> {
+    fun priority(use: PhotoUse) = when (use) {
+        PhotoUse.ThisPost -> 4
+        PhotoUse.Posted -> 3
+        PhotoUse.OtherEdited -> 2
+        PhotoUse.Own -> 1
+        is PhotoUse.Suggestion -> 0
+    }
+    val postById = posts.associateBy { it.id }
+    val useByPhoto = HashMap<Long, PhotoUse>()
+    for (u in used) {
+        val p = postById[u.postId] ?: continue
+        val use = when {
+            p.id == thisPostId -> PhotoUse.ThisPost
+            p.status == PostStatus.POSTED || p.postedOnTikTok -> PhotoUse.Posted
+            p.own -> PhotoUse.Own
+            p.edited -> PhotoUse.OtherEdited
+            p.variant == 0 -> PhotoUse.Suggestion(p.slot)
+            else -> null
+        } ?: continue
+        val old = useByPhoto[u.photo.id]
+        if (old == null || priority(use) > priority(old)) useByPhoto[u.photo.id] = use
+    }
+    return useByPhoto
 }
 
 /** Ein Foto zur Auswahl beim Tauschen/Hinzufügen. */
@@ -65,22 +94,8 @@ class PostEditorViewModel(private val container: AppContainer, private val postI
     /** Fotos des Ereignisses samt "steckt schon in …". */
     private val eventPhotos = eventId.flatMapLatest { id ->
         combine(postDao.observeEventPhotos(id), postDao.observeForEvent(id), postDao.observePhotosForEvent(id)) { rows, posts, used ->
-            val postById = posts.associateBy { it.id }
-            val useByPhoto = HashMap<Long, PhotoUse>()
-            for (u in used) {
-                val p = postById[u.postId] ?: continue
-                val use = when {
-                    p.id == postId -> PhotoUse.ThisPost
-                    p.status == PostStatus.POSTED -> PhotoUse.Posted
-                    p.kept -> PhotoUse.OtherEdited
-                    p.variant == 0 -> PhotoUse.Suggestion(p.slot)
-                    else -> null
-                } ?: continue
-                // Wichtigste Verwendung gewinnt.
-                val old = useByPhoto[u.photo.id]
-                if (old == null || priority(use) > priority(old)) useByPhoto[u.photo.id] = use
-            }
-            rows.map { PickerPhoto(it, useByPhoto[it.photo.id], EmbeddingCodec.decode(it.embedding)) }
+            val uses = photoUses(posts, used, thisPostId = postId)
+            rows.map { PickerPhoto(it, uses[it.photo.id], EmbeddingCodec.decode(it.embedding)) }
         }
     }
 
@@ -122,12 +137,5 @@ class PostEditorViewModel(private val container: AppContainer, private val postI
         // Läuft über den Screen hinaus: Texte und übrige Vorschläge aktualisieren.
         val before = photosAtStart ?: return
         container.appScope.launch { editor.finish(postId, before) }
-    }
-
-    private fun priority(use: PhotoUse) = when (use) {
-        PhotoUse.ThisPost -> 3
-        PhotoUse.Posted -> 2
-        PhotoUse.OtherEdited -> 1
-        is PhotoUse.Suggestion -> 0
     }
 }

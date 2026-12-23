@@ -436,7 +436,7 @@
     <string name="event_rules_default">Aus: Standard der Post-Regeln (%1$d Posts, %2$d–%3$d Bilder)</string>
     <string name="event_rules_summary">%1$d Posts · %2$d–%3$d Bilder pro Post (Standard)</string>
     <string name="event_rules_summary_own">%1$d Posts · %2$d–%3$d Bilder pro Post (nur dieses Event)</string>
-    <string name="event_rules_hint">Gilt nur für dieses Event. Du bekommst genau so viele Posts, solange die Fotos für mindestens %1$d Bilder pro Post reichen – bei wenigen Fotos werden die Posts kürzer. Bearbeitete und gepostete Posts zählen mit und bleiben unverändert.</string>
+    <string name="event_rules_hint">Gilt nur für dieses Event. Du bekommst genau so viele Posts, solange die Fotos für mindestens %1$d Bilder pro Post reichen – bei wenigen Fotos werden die Posts kürzer. Bearbeitete und gepostete Posts zählen mit und bleiben unverändert, selbst angelegte kommen dazu.</string>
     <!-- Freunden zeigen -->
     <string name="friends_share">Freunden zeigen</string>
     <string name="friends_share_hint">Schickt alle Bilder als nummerierte Collage in der Post-Reihenfolge, mit der Caption – z. B. per WhatsApp, um Meinungen einzuholen.</string>
@@ -456,4 +456,35 @@
     <string name="provisional_body_waiting">Bisher zählt nur die Technik (Schärfe, Licht, Augen). Die KI bewertet die Fotos beim nächsten Laden – oder gleich:</string>
     <string name="event_status_provisional">Vorläufige Vorschläge – KI-Bewertung folgt</string>
     <string name="post_caption_after_rating">Die Texte folgen, sobald die KI alle Fotos dieses Events bewertet hat.</string>
+    <!-- Posts selbst anlegen und löschen -->
+    <string name="new_post_button">Eigenen Post anlegen</string>
+    <string name="new_post_title">Fotos auswählen</string>
+    <string name="new_post_hint">Tippe die Fotos in der Reihenfolge an, in der sie im Post stehen sollen. Ändern kannst du das später noch.</string>
+    <plurals name="new_post_pending">
+        <item quantity="one">%1$d Foto wird noch technisch geprüft und erscheint danach hier.</item>
+        <item quantity="other">%1$d Fotos werden noch technisch geprüft und erscheinen danach hier.</item>
+    </plurals>
+    <string name="new_post_sort_time">Nach Aufnahmezeit</string>
+    <string name="new_post_max">Mehr als %1$d Bilder erlaubt Instagram nicht.</string>
+    <string name="new_post_create_empty">Post anlegen</string>
+    <plurals name="new_post_create">
+        <item quantity="one">Post mit %1$d Foto anlegen</item>
+        <item quantity="other">Post mit %1$d Fotos anlegen</item>
+    </plurals>
+    <string name="post_title_own">Eigener Post</string>
+    <string name="event_own_title">Eigene Posts</string>
+    <string name="post_order_hint_own">Reihenfolge, wie du sie gewählt hast. Zuschnitt 4:5 wie im Instagram-Feed.</string>
+    <string name="post_no_texts">Noch keine Texte.</string>
+    <string name="text_write_ai">Von der KI schreiben lassen</string>
+    <string name="post_delete">Löschen</string>
+    <string name="post_delete_title">Post löschen?</string>
+    <string name="post_delete_body">Der Post verschwindet samt seinen Alternativen. Die anderen Posts bleiben, wie sie sind, und deine Fotos bleiben erhalten.</string>
+    <string name="post_delete_body_edited">Der Post verschwindet mit deinen Änderungen. Die anderen Posts bleiben, wie sie sind, und deine Fotos bleiben erhalten.</string>
+    <string name="post_delete_body_own">Der Post verschwindet mit deinen Texten. Deine Fotos bleiben erhalten.</string>
+    <string name="post_delete_body_posted">Der Post verschwindet nur aus PostBuddy, veröffentlicht bleibt er. Seine Fotos können danach wieder vorgeschlagen werden.</string>
+    <string name="post_delete_only">Nur löschen</string>
+    <string name="post_delete_replace">Durch neuen Vorschlag ersetzen</string>
+    <string name="post_delete_no_replacement">Für einen neuen Vorschlag sind nicht genug andere gute Fotos übrig.</string>
+    <string name="event_all_deleted">Keine Vorschläge mehr: Du hast alle gelöscht. Neue bekommst du mit „Neue Vorschläge“, oder du legst selbst einen Post an.</string>
+    <string name="event_status_no_posts">Keine offenen Posts</string>
 </resources>

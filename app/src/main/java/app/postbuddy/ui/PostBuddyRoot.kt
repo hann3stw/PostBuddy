@@ -31,6 +31,7 @@ import app.postbuddy.R
 import app.postbuddy.ui.detail.PhotoDetailScreen
 import app.postbuddy.ui.events.EventScreen
 import app.postbuddy.ui.events.PostScreen
+import app.postbuddy.ui.editor.NewPostScreen
 import app.postbuddy.ui.editor.PostEditorScreen
 import app.postbuddy.ui.rules.PostRulesScreen
 import app.postbuddy.ui.gallery.GalleryScreen
@@ -41,12 +42,14 @@ import app.postbuddy.ui.settings.SettingsScreen
 private const val PHOTO_ROUTE = "photo/{photoId}"
 private const val ME_ROUTE = "me"
 private const val EVENT_ROUTE = "event/{eventId}"
+private const val NEW_POST_ROUTE = "event/{eventId}/new"
 private const val POST_ROUTE = "post/{postId}"
 private const val EDITOR_ROUTE = "post/{postId}/edit?tiktok={tiktok}"
 private const val RULES_ROUTE = "rules"
 private fun editorRoute(id: Long, tiktok: Boolean) = "post/$id/edit?tiktok=$tiktok"
 private fun photoRoute(id: Long) = "photo/$id"
 private fun eventRoute(id: Long) = "event/$id"
+private fun newPostRoute(eventId: Long) = "event/$eventId/new"
 private fun postRoute(id: Long) = "post/$id"
 
 /** Die Hauptbereiche der App (untere Navigationsleiste). */
@@ -114,6 +117,20 @@ fun PostBuddyRoot() {
                     eventId = entry.arguments?.getLong("eventId") ?: return@composable,
                     onBack = { navController.popBackStack(EVENT_ROUTE, inclusive = true) },
                     onOpenPost = { id -> navController.navigate(postRoute(id)) },
+                    onNewPost = { id -> navController.navigate(newPostRoute(id)) },
+                )
+            }
+            composable(
+                route = NEW_POST_ROUTE,
+                arguments = listOf(navArgument("eventId") { type = NavType.LongType }),
+            ) { entry ->
+                NewPostScreen(
+                    eventId = entry.arguments?.getLong("eventId") ?: return@composable,
+                    onBack = { navController.popBackStack(NEW_POST_ROUTE, inclusive = true) },
+                    // Zurück führt vom neuen Post zum Ereignis, nicht zur Auswahl.
+                    onCreated = { id ->
+                        navController.navigate(postRoute(id)) { popUpTo(NEW_POST_ROUTE) { inclusive = true } }
+                    },
                 )
             }
             composable(

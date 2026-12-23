@@ -204,6 +204,7 @@ fun EventStatus(item: EventItem, scanning: Boolean) {
         e.pendingCount > 0 -> pluralStringResource(R.plurals.event_status_analyzing, e.pendingCount, e.pendingCount) to false
         e.postCount > 0 && e.provisional -> stringResource(R.string.event_status_provisional) to false
         e.postCount > 0 -> pluralStringResource(R.plurals.event_status_posts, e.postCount, e.postCount) to false
+        e.removedCount > 0 -> stringResource(R.string.event_status_no_posts) to false
         else -> stringResource(R.string.event_status_planning) to false
     }
     Row(verticalAlignment = Alignment.CenterVertically) {

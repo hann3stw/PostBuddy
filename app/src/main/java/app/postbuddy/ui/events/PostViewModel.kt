@@ -142,6 +142,11 @@ class PostViewModel(private val container: AppContainer, private val postId: Lon
 
     fun rewriteCaptions() = viewModelScope.launch { container.eventCoordinator.rewriteCaptions(postId) }
 
+    suspend fun canReplace(): Boolean = container.eventCoordinator.canReplacePost(postId)
+
+    /** Danach gibt es den Post nicht mehr; der Bildschirm schließt sich selbst. */
+    fun delete(replace: Boolean) = viewModelScope.launch { container.eventCoordinator.deletePost(postId, replace) }
+
     /** Bearbeitung verwerfen → wieder ein normaler Vorschlag (wird neu gebaut). */
     fun discardEdits() = viewModelScope.launch { container.postEditor.discard(postId) }
 

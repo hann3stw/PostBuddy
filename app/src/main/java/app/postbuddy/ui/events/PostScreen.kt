@@ -27,6 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Share
@@ -102,6 +103,7 @@ fun PostScreen(postId: Long, onBack: () -> Unit, onEdit: (tiktok: Boolean) -> Un
     var sharedAwaitingAnswer by rememberSaveable { mutableStateOf<String?>(null) }
     var askPosted by rememberSaveable { mutableStateOf<String?>(null) }
     var confirmDiscard by rememberSaveable { mutableStateOf(false) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
     /** Offener Bearbeiten-Dialog: "caption", "hashtags" oder "tiktok". */
     var editing by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -201,6 +203,8 @@ fun PostScreen(postId: Long, onBack: () -> Unit, onEdit: (tiktok: Boolean) -> Un
                     Text(
                         if (post?.status == PostStatus.POSTED) {
                             stringResource(R.string.post_title_posted)
+                        } else if (post?.own == true) {
+                            stringResource(R.string.post_title_own)
                         } else if (post?.edited == true) {
                             stringResource(R.string.post_title_edited)
                         } else if (post?.postedOnTikTok == true) {
@@ -219,6 +223,11 @@ fun PostScreen(postId: Long, onBack: () -> Unit, onEdit: (tiktok: Boolean) -> Un
                     if (post?.status == PostStatus.SUGGESTED) {
                         IconButton(onClick = { onEdit(state.platform == Platform.TIKTOK) }) {
                             Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.post_edit))
+                        }
+                    }
+                    if (post != null) {
+                        IconButton(onClick = { deleting = true }) {
+                            Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.post_delete))
                         }
                     }
                 },
@@ -271,7 +280,13 @@ fun PostScreen(postId: Long, onBack: () -> Unit, onEdit: (tiktok: Boolean) -> Un
                 Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     MomentLine(state.moments)
                     Text(
-                        stringResource(if (tiktok) R.string.tiktok_frame_hint else R.string.post_order_hint),
+                        stringResource(
+                            when {
+                                tiktok -> R.string.tiktok_frame_hint
+                                post.own -> R.string.post_order_hint_own
+                                else -> R.string.post_order_hint
+                            },
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -313,7 +328,7 @@ fun PostScreen(postId: Long, onBack: () -> Unit, onEdit: (tiktok: Boolean) -> Un
                         onRetry = vm::rewriteCaptions,
                         onEdit = { editing = "caption" },
                     )
-                    if (state.hashtags.isNotEmpty() || post.hasCaptions) {
+                    if (state.hashtags.isNotEmpty() || post.hasCaptions || post.own) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             SectionLabel(stringResource(R.string.post_hashtags_title), Modifier.weight(1f))
                             TextButton(onClick = { editing = "hashtags" }) { Text(stringResource(R.string.text_edit)) }
@@ -340,7 +355,7 @@ fun PostScreen(postId: Long, onBack: () -> Unit, onEdit: (tiktok: Boolean) -> Un
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(if (tiktok) R.string.post_edit_tiktok else R.string.post_edit))
                     }
-                    if (post.edited && !tiktok) {
+                    if (post.edited && !post.own && !tiktok) {
                         TextButton(onClick = { confirmDiscard = true }) { Text(stringResource(R.string.post_discard_edits)) }
                     }
                 }
@@ -374,6 +389,15 @@ fun PostScreen(postId: Long, onBack: () -> Unit, onEdit: (tiktok: Boolean) -> Un
             hint = stringResource(R.string.text_edit_learn_hint),
             onDismiss = { editing = null },
             onSave = { (title, description, tags) -> vm.setTikTokTexts(title, description, tags); editing = null },
+        )
+    }
+
+    if (deleting && post != null) {
+        DeletePostDialog(
+            post = post,
+            canReplace = { vm.canReplace() },
+            onDelete = { replace -> deleting = false; vm.delete(replace) },
+            onDismiss = { deleting = false },
         )
     }
 
@@ -581,9 +605,34 @@ private fun PostedCard(@StringRes label: Int, at: Long, onUnmark: () -> Unit) {
     }
 }
 
+/** Eigener Post ohne Texte: selbst schreiben oder die KI darum bitten. */
+@Composable
+fun NoTexts(aiReady: Boolean, onWrite: () -> Unit, onAi: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            stringResource(R.string.post_no_texts),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        OutlinedButton(onClick = onWrite, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Filled.Edit, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text(stringResource(R.string.text_write_own))
+        }
+        if (aiReady) {
+            OutlinedButton(onClick = onAi, modifier = Modifier.fillMaxWidth()) {
+                Icon(painterResource(R.drawable.ic_auto_awesome), null, Modifier.size(18.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.text_write_ai))
+            }
+        }
+    }
+}
+
 @Composable
 private fun CaptionChoice(state: PostScreenState, onChoose: (Int) -> Unit, onRetry: () -> Unit, onEdit: () -> Unit) {
     val post = state.post ?: return
+    val open = post.status == PostStatus.SUGGESTED
     when {
         post.hasCaptions || post.captionCustom != null -> {
             val labels = listOf(R.string.post_caption_short, R.string.post_caption_story, R.string.post_caption_funny)
@@ -629,14 +678,26 @@ private fun CaptionChoice(state: PostScreenState, onChoose: (Int) -> Unit, onRet
                         }
                     }
                 }
+                // Eigene Fassung steht schon, die KI schreibt ihre Varianten noch.
+                if (open && !post.hasCaptions && post.wantsCaptions && state.aiReady && post.captionError == null) {
+                    Text(
+                        stringResource(if (state.ratingPending) R.string.post_caption_after_rating else R.string.post_caption_pending),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Row {
                     TextButton(onClick = onEdit) { Text(stringResource(R.string.text_edit)) }
-                    if (post.hasCaptions || state.aiReady) {
-                        TextButton(onClick = onRetry) { Text(stringResource(R.string.post_caption_rewrite)) }
+                    // Für schon Gepostetes schreibt die KI nichts mehr.
+                    if (open && state.aiReady) {
+                        TextButton(onClick = onRetry) {
+                            Text(stringResource(if (post.wantsCaptions) R.string.post_caption_rewrite else R.string.text_write_ai))
+                        }
                     }
                 }
             }
         }
+        !post.wantsCaptions -> NoTexts(aiReady = open && state.aiReady, onWrite = onEdit, onAi = onRetry)
         !state.aiReady -> Column {
             Text(
                 stringResource(R.string.post_caption_no_ai),
