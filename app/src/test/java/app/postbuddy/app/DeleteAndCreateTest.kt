@@ -4,6 +4,7 @@ import app.postbuddy.AppContainer
 import app.postbuddy.PostBuddyApp
 import app.postbuddy.data.db.Platform
 import app.postbuddy.data.db.PostEntity
+import app.postbuddy.data.db.PostStatus
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -147,5 +148,48 @@ class DeleteAndCreateTest {
         val before = main(event).map { it.id }
         container.postEditor.setCustomCaption(edited.id, "Noch ein Text")
         assertEquals(before, main(event).map { it.id })
+    }
+
+    /** Vergebene Fotos (gepostet, bearbeitet) dürfen in keinem offenen Vorschlag stecken, Hauptvorschläge sich keine teilen. */
+    private suspend fun assertNoPhotoTwice(step: String, eventId: Long) {
+        val all = dao.observeForEvent(eventId).first()
+        val taken = all.filter { it.status == PostStatus.POSTED || (it.kept && !it.own) }
+        val open = all.filter { it.status == PostStatus.SUGGESTED && !it.kept }
+        val takenPhotos = taken.flatMap { photos(it) }.toSet()
+        assertTrue("$step: vergebenes Foto wieder vorgeschlagen", open.none { p -> photos(p).any { it in takenPhotos } })
+        val mains = open.filter { it.variant == 0 }.flatMap { photos(it) }
+        assertEquals("$step: Foto in zwei Vorschlägen", mains.distinct(), mains)
+        assertTrue("$step: keine Vorschläge mehr", mains.isNotEmpty())
+    }
+
+    @Test
+    fun `no photo is suggested twice after any action`() = runBlocking {
+        val event = TestData.event(container, 60)
+        val coordinator = container.eventCoordinator
+        val editor = container.postEditor
+        container.postPlanner.planAll()
+        assertNoPhotoTwice("Start", event)
+
+        val posted = main(event).first().id
+        coordinator.setPosted(posted, true); assertNoPhotoTwice("gepostet", event)
+        coordinator.setPosted(posted, false); assertNoPhotoTwice("zurückgenommen", event)
+
+        val tiktok = main(event).first().id
+        coordinator.setTikTokPosted(tiktok, true); assertNoPhotoTwice("TikTok gepostet", event)
+        coordinator.setTikTokPosted(tiktok, false); assertNoPhotoTwice("TikTok zurückgenommen", event)
+
+        val edited = main(event).first()
+        val before = photos(edited)
+        val other = photos(main(event).last()).first()
+        editor.swap(edited.id, 1, other)
+        editor.finish(edited.id, before.toSet()); assertNoPhotoTwice("Foto getauscht", event)
+        assertTrue(other in photos(dao.get(edited.id)!!))
+        editor.discard(edited.id); assertNoPhotoTwice("Bearbeitung verworfen", event)
+
+        val own = editor.create(event, photos(main(event).first()).take(3))!!
+        coordinator.setPosted(own, true); assertNoPhotoTwice("eigenen Post gepostet", event)
+        coordinator.setEventRules(event, 2, 3, 5); assertNoPhotoTwice("eigene Regeln", event)
+        assertTrue(main(event).size <= 2)
+        coordinator.newSuggestions(event); assertNoPhotoTwice("neue Vorschläge", event)
     }
 }
