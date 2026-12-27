@@ -6,7 +6,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.postbuddy.AppContainer
-import app.postbuddy.analysis.FaceIdentity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -65,7 +64,8 @@ class MeViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     private suspend fun load() {
-        val me = container.settingsRepository.current().meVector()
+        val configured = repo.knowsMe()
+        val mine = if (configured) repo.myFaceIds() else emptySet()
         val groups = withContext(Dispatchers.Default) {
             val clusters = repo.faceClusters()
             // Häufige Personen zuerst, aber auch Einzelfotos zeigen: Wer selten
@@ -76,20 +76,16 @@ class MeViewModel(private val container: AppContainer) : ViewModel() {
                 val images = c.faceIds.take(THUMBS_PER_GROUP).mapNotNull { id ->
                     thumbs[id]?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
                 }
-                c to FaceGroupUi(c.faceIds, c.photoCount, images)
+                FaceGroupUi(c.faceIds, c.photoCount, images)
             }
         }
-        // Bereits eingerichtet: Gruppen vorauswählen, die zu dir passen.
-        val preselected = if (me == null) {
-            emptySet()
-        } else {
-            groups.indices.filter { FaceIdentity.cosine(groups[it].first.centroid, me) >= FaceIdentity.MATCH_THRESHOLD }.toSet()
-        }
+        // Bereits eingerichtet: Gruppen vorauswählen, die überwiegend du bist.
+        val preselected = groups.indices.filter { i -> groups[i].faceIds.let { ids -> ids.count { it in mine } * 2 > ids.size } }.toSet()
         _state.value = MeUiState(
             loading = false,
-            groups = groups.map { it.second },
+            groups = groups,
             selected = preselected,
-            configured = me != null,
+            configured = configured,
         )
     }
 

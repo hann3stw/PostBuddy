@@ -24,13 +24,15 @@ import androidx.sqlite.db.SupportSQLiteDatabase
  *  6 – Etappe 4: Ereignisse (events, photos.event_id), Post-Vorschläge (posts, post_photos)
  * 12 – Ort und Uhrzeit (photo_meta), Motive für den Zuschnitt, Bildnotizen, vorläufige Vorschläge
  * 13 – Selbst angelegte Posts, gelöschte Posts (removed_posts)
+ * 14 – "Das bin ich" am Foto korrigieren (me_labels, photo_face.is_me)
  */
 @Database(
     entities = [
         PhotoEntity::class, PhotoAnalysisEntity::class, app.postbuddy.learning.PhotoFeedbackEntity::class, PhotoAiEntity::class, PhotoFaceEntity::class,
         EventEntity::class, PostEntity::class, PostPhotoEntity::class, PhotoMetaEntity::class, RemovedPostEntity::class,
+        MeLabelEntity::class,
     ],
-    version = 13,
+    version = 14,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2),
@@ -45,6 +47,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AutoMigration(from = 10, to = 11),
         AutoMigration(from = 11, to = 12),
         AutoMigration(from = 12, to = 13),
+        AutoMigration(from = 13, to = 14),
     ],
 )
 abstract class PostBuddyDatabase : RoomDatabase() {

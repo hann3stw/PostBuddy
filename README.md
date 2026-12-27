@@ -105,11 +105,20 @@ eine ausgewählte `.litertlm`-Datei.
 **„Das bin ich“:** Bei der Analyse findet ML Kit Gesichter samt Augen und Mundwinkeln. Jedes
 Gesicht (ab 48 px, höchstens 6 pro Foto, nicht stärker als 40° seitlich gedreht) wird daran auf 112 × 112 px ausgerichtet; MobileFaceNet
 (LiteRT, 4 MB, in der APK) macht daraus einen 128-Zahlen-Vektor. In den Einstellungen zeigt die App
-die häufigsten Gesichter, nach Person gruppiert (Kosinus ≥ 0,38 zum Gruppenmittel). Du tippst die
-Gruppen an, die du bist; der Mittelwert dieser Gesichter ist dein Profil. Fotos mit einem Gesicht
-mit Kosinus ≥ 0,33 zu deinem Profil gelten als „mit dir“ und bekommen beim Sortieren +1,5 Punkte
+die häufigsten Gesichter, nach Person gruppiert (Kosinus ≥ 0,46 zum Gruppenmittel). Du tippst die
+Gruppen an, die du bist; der Mittelwert dieser Gesichter ist dein Profil. Ab welcher Ähnlichkeit ein
+Gesicht als deins gilt, richtet sich nach deinen eigenen Fotos (0,7 × typische Ähnlichkeit deiner
+sichersten Treffer, zwischen 0,33 und 0,50). Fotos mit dir bekommen beim Sortieren +1,5 Punkte
 (`AiScoring.ME_BONUS`). Der angezeigte Wert bleibt die reine Bildqualität. Gesichter und Profil
 verlassen nie das Gerät.
+
+**Korrigieren:** In der Fotoansicht stehen die Gesichter des Fotos. Antippen und „Das bin ich“ oder
+„Das bin ich nicht“ wählen; ist dein Gesicht nicht zu erkennen (z. B. von hinten), gibt es „Ich bin
+auf diesem Foto“. Die Antwort gilt für dieses Foto immer, auch nach einer Neu-Analyse (Tabelle
+`me_labels`). Außerdem lernt die App daraus (`FaceIdentity.recognize`): Bestätigte Gesichter
+verfeinern das Profil; wer einer abgelehnten Person ähnlicher ist als dir, zählt nicht mehr als du.
+Danach werden alle Fotos neu geprüft und offene Vorschläge neu gebaut. „Zurücksetzen“ unter „Das bin
+ich“ löscht auch die Korrekturen.
 
 
 **Ereignisse und Posts (Etappe 4a):** Für jedes Ereignis legst du einen Ordner mit allen Fotos an

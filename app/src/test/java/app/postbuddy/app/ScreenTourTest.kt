@@ -52,6 +52,9 @@ class ScreenTourTest : AppUiTest() {
     private fun tour(name: String) {
         runBlocking {
             val event = TestData.event(container, 40, images = true)
+            val me = TestData.person(1)
+            for (i in 0..5) TestData.addFace(container, 5, if (i == 0) me else TestData.person(i + 50), left = i * 30)
+            container.analysisRepository.setMe(setOf(container.database.analysisDao().faceEmbeddings().first().id))
             container.postPlanner.planAll()
             val post = container.database.postDao().suggested(event, Platform.INSTAGRAM).first { it.slot == 0 && it.variant == 0 }
             container.postEditor.setCustomCaption(post.id, CAPTION)
@@ -68,6 +71,10 @@ class ScreenTourTest : AppUiTest() {
         back(); back(); back(); back()
         waitForText(text(R.string.nav_gallery))
         tap(text(R.string.nav_gallery), last = true); waitForText(if (name.startsWith("en")) "7.0" else "7,0"); look("$name-07-galerie")
+        icon("IMG_005.jpg"); waitForIcon(R.string.detail_me_face_you); look("$name-07b-foto")
+        icon(R.string.detail_me_face_you); waitForText(text(R.string.detail_me_ask_title)); look("$name-07c-frage", dialog = true)
+        tap(text(R.string.detail_me_no)); waitForIcon(R.string.detail_me_face_other); waitForText(text(R.string.detail_me_mark_no_face)); look("$name-07d-korrigiert")
+        back()
         tap(text(R.string.nav_settings), last = true); waitForText(text(R.string.rules_open)); look("$name-08-einstellungen")
         tap(text(R.string.rules_open)); look("$name-09-regeln")
         assertEquals("Zerteilte oder abgeschnittene Texte", "", problems.distinct().joinToString("\n"))
@@ -81,8 +88,10 @@ class ScreenTourTest : AppUiTest() {
         ui.waitForIdle()
     }
 
-    private fun icon(id: Int) {
-        ui.onAllNodesWithContentDescription(text(id)).onFirst().performClick()
+    private fun icon(id: Int) = icon(text(id))
+
+    private fun icon(description: String) {
+        ui.onAllNodesWithContentDescription(description).onFirst().performClick()
         ui.waitForIdle()
     }
 
@@ -95,9 +104,9 @@ class ScreenTourTest : AppUiTest() {
         ui.waitForIdle()
     }
 
-    private fun look(name: String) {
+    private fun look(name: String, dialog: Boolean = false) {
         ui.waitForIdle()
-        shot(name)
+        shot(name, dialog)
         val texts = ui.onAllNodes(SemanticsMatcher("Text") { it.config.contains(SemanticsActions.GetTextLayoutResult) }, useUnmergedTree = true)
         for (node in texts.fetchSemanticsNodes()) {
             val result = mutableListOf<TextLayoutResult>()

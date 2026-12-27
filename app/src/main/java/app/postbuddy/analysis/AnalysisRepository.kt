@@ -9,6 +9,8 @@ import app.postbuddy.data.db.AiCandidateRow
 import app.postbuddy.data.db.AnalysisCounts
 import app.postbuddy.data.db.PhotoAiEntity
 import app.postbuddy.data.db.AnalysisState
+import app.postbuddy.data.db.MeLabelEntity
+import app.postbuddy.data.db.PhotoFaceRow
 import app.postbuddy.data.db.PhotoAnalysisEntity
 import app.postbuddy.data.db.PhotoEntity
 import app.postbuddy.data.db.PostBuddyDatabase
@@ -57,8 +59,6 @@ class AnalysisRepository(
         }
 
     suspend fun saveResult(result: PhotoAnalyzer.Result) {
-        val me = settings.current().meVector()
-        val hasMe = FaceIdentity.containsMe(result.faces.map { EmbeddingCodec.decode(it.embedding) }, me)
         val analysis = result.analysis
         database.withTransaction {
             // Ein vorhandenes KI-Urteil bleibt gültig und fließt in den Gesamtwert ein.
@@ -66,7 +66,8 @@ class AnalysisRepository(
             dao.upsert(
                 analysis.copy(
                     finalScore = AiScoring.finalScore(analysis.technicalScore, ai?.scores()),
-                    hasMe = hasMe,
+                    // Ob du drauf bist, bestimmt applyIdentity beim nächsten regroup().
+                    hasMe = dao.hasMe(analysis.photoId) ?: false,
                 ),
             )
             dao.deleteFaces(analysis.photoId)
@@ -113,6 +114,7 @@ class AnalysisRepository(
      * Bei einigen tausend Fotos dauert das wenige Sekunden.
      */
     suspend fun regroup() {
+        applyIdentity()
         val rows = dao.groupingRows()
         val assignments = SeriesGrouper.group(
             rows.map { SeriesGrouper.Input(
@@ -198,34 +200,119 @@ class AnalysisRepository(
 
     /**
      * Merkt sich, welche Gesichter du bist (Mittelwert ihrer Embeddings), und
-     * markiert alle Fotos neu. null = zurücksetzen.
+     * markiert alle Fotos neu. null = zurücksetzen, auch deine Korrekturen am Foto.
      * @return Anzahl Fotos mit dir
      */
     suspend fun setMe(faceIds: Set<Long>?): Int {
-        val me = faceIds?.let { ids ->
-            FaceIdentity.centroid(dao.faceEmbeddings().filter { it.id in ids }.map { EmbeddingCodec.decode(it.embedding) })
+        if (faceIds == null) {
+            dao.deleteMeLabels()
+            settings.setMeEmbedding(null)
+        } else {
+            val chosen = dao.faceEmbeddings().filter { it.id in faceIds }.map { it.photoId to EmbeddingCodec.decode(it.embedding) }
+            // Was du am Foto abgelehnt hast, gehört auch dann nicht ins Profil, wenn es in deiner Gruppe steckt.
+            val labels = decodedLabels()
+            settings.setMeEmbedding(
+                FaceIdentity.centroid(chosen.filter { (photo, face) -> labels.decide(photo, face) != false }.map { it.second }),
+            )
         }
-        settings.setMeEmbedding(me)
-        val count = applyIdentity(me)
         regroup()
-        return count
+        return dao.photosWithMe().size
     }
 
-    /** has_me für alle Fotos aus den gespeicherten Gesichtern neu bestimmen. */
-    private suspend fun applyIdentity(me: FloatArray?): Int {
-        val withMe = if (me == null) {
-            emptySet()
-        } else {
-            dao.faceEmbeddings()
-                .groupBy { it.photoId }
-                .filterValues { faces -> FaceIdentity.containsMe(faces.map { EmbeddingCodec.decode(it.embedding) }, me) }
-                .keys
-        }
+    /** Weiß die App schon etwas über dich – ausgewählte Gesichter oder Korrekturen am Foto? */
+    suspend fun knowsMe(): Boolean = settings.current().meEmbedding != null || dao.hasMeLabels()
+
+    /** Als deins erkannte Gesichter (für die Vorauswahl). */
+    suspend fun myFaceIds(): Set<Long> = dao.faceEmbeddings().filter { it.isMe }.map { it.id }.toSet()
+
+    fun observeFaces(photoId: Long): Flow<List<PhotoFaceRow>> = dao.observeFaces(photoId)
+
+    fun observeMarkedWithoutFace(photoId: Long): Flow<Boolean> = dao.observeMarkedWithoutFace(photoId)
+
+    /**
+     * Korrektur am Foto: Dieses Gesicht bist du ([isMe]) oder nicht. Gilt sofort
+     * für dieses Foto; ähnliche Gesichter auf anderen Fotos werden neu geprüft.
+     * @return Anzahl anderer Fotos, bei denen sich dadurch etwas geändert hat
+     */
+    suspend fun markFace(faceId: Long, isMe: Boolean): Int {
+        val face = dao.face(faceId) ?: return 0
+        val vector = EmbeddingCodec.decode(face.embedding)
+        val before = dao.photosWithMe().toSet()
         database.withTransaction {
-            dao.clearHasMe()
-            for (id in withMe) dao.setHasMe(id, true)
+            decodedLabels().filter { it.sameFace(face.photoId, vector) }.forEach { dao.deleteMeLabel(it.id) }
+            dao.insertMeLabel(MeLabelEntity(photoId = face.photoId, embedding = face.embedding, isMe = isMe, createdAt = System.currentTimeMillis()))
         }
-        return withMe.size
+        // Noch gar nicht eingerichtet: Dieses Gesicht ist der Anfang deines Profils.
+        if (isMe && settings.current().meEmbedding == null) settings.setMeEmbedding(vector)
+        regroup()
+        return changedPhotos(before, except = face.photoId)
+    }
+
+    /** "Ich bin drauf", obwohl kein Gesicht zu erkennen ist – oder das wieder zurücknehmen. */
+    suspend fun markWithoutFace(photoId: Long, onPhoto: Boolean) {
+        database.withTransaction {
+            dao.deleteMarkWithoutFace(photoId)
+            if (onPhoto) {
+                dao.insertMeLabel(MeLabelEntity(photoId = photoId, embedding = null, isMe = true, createdAt = System.currentTimeMillis()))
+            }
+        }
+        regroup()
+    }
+
+    private suspend fun changedPhotos(before: Set<Long>, except: Long): Int {
+        val after = dao.photosWithMe().toSet()
+        return ((before - after) + (after - before) - except).size
+    }
+
+    private class Label(val id: Long, val photoId: Long?, val face: FloatArray?, val isMe: Boolean) {
+        fun sameFace(photo: Long, vector: FloatArray) =
+            photoId == photo && face != null && FaceIdentity.cosine(face, vector) >= FaceIdentity.SAME_FACE
+    }
+
+    private suspend fun decodedLabels(): List<Label> =
+        dao.meLabels().map { l -> Label(l.id, l.photoId, l.embedding?.let(EmbeddingCodec::decode), l.isMe) }
+
+    /** Was du zu diesem Gesicht gesagt hast; null = nichts. */
+    private fun List<Label>.decide(photo: Long, vector: FloatArray): Boolean? = lastOrNull { it.sameFace(photo, vector) }?.isMe
+
+    /**
+     * Bestimmt aus den gespeicherten Gesichtern, wo du drauf bist: Deine
+     * Korrekturen gelten immer, alles andere entscheidet [FaceIdentity.recognize].
+     */
+    private suspend fun applyIdentity() {
+        val profile = settings.current().meVector()
+        database.withTransaction {
+            val labels = decodedLabels()
+            val rows = dao.faceEmbeddings()
+            val vectors = rows.map { EmbeddingCodec.decode(it.embedding) }
+            val recognized = FaceIdentity.recognize(
+                vectors,
+                profile,
+                yes = labels.filter { it.isMe }.mapNotNull { it.face },
+                no = labels.filter { !it.isMe }.mapNotNull { it.face },
+            )
+            val byPhoto = labels.groupBy { it.photoId }
+            val withMe = labels.filter { it.isMe && it.face == null }.mapNotNull { it.photoId }.toMutableSet()
+            for ((i, row) in rows.withIndex()) {
+                val isMe = byPhoto[row.photoId]?.decide(row.photoId, vectors[i]) ?: recognized[i]
+                if (isMe) withMe += row.photoId
+                if (isMe != row.isMe) dao.setFaceIsMe(row.id, isMe)
+            }
+            val before = dao.photosWithMe().toSet()
+            for (id in before - withMe) dao.setHasMe(id, false)
+            for (id in withMe - before) dao.setHasMe(id, true)
+        }
+    }
+
+    /**
+     * Nach einem Update mit besserer Wiedererkennung einmalig alle Fotos neu prüfen.
+     * @return true, wenn neu geprüft wurde
+     */
+    suspend fun refreshIdentityAfterUpdate(): Boolean {
+        if (settings.identityVersion() >= IDENTITY_VERSION) return false
+        regroup()
+        settings.setIdentityVersion(IDENTITY_VERSION)
+        return true
     }
 
     private fun AiCandidateRow.toRow() = AiCandidates.Row(
@@ -261,5 +348,8 @@ class AnalysisRepository(
 
         /** Erhöhen, wenn eine neue Version Fehlschläge der KI-Auswertung behebt. */
         const val AI_FAILURE_RETRY_VERSION = 1
+
+        /** Erhöhen, wenn sich [FaceIdentity.recognize] ändert. */
+        const val IDENTITY_VERSION = 1
     }
 }

@@ -43,6 +43,7 @@ class AnalysisWorker(context: Context, params: WorkerParameters) : CoroutineWork
 
         // Geänderte Bewertungsregeln? Dann Scores aus Rohwerten neu berechnen.
         if (repo.rescoreOutdated() > 0) repo.regroup()
+        repo.refreshIdentityAfterUpdate()
 
         // Schnell (nur EXIF): Zeit und Ort der schon analysierten Fotos, der Rest nach Phase 1.
         container.photoMeta.readMissing()

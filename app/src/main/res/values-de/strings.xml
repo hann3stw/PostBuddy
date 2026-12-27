@@ -159,7 +159,7 @@
     <!-- "Das bin ich" -->
     <string name="settings_section_me">Das bin ich</string>
     <string name="me_title">Das bin ich</string>
-    <string name="me_intro">Tippe die Gesichter an, die du bist – oft mehrere Gruppen (z. B. mit und ohne Brille, Spiegel-Selfies). Fotos mit dir rücken dann deutlich nach vorn. Die Gesichtsdaten verlassen nie dieses Gerät.</string>
+    <string name="me_intro">Tippe die Gesichter an, die du bist – oft mehrere Gruppen (z. B. mit und ohne Brille, Spiegel-Selfies). Fotos mit dir rücken dann deutlich nach vorn. Stimmt es bei einem Foto nicht, korrigiere es direkt in der Fotoansicht. Die Gesichtsdaten verlassen nie dieses Gerät.</string>
     <string name="me_loading">Gesichter werden sortiert …</string>
     <string name="me_empty">Noch keine Gesichter gefunden. Sie werden bei der Analyse gesammelt – starte sie auf der Startseite und komm dann zurück.</string>
     <string name="me_save_none">Wähle deine Gesichter</string>
@@ -186,6 +186,23 @@
     <string name="me_choose">Meine Gesichter auswählen</string>
     <string name="me_change">Ändern</string>
     <string name="detail_me_badge">Du bist drauf</string>
+    <string name="detail_me_not">Du bist nicht drauf</string>
+    <string name="detail_me_hint">Stimmt das nicht? Tippe das Gesicht an und korrigiere es.</string>
+    <string name="detail_me_no_faces">Auf diesem Foto ist kein Gesicht gut genug zu erkennen.</string>
+    <string name="detail_me_mark">Ich bin auf diesem Foto</string>
+    <string name="detail_me_mark_no_face">Ich bin drauf, mein Gesicht fehlt hier</string>
+    <string name="detail_me_undo">Doch nicht drauf</string>
+    <string name="detail_me_ask_title">Bist du das?</string>
+    <string name="detail_me_ask_body">PostBuddy merkt sich das und prüft ähnliche Gesichter auf deinen anderen Fotos neu.</string>
+    <string name="detail_me_yes">Das bin ich</string>
+    <string name="detail_me_no">Das bin ich nicht</string>
+    <string name="detail_me_face_you">Gesicht: du</string>
+    <string name="detail_me_face_other">Gesicht: jemand anderes</string>
+    <string name="detail_me_saved">Gemerkt.</string>
+    <plurals name="detail_me_saved_others">
+        <item quantity="one">Gemerkt. Das hat auch %1$d anderes Foto geändert.</item>
+        <item quantity="other">Gemerkt. Das hat auch %1$d andere Fotos geändert.</item>
+    </plurals>
     <string name="detail_ai_none_series">Keine KI-Bewertung: In Serien bewertet die KI nur das beste Bild.</string>
     <string name="detail_ai_none_waiting">Wartet auf KI-Bewertung – läuft bei der nächsten Analyse (beim Laden oder über „Jetzt analysieren“).</string>
     <string name="detail_ai_none_no_model">Keine KI-Bewertung: Das KI-Modell ist noch nicht installiert (Einstellungen → KI-Bewertung).</string>

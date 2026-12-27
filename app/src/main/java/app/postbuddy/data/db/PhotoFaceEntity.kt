@@ -35,6 +35,8 @@ data class PhotoFaceEntity(
     val embedding: ByteArray,
     /** Vorschaubild: gerader, quadratischer Ausschnitt um das Gesicht (JPEG, 160 px). */
     val thumbnail: ByteArray,
+    /** Als deins erkannt oder von dir bestätigt. */
+    @ColumnInfo(name = "is_me", defaultValue = "0") val isMe: Boolean = false,
 ) {
     val sizePx: Int get() = boxRight - boxLeft
 }
@@ -45,6 +47,14 @@ data class FaceEmbeddingRow(
     @ColumnInfo(name = "photo_id") val photoId: Long,
     @ColumnInfo(name = "size_px") val sizePx: Int,
     val embedding: ByteArray,
+    @ColumnInfo(name = "is_me") val isMe: Boolean,
+)
+
+/** Gesicht auf der Detailseite eines Fotos. */
+data class PhotoFaceRow(
+    val id: Long,
+    val thumbnail: ByteArray,
+    @ColumnInfo(name = "is_me") val isMe: Boolean,
 )
 
 data class FaceThumbnailRow(

@@ -161,7 +161,7 @@
     <!-- "Das bin ich" -->
     <string name="settings_section_me">That\'s me</string>
     <string name="me_title">That\'s me</string>
-    <string name="me_intro">Tap the faces that are you – often several groups (e.g. with and without glasses, mirror selfies). Photos with you will be ranked clearly higher. Face data never leaves this device.</string>
+    <string name="me_intro">Tap the faces that are you – often several groups (e.g. with and without glasses, mirror selfies). Photos with you will be ranked clearly higher. If a photo is wrong, correct it right in the photo view. Face data never leaves this device.</string>
     <string name="me_loading">Sorting faces…</string>
     <string name="me_empty">No faces found yet. They are collected during analysis – start it on the home screen, then come back.</string>
     <string name="me_save_none">Select your faces</string>
@@ -188,6 +188,23 @@
     <string name="me_choose">Pick my faces</string>
     <string name="me_change">Change</string>
     <string name="detail_me_badge">You\'re in this photo</string>
+    <string name="detail_me_not">You\'re not in this photo</string>
+    <string name="detail_me_hint">Is that wrong? Tap the face to correct it.</string>
+    <string name="detail_me_no_faces">No face in this photo is clear enough to recognise.</string>
+    <string name="detail_me_mark">I\'m in this photo</string>
+    <string name="detail_me_mark_no_face">I\'m in it, my face is missing here</string>
+    <string name="detail_me_undo">I\'m not in it after all</string>
+    <string name="detail_me_ask_title">Is this you?</string>
+    <string name="detail_me_ask_body">PostBuddy remembers this and checks similar faces in your other photos again.</string>
+    <string name="detail_me_yes">That\'s me</string>
+    <string name="detail_me_no">That\'s not me</string>
+    <string name="detail_me_face_you">Face: you</string>
+    <string name="detail_me_face_other">Face: someone else</string>
+    <string name="detail_me_saved">Got it.</string>
+    <plurals name="detail_me_saved_others">
+        <item quantity="one">Got it. This also changed %1$d other photo.</item>
+        <item quantity="other">Got it. This also changed %1$d other photos.</item>
+    </plurals>
     <string name="detail_ai_none_series">No AI rating: in a series the AI only rates the best photo.</string>
     <string name="detail_ai_none_waiting">Waiting for AI rating – runs during the next analysis (while charging or via “Analyse now”).</string>
     <string name="detail_ai_none_no_model">No AI rating: the AI model is not installed yet (Settings → AI rating).</string>

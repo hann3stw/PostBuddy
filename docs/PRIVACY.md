@@ -17,7 +17,10 @@ die App Daten schickt. Deine Fotos verlassen das Gerät nur, wenn du sie selbst 
   Einstellungen für die Texte abschalten.
 - **Gesichter:** Die App erkennt, wo Gesichter sind und ob Augen offen sind. Um dich wiederzufinden
   („Das bin ich“) und deine Bilder zu bevorzugen, berechnet sie aus den Gesichtern in deinen Fotos
-  Zahlenwerte. Sie werden nur auf dem Gerät gespeichert und nur dafür verwendet.
+  Zahlenwerte. Sie werden nur auf dem Gerät gespeichert und nur dafür verwendet. Korrigierst du ein
+  Gesicht („Das bin ich“ / „Das bin ich nicht“), merkt sich die App dessen Zahlenwerte als Beispiel,
+  auch wenn du das Ereignis später entfernst. „Zurücksetzen“ unter „Das bin ich“ löscht dein Profil
+  und diese Beispiele.
 - **Deine Entscheidungen und Texte**, damit Vorschläge besser zu dir passen. Das Gelernte kannst du
   in den Einstellungen zurücksetzen.
 
@@ -66,7 +69,9 @@ to. Your photos only leave the device when you share them yourself.
   in a built-in list without internet. You can switch off the place for texts in the settings.
 - **Faces:** The app detects where faces are and whether eyes are open. To recognise you
   (“That's me”) and prefer your photos, it calculates numeric values from the faces in your photos.
-  They are stored only on the device and used only for this purpose.
+  They are stored only on the device and used only for this purpose. If you correct a face (“That's
+  me” / “That's not me”), the app keeps its numeric values as an example, even if you remove the
+  event later. “Reset” under “That's me” deletes your profile and these examples.
 - **Your decisions and texts**, so that suggestions fit you better. You can reset what the app has
   learned in the settings.
 

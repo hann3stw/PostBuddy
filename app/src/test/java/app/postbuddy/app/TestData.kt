@@ -8,11 +8,14 @@ import android.graphics.Paint
 import android.net.Uri
 import app.postbuddy.AppContainer
 import app.postbuddy.analysis.EmbeddingCodec
+import app.postbuddy.analysis.FaceIdentity
 import app.postbuddy.data.db.AnalysisState
 import app.postbuddy.data.db.EventEntity
 import app.postbuddy.data.folder.ImageKind
 import app.postbuddy.data.db.PhotoAnalysisEntity
 import app.postbuddy.data.db.PhotoEntity
+import app.postbuddy.data.db.PhotoFaceEntity
+import java.io.ByteArrayOutputStream
 import java.io.File
 import kotlin.math.sqrt
 import kotlin.random.Random
@@ -54,6 +57,20 @@ object TestData {
             )
         }
         return eventId
+    }
+
+    /** Künstliche Person: ein Einheitsvektor; [face] ist ein Foto davon (etwas verrauscht). */
+    fun person(seed: Int): FloatArray = Random(seed).let { r -> FaceIdentity.normalize(FloatArray(128) { r.nextFloat() - 0.5f }) }
+
+    fun face(person: FloatArray, seed: Int, noise: Float = 0.8f): FloatArray =
+        person(seed + 1000).let { n -> FaceIdentity.normalize(FloatArray(person.size) { person[it] + noise * n[it] }) }
+
+    suspend fun addFace(container: AppContainer, photoId: Long, embedding: FloatArray, left: Int = 0) {
+        val bmp = Bitmap.createBitmap(80, 80, Bitmap.Config.ARGB_8888).apply { eraseColor(Color.rgb(200, 160, 40 + left % 200)) }
+        val jpeg = ByteArrayOutputStream().also { bmp.compress(Bitmap.CompressFormat.JPEG, 80, it) }.toByteArray()
+        container.database.analysisDao().insertFaces(
+            listOf(PhotoFaceEntity(photoId = photoId, boxLeft = left, boxTop = 0, boxRight = left + 100, boxBottom = 100, embedding = EmbeddingCodec.encode(embedding), thumbnail = jpeg)),
+        )
     }
 
     private fun embedding(random: Random): FloatArray {

@@ -212,7 +212,7 @@ interface AnalysisDao {
     suspend fun deleteFaces(photoId: Long)
 
     @Query(
-        "SELECT f.id, f.photo_id, (f.box_right - f.box_left) AS size_px, f.embedding " +
+        "SELECT f.id, f.photo_id, (f.box_right - f.box_left) AS size_px, f.embedding, f.is_me " +
             "FROM photo_face f JOIN photos p ON p.id = f.photo_id WHERE p.missing = 0",
     )
     suspend fun faceEmbeddings(): List<FaceEmbeddingRow>
@@ -226,8 +226,43 @@ interface AnalysisDao {
     @Query("UPDATE photo_analysis SET has_me = :hasMe WHERE photo_id = :photoId")
     suspend fun setHasMe(photoId: Long, hasMe: Boolean)
 
-    @Query("UPDATE photo_analysis SET has_me = 0 WHERE has_me = 1")
-    suspend fun clearHasMe(): Int
+    @Query("SELECT has_me FROM photo_analysis WHERE photo_id = :photoId")
+    suspend fun hasMe(photoId: Long): Boolean?
+
+    @Query("SELECT photo_id FROM photo_analysis WHERE has_me = 1")
+    suspend fun photosWithMe(): List<Long>
+
+    @Query("UPDATE photo_face SET is_me = :isMe WHERE id = :faceId")
+    suspend fun setFaceIsMe(faceId: Long, isMe: Boolean)
+
+    @Query("SELECT id, thumbnail, is_me FROM photo_face WHERE photo_id = :photoId ORDER BY box_left")
+    fun observeFaces(photoId: Long): Flow<List<PhotoFaceRow>>
+
+    @Query("SELECT * FROM photo_face WHERE id = :id")
+    suspend fun face(id: Long): PhotoFaceEntity?
+
+    // Deine Korrekturen am Foto
+
+    @Insert
+    suspend fun insertMeLabel(label: MeLabelEntity)
+
+    @Query("SELECT * FROM me_labels ORDER BY id")
+    suspend fun meLabels(): List<MeLabelEntity>
+
+    @Query("SELECT EXISTS(SELECT 1 FROM me_labels WHERE photo_id = :photoId AND embedding IS NULL AND is_me = 1)")
+    fun observeMarkedWithoutFace(photoId: Long): Flow<Boolean>
+
+    @Query("DELETE FROM me_labels WHERE id = :id")
+    suspend fun deleteMeLabel(id: Long)
+
+    @Query("DELETE FROM me_labels WHERE photo_id = :photoId AND embedding IS NULL")
+    suspend fun deleteMarkWithoutFace(photoId: Long)
+
+    @Query("SELECT EXISTS(SELECT 1 FROM me_labels)")
+    suspend fun hasMeLabels(): Boolean
+
+    @Query("DELETE FROM me_labels")
+    suspend fun deleteMeLabels()
 
     @Query("SELECT COUNT(*) FROM photo_analysis a JOIN photos p ON p.id = a.photo_id WHERE a.has_me = 1 AND p.missing = 0")
     fun observeMeCount(): Flow<Int>

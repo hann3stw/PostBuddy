@@ -85,6 +85,29 @@ class EventCoordinator(
         replan()
     }
 
+    /**
+     * Korrektur am Foto: Dieses Gesicht bist du – oder nicht. Fotos mit dir zählen
+     * mehr, deshalb werden offene Vorschläge danach neu gebaut.
+     * @return Anzahl anderer Fotos, bei denen sich dadurch etwas geändert hat
+     */
+    suspend fun markFace(faceId: Long, isMe: Boolean): Int {
+        val others = analysisRepository.markFace(faceId, isMe)
+        replanQuietly()
+        return others
+    }
+
+    /** "Ich bin drauf", obwohl kein Gesicht zu erkennen ist (oder zurücknehmen). */
+    suspend fun markWithoutFace(photoId: Long, onPhoto: Boolean) {
+        analysisRepository.markWithoutFace(photoId, onPhoto)
+        replanQuietly()
+    }
+
+    /** Neu bauen, aber die KI nicht sofort anwerfen: Meist folgen gleich weitere Korrekturen. */
+    private suspend fun replanQuietly() {
+        planner.planAll()
+        scheduler.requestAnalysis(manual = false)
+    }
+
     suspend fun chooseCaption(postId: Long, index: Int) = database.postDao().chooseCaption(postId, index)
 
     /**
@@ -124,6 +147,7 @@ class EventCoordinator(
         // Der anschließende Scan plant dann die Analyse ein.
         analysisRepository.requeueOutdated()
         if (analysisRepository.retryFailedAiAfterUpdate() > 0) scheduler.requestAnalysis(manual = false)
+        if (analysisRepository.refreshIdentityAfterUpdate()) planner.planAll()
         scheduler.ensureBackgroundWatching()
         scheduler.requestScan()
     }

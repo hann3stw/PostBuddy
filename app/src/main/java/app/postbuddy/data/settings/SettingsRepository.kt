@@ -109,6 +109,7 @@ class SettingsRepository(private val context: Context) {
         val LEARN_SINCE = longPreferencesKey("learn_since")
         val USE_PLACE = booleanPreferencesKey("use_place")
         val AI_FAILURE_RETRY = intPreferencesKey("ai_failure_retry")
+        val IDENTITY_VERSION = intPreferencesKey("identity_version")
     }
 
     val settings: Flow<AppSettings> = context.settingsDataStore.data.map { p ->
@@ -191,6 +192,12 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setAiFailureRetry(value: Int) =
         context.settingsDataStore.edit { it[Keys.AI_FAILURE_RETRY] = value }
+
+    /** Stand der Wiedererkennung ("Das bin ich"), mit dem alle Fotos zuletzt geprüft wurden. */
+    suspend fun identityVersion(): Int = context.settingsDataStore.data.first()[Keys.IDENTITY_VERSION] ?: 0
+
+    suspend fun setIdentityVersion(value: Int) =
+        context.settingsDataStore.edit { it[Keys.IDENTITY_VERSION] = value }
 
     suspend fun setLastScanAt(value: Long) =
         context.settingsDataStore.edit { it[Keys.LAST_SCAN_AT] = value }

@@ -95,13 +95,53 @@ class FaceIdentityTest {
         )!!
         val newMe = List(20) { sample(me, rnd) }
         val strangers = List(50) { randomUnit(rnd) } + List(20) { sample(friend, rnd) }
-        assertTrue(newMe.count { FaceIdentity.containsMe(listOf(it), centroid) } >= 18)
-        assertEquals(0, strangers.count { FaceIdentity.containsMe(listOf(it), centroid) })
+        val found = FaceIdentity.recognize(newMe + strangers, centroid)
+        assertTrue(found.take(20).count { it } >= 18)
+        assertEquals(0, found.drop(20).count { it })
     }
 
     @Test
     fun `no identity means nobody is me`() {
-        assertFalse(FaceIdentity.containsMe(listOf(FloatArray(128) { 1f }), null))
-        assertFalse(FaceIdentity.containsMe(emptyList(), FloatArray(128) { 1f }))
+        assertFalse(FaceIdentity.recognize(listOf(FloatArray(128) { 1f }), null).any { it })
+        assertEquals(0, FaceIdentity.recognize(emptyList(), FloatArray(128) { 1f }).size)
+    }
+
+    /** Jemand, der dir ähnlich sieht (Kosinus der Personenvektoren ≈ 0,7), z. B. ein Geschwister. */
+    private fun lookalike(me: FloatArray, rnd: Random): FloatArray = sample(me, rnd, noise = 1f)
+
+    @Test
+    fun `one rejected face also corrects other photos of that person`() {
+        val rnd = Random(11)
+        val me = randomUnit(rnd)
+        val mine = List(30) { sample(me, rnd, 0.8f) }
+        val sibling = lookalike(me, rnd).let { s -> List(20) { sample(s, rnd, 0.8f) } }
+        val all = mine + sibling
+        val profile = FaceIdentity.centroid(mine.take(8))
+        val wrongBefore = FaceIdentity.recognize(all, profile).drop(30)
+        assertTrue("Ausgangslage: Geschwister wird verwechselt", wrongBefore.count { it } >= 5)
+
+        val example = sibling[wrongBefore.indexOfFirst { it }]
+        val after = FaceIdentity.recognize(all, profile, no = listOf(example))
+        assertTrue(after.drop(30).count { it } <= wrongBefore.count { it } / 3)
+        assertTrue("du wirst weiter erkannt", after.take(30).count { it } >= 28)
+    }
+
+    @Test
+    fun `confirmed faces help to find similar photos of me`() {
+        val rnd = Random(5)
+        val me = randomUnit(rnd)
+        // Mit Sonnenbrille: deutlich anders, aber untereinander ähnlich.
+        val glasses = sample(me, rnd, 1.6f)
+        val plain = List(20) { sample(me, rnd, 0.6f) }
+        val withGlasses = List(12) { sample(glasses, rnd, 0.6f) }
+        val all = plain + withGlasses + List(200) { randomUnit(rnd) }
+        val profile = FaceIdentity.centroid(plain.take(8))
+        val before = FaceIdentity.recognize(all, profile)
+        val after = FaceIdentity.recognize(all, profile, yes = withGlasses.take(3))
+        assertTrue(after.slice(20 until 32).count { it } > before.slice(20 until 32).count { it })
+        assertTrue(after.take(20).all { it })
+        assertEquals(0, after.drop(32).count { it })
+        // Ohne Auswahl unter "Das bin ich" reicht auch eine Bestätigung am Foto.
+        assertTrue(FaceIdentity.recognize(all, null, yes = plain.take(1)).take(20).count { it } >= 15)
     }
 }

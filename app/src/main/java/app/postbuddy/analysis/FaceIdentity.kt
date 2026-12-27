@@ -31,15 +31,32 @@ object FaceIdentity {
     ).let { tight -> FloatArray(tight.size) { (tight[it] + 28f) * 112f / 168f } }
 
     /**
-     * Ab dieser Ähnlichkeit zum Mittelwert deiner Gesichter gilt ein Gesicht
-     * als deins. Gemessen: du (verschiedene Fotos) ≥ 0,26 paarweise, fremde
-     * Personen ≤ 0,18; gegen den Mittelwert vieler Fotos liegen die Werte
-     * höher und stabiler.
+     * Grenze, ab der ein Gesicht als deins gilt (Kosinus zu deinem Profil). Sie
+     * richtet sich nach deinen eigenen Fotos: [LIMIT_FACTOR] × typische
+     * Ähnlichkeit deiner sichersten Treffer, zwischen [LIMIT_MIN] und [LIMIT_MAX].
+     * Gemessen an 5.800 Gesichtern (LFW): Fest bei 0,33 galten 23 % völlig
+     * fremder Gesichter als "du", so sind es rund 2 %.
      */
-    const val MATCH_THRESHOLD = 0.33f
+    const val LIMIT_MIN = 0.33f
+    const val LIMIT_MAX = 0.50f
+    private const val LIMIT_FACTOR = 0.7f
+    private const val LIMIT_FACES = 10
 
-    /** Ab dieser Ähnlichkeit kommt ein Gesicht in eine vorhandene Gruppe. */
-    const val CLUSTER_THRESHOLD = 0.38f
+    /** So viele Gesichter wiegt das ausgewählte Profil gegenüber jedem "Das bin ich" am Foto. */
+    private const val PROFILE_WEIGHT = 10f
+
+    /** Ab dieser Ähnlichkeit gehört ein Gesicht zur selben Person wie ein "Das bin ich nicht". */
+    private const val SAME_STRANGER = 0.45f
+
+    /** Ab dieser Ähnlichkeit ist es auf demselben Foto dasselbe Gesicht (nach einer Neu-Analyse). */
+    const val SAME_FACE = 0.8f
+
+    /**
+     * Ab dieser Ähnlichkeit kommt ein Gesicht in eine vorhandene Gruppe. Gemessen
+     * (LFW): Bei 0,38 waren 26 % der Gesichter in "deinen" Gruppen fremd, hier
+     * noch 15 %. Noch strenger würde dich auf zu viele Gruppen verteilen.
+     */
+    const val CLUSTER_THRESHOLD = 0.46f
 
     /**
      * Ähnlichkeitstransformation (Drehung, gleichmäßige Skalierung,
@@ -125,9 +142,51 @@ object FaceIdentity {
         return normalize(sum)
     }
 
-    /** Bist du auf einem Foto mit diesen Gesichtern? */
-    fun containsMe(faces: List<FloatArray>, me: FloatArray?): Boolean =
-        me != null && faces.any { cosine(it, me) >= MATCH_THRESHOLD }
+    /**
+     * Welche dieser Gesichter bist du? Am besten alle Gesichter auf einmal
+     * übergeben: Grenze und Korrekturen richten sich nach dem ganzen Bestand.
+     *
+     * @param profile Mittelwert der Gesichter, die du unter "Das bin ich" ausgewählt hast
+     * @param yes am Foto bestätigte Gesichter – sie verfeinern das Profil
+     * @param no am Foto abgelehnte Gesichter – wer ihnen ähnlicher ist als dir, bist du nicht
+     */
+    fun recognize(
+        faces: List<FloatArray>,
+        profile: FloatArray?,
+        yes: List<FloatArray> = emptyList(),
+        no: List<FloatArray> = emptyList(),
+    ): BooleanArray {
+        val me = refine(profile, yes) ?: return BooleanArray(faces.size)
+        val toMe = FloatArray(faces.size) { cosine(faces[it], me) }
+        val limit = limit(toMe)
+        val result = BooleanArray(faces.size) { toMe[it] >= limit }
+        for (example in no) {
+            // Ein einzelnes Gegenbeispiel ist wackelig: Erst die übrigen Gesichter
+            // derselben Person dazunehmen, dann mit deren Mittelwert vergleichen.
+            val stranger = centroid(
+                faces.filterIndexed { i, f -> cosine(f, example).let { it >= SAME_STRANGER && it > toMe[i] } } + listOf(example),
+            ) ?: continue
+            for (i in faces.indices) {
+                if (!result[i]) continue
+                val toStranger = cosine(faces[i], stranger)
+                if (toStranger >= LIMIT_MIN && toStranger > toMe[i]) result[i] = false
+            }
+        }
+        return result
+    }
+
+    private fun refine(profile: FloatArray?, yes: List<FloatArray>): FloatArray? {
+        if (profile == null || yes.isEmpty()) return profile ?: centroid(yes)
+        val sum = FloatArray(profile.size) { i -> profile[i] * PROFILE_WEIGHT }
+        for (v in yes) for (i in sum.indices) sum[i] += v[i]
+        return normalize(sum)
+    }
+
+    private fun limit(toMe: FloatArray): Float {
+        val best = toMe.filter { it >= LIMIT_MIN }.sortedDescending().take(LIMIT_FACES)
+        if (best.isEmpty()) return LIMIT_MIN
+        return (LIMIT_FACTOR * best[best.size / 2]).coerceIn(LIMIT_MIN, LIMIT_MAX)
+    }
 
     /** Ein Gesicht für das Gruppieren. */
     data class Face(val id: Long, val photoId: Long, val sizePx: Int, val embedding: FloatArray)

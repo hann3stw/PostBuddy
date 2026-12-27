@@ -24,11 +24,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -65,6 +63,7 @@ import java.util.Locale
 fun PhotoDetailScreen(photoId: Long, onBack: () -> Unit, onOpenPhoto: (Long) -> Unit) {
     val vm = appViewModel(key = "detail-$photoId") { PhotoDetailViewModel(it, photoId) }
     val state by vm.state.collectAsStateWithLifecycle()
+    val me by vm.me.collectAsStateWithLifecycle()
     val photo = state.photo
     val context = LocalContext.current
 
@@ -120,7 +119,10 @@ fun PhotoDetailScreen(photoId: Long, onBack: () -> Unit, onOpenPhoto: (Long) -> 
                     if (photo.analysisState == AnalysisState.PENDING) {
                         InfoText(stringResource(R.string.detail_reanalysis_pending))
                     }
-                    if (analysis.hasMe) MeBadge()
+                    // Ohne Gesichter und ohne "Das bin ich" gibt es hier nichts zu sagen.
+                    if (analysis.hasMe || me.faces.isNotEmpty() || me.configured) {
+                        MeOnPhotoCard(analysis.hasMe, me, onMarkFace = vm::markFace, onMarkWithoutFace = vm::markWithoutFace)
+                    }
                     AiCard(analysis, state)
                     ScoreCard(analysis)
                     if (state.series.size > 1) SeriesStrip(state.series, currentId = photo.id, onOpenPhoto = onOpenPhoto)
@@ -132,30 +134,6 @@ fun PhotoDetailScreen(photoId: Long, onBack: () -> Unit, onOpenPhoto: (Long) -> 
                     InfoText(stringResource(R.string.detail_failed, photo.analysisError.orEmpty()))
                 else -> InfoText(stringResource(R.string.detail_not_analyzed))
             }
-        }
-    }
-}
-
-/** "Du bist drauf" – Fotos mit dir rücken beim Sortieren nach vorn. */
-@Composable
-private fun MeBadge() {
-    Surface(
-        color = MaterialTheme.colorScheme.secondaryContainer,
-        shape = MaterialTheme.shapes.small,
-    ) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                Icons.Filled.Person,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.size(18.dp),
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                stringResource(R.string.detail_me_badge),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
-            )
         }
     }
 }
