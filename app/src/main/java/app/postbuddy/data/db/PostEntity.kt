@@ -106,8 +106,8 @@ data class PostEntity(
     val postedOnTikTok get() = tiktokPostedAt != null
     fun postedOn(platform: Platform) = if (platform == Platform.TIKTOK) postedOnTikTok else status == PostStatus.POSTED
     /**
-     * Auf mindestens einer Plattform veröffentlicht: Fotos und Reihenfolge
-     * stehen fest, die andere Version bekommt nur noch Ausschnitte und Texte.
+     * Auf mindestens einer Plattform veröffentlicht: Die Fotos stehen fest. Bei
+     * der anderen Version lassen sich Reihenfolge, Ausschnitte und Texte ändern.
      */
     val photosFixed get() = Platform.entries.any(::postedOn)
     /** Bleibt beim Neubau der Vorschläge erhalten. */
@@ -167,6 +167,11 @@ data class PostPhotoEntity(
     @ColumnInfo(name = "tt_top") val ttTop: Float? = null,
     @ColumnInfo(name = "tt_right") val ttRight: Float? = null,
     @ColumnInfo(name = "tt_bottom") val ttBottom: Float? = null,
+    /**
+     * Eigener Platz in der TikTok-Version (null = wie [position]). Nur gesetzt,
+     * wenn eine Version nach dem Posten der anderen umsortiert wurde.
+     */
+    @ColumnInfo(name = "tt_position") val ttPosition: Int? = null,
 )
 
 /** Bild eines Posts mit Foto-Daten für die Anzeige. */
@@ -181,8 +186,12 @@ data class PostPhotoWithPhoto(
     @ColumnInfo(name = "tt_top") val ttTop: Float? = null,
     @ColumnInfo(name = "tt_right") val ttRight: Float? = null,
     @ColumnInfo(name = "tt_bottom") val ttBottom: Float? = null,
+    @ColumnInfo(name = "tt_position") val ttPosition: Int? = null,
     @androidx.room.Embedded(prefix = "p_") val photo: PhotoEntity,
 )
+
+/** Bilder in der Reihenfolge der TikTok-Version. */
+fun List<PostPhotoWithPhoto>.inTikTokOrder() = sortedWith(compareBy({ it.ttPosition ?: it.position }, { it.position }))
 
 /** Grundlage der Post-Planung: alle analysierten Fotos eines Ereignisses. */
 data class PlanRow(
@@ -291,7 +300,7 @@ interface PostDao {
 
     @Query(
         "SELECT pp.post_id, pp.position, pp.crop_left, pp.crop_top, pp.crop_right, pp.crop_bottom, " +
-            "pp.tt_left, pp.tt_top, pp.tt_right, pp.tt_bottom, " +
+            "pp.tt_left, pp.tt_top, pp.tt_right, pp.tt_bottom, pp.tt_position, " +
             "p.id AS p_id, p.document_uri AS p_document_uri, p.display_name AS p_display_name, " +
             "p.mime_type AS p_mime_type, p.kind AS p_kind, p.size_bytes AS p_size_bytes, " +
             "p.last_modified AS p_last_modified, p.discovered_at AS p_discovered_at, " +
@@ -304,7 +313,7 @@ interface PostDao {
 
     @Query(
         "SELECT pp.post_id, pp.position, pp.crop_left, pp.crop_top, pp.crop_right, pp.crop_bottom, " +
-            "pp.tt_left, pp.tt_top, pp.tt_right, pp.tt_bottom, " +
+            "pp.tt_left, pp.tt_top, pp.tt_right, pp.tt_bottom, pp.tt_position, " +
             "p.id AS p_id, p.document_uri AS p_document_uri, p.display_name AS p_display_name, " +
             "p.mime_type AS p_mime_type, p.kind AS p_kind, p.size_bytes AS p_size_bytes, " +
             "p.last_modified AS p_last_modified, p.discovered_at AS p_discovered_at, " +
@@ -316,7 +325,7 @@ interface PostDao {
 
     @Query(
         "SELECT pp.post_id, pp.position, pp.crop_left, pp.crop_top, pp.crop_right, pp.crop_bottom, " +
-            "pp.tt_left, pp.tt_top, pp.tt_right, pp.tt_bottom, " +
+            "pp.tt_left, pp.tt_top, pp.tt_right, pp.tt_bottom, pp.tt_position, " +
             "p.id AS p_id, p.document_uri AS p_document_uri, p.display_name AS p_display_name, " +
             "p.mime_type AS p_mime_type, p.kind AS p_kind, p.size_bytes AS p_size_bytes, " +
             "p.last_modified AS p_last_modified, p.discovered_at AS p_discovered_at, " +

@@ -339,8 +339,8 @@
 
     <string name="editor_title">Edit post</string>
     <string name="editor_hint">Long-press and drag to change the order. Tap an image to move its crop.</string>
-    <string name="editor_hint_fixed_tiktok">This post is already on Instagram, so photos and order stay the same. Tap a photo to change its 9:16 framing for TikTok.</string>
-    <string name="editor_hint_fixed">This post is already on TikTok, so photos and order stay the same. Tap a photo to change its crop for Instagram.</string>
+    <string name="editor_hint_fixed_tiktok">Already posted on Instagram: the photos stay the same. Order (long-press and drag) and 9:16 framing (tap a photo) only change for TikTok here.</string>
+    <string name="editor_hint_fixed">Already posted on TikTok: the photos stay the same. Order (long-press and drag) and crop (tap a photo) only change for Instagram here.</string>
     <string name="editor_add">Add photo</string>
     <string name="editor_drag">Drag to move</string>
     <string name="editor_crop">Crop</string>

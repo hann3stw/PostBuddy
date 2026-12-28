@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.postbuddy.R
+import app.postbuddy.data.db.inTikTokOrder
 import app.postbuddy.posts.TikTokFrame
 import app.postbuddy.ui.common.PbCard
 import app.postbuddy.ui.common.SectionLabel
@@ -35,7 +36,8 @@ import app.postbuddy.ui.common.TikTokPhoto
 /** Die Bilder der TikTok-Version, schmaler als bei Instagram (9:16 ist hoch). */
 @Composable
 fun TikTokPager(state: PostScreenState) {
-    val pager = rememberPagerState { state.photos.size }
+    val photos = state.photos.inTikTokOrder()
+    val pager = rememberPagerState { photos.size }
     Box {
         HorizontalPager(
             state = pager,
@@ -43,8 +45,8 @@ fun TikTokPager(state: PostScreenState) {
             pageSpacing = 8.dp,
         ) { page ->
             TikTokPhoto(
-                state.photos[page].photo,
-                state.tiktokFrames?.getOrNull(page),
+                photos[page].photo,
+                state.tiktokFrames?.getOrNull(photos[page].position),
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)),
             )
         }

@@ -337,8 +337,8 @@
 
     <string name="editor_title">Post bearbeiten</string>
     <string name="editor_hint">Lange drücken und ziehen ändert die Reihenfolge. Tippe aufs Bild, um den Ausschnitt zu verschieben.</string>
-    <string name="editor_hint_fixed_tiktok">Dieser Post ist schon auf Instagram. Fotos und Reihenfolge bleiben deshalb gleich. Tippe aufs Bild, um den 9:16-Ausschnitt für TikTok zu ändern.</string>
-    <string name="editor_hint_fixed">Dieser Post ist schon auf TikTok. Fotos und Reihenfolge bleiben deshalb gleich. Tippe aufs Bild, um den Ausschnitt für Instagram zu ändern.</string>
+    <string name="editor_hint_fixed_tiktok">Schon auf Instagram gepostet: Die Fotos bleiben gleich. Reihenfolge (lange drücken und ziehen) und 9:16-Ausschnitt (aufs Bild tippen) änderst du hier nur für TikTok.</string>
+    <string name="editor_hint_fixed">Schon auf TikTok gepostet: Die Fotos bleiben gleich. Reihenfolge (lange drücken und ziehen) und Ausschnitt (aufs Bild tippen) änderst du hier nur für Instagram.</string>
     <string name="editor_add">Foto hinzufügen</string>
     <string name="editor_drag">Ziehen zum Verschieben</string>
     <string name="editor_crop">Ausschnitt</string>

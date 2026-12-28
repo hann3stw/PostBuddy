@@ -184,9 +184,9 @@ nutzt dieselben Fotos in derselben Reihenfolge als Foto-Slideshow (1080×1920, h
   ganz sichtbar, der Rand wird mit einer abgedunkelten, unscharfen Version des Fotos gefüllt.
   Unter „TikTok-Version bearbeiten“ lässt sich der 9:16-Ausschnitt getrennt von Instagram zoomen und
   verschieben – ganz herausgezoomt ist immer das ganze Foto sichtbar (Datenbank v9).
-- **Nacheinander posten:** Ist der Post auf einer Plattform veröffentlicht, lassen sich Ausschnitte
-  und Texte der anderen Version weiter ändern. Fotos und Reihenfolge stehen dann fest, und die
-  veröffentlichte Version bleibt in der App, wie sie ist.
+- **Nacheinander posten:** Ist der Post auf einer Plattform veröffentlicht, lassen sich
+  Reihenfolge, Ausschnitte und Texte der anderen Version weiter ändern. Die Fotos selbst stehen dann
+  fest, und die veröffentlichte Version bleibt in der App, wie sie ist (`tt_position`, Datenbank v15).
 - **Texte** (`TikTokPrompt`, nach TikToks Empfehlungen für Foto-Posts): ein kurzer Titel als Hook
   (höchstens 90 Zeichen), eine längere Beschreibung (2–4 Sätze), die Ort, Anlass und Motiv gleich im
   ersten Satz mit suchbaren Worten nennt, und 3–5 gezielte Hashtags. Sie entstehen nach den

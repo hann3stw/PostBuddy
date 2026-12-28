@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import app.postbuddy.AppContainer
 import app.postbuddy.analysis.EmbeddingCodec
 import app.postbuddy.data.db.EventPhotoRow
+import app.postbuddy.data.db.Platform
 import app.postbuddy.data.db.PostEntity
 import app.postbuddy.data.db.PostPhotoWithPhoto
 import app.postbuddy.data.db.PostStatus
@@ -70,7 +71,7 @@ data class EditorState(
     val checks: List<PostCheck.Item> = emptyList(),
     val rules: PostRulesConfig = PostRulesConfig(),
     val loaded: Boolean = false,
-    /** 9:16-Ausschnitt je Bild in Post-Reihenfolge (TikTok). */
+    /** 9:16-Ausschnitt je Bild, unter seiner Position im Post (TikTok). */
     val tiktokFrames: List<SmartCrop.Rect> = emptyList(),
 ) {
     val rowsById: Map<Long, EventPhotoRow> by lazy { eventPhotos.associate { it.row.photo.id to it.row } }
@@ -117,7 +118,7 @@ class PostEditorViewModel(private val container: AppContainer, private val postI
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EditorState())
 
-    fun reorder(photoIds: List<Long>) = viewModelScope.launch { editor.reorder(postId, photoIds) }
+    fun reorder(photoIds: List<Long>, platform: Platform) = viewModelScope.launch { editor.reorder(postId, photoIds, platform) }
 
     fun swap(position: Int, photoId: Long) = viewModelScope.launch { editor.swap(postId, position, photoId) }
 

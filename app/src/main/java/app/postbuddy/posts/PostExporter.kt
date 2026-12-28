@@ -15,6 +15,7 @@ import android.net.Uri
 import androidx.core.content.FileProvider
 import app.postbuddy.analysis.RawPreviewStore
 import app.postbuddy.data.db.PostPhotoWithPhoto
+import app.postbuddy.data.db.inTikTokOrder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -46,26 +47,26 @@ class PostExporter(private val context: Context) {
     suspend fun exportTikTok(postId: Long, photos: List<PostPhotoWithPhoto>, frames: List<SmartCrop.Rect>): List<Uri> =
         withContext(Dispatchers.IO) {
             cleanUp()
-            photos.sortedBy { it.position }.mapIndexed { i, item ->
-                val frame = frames.getOrElse(i) { FULL }
+            photos.inTikTokOrder().mapIndexed { i, item ->
+                val frame = frames.getOrElse(item.position) { FULL }
                 val bmp = if (TikTokFrame.needsBackdrop(frame)) {
                     renderOnBackdrop(item, frame)
                 } else {
                     render(item, frame, TikTokFrame.EXPORT_WIDTH, TikTokFrame.EXPORT_HEIGHT)
                 }
-                save(bmp, "postbuddy_tiktok_${postId}_${item.position + 1}.jpg")
+                save(bmp, "postbuddy_tiktok_${postId}_${i + 1}.jpg")
             }
         }
 
     /**
      * Ein Bild mit allen Fotos des Posts als nummeriertes Raster (zum
      * Freunden zeigen). [tiktokFrames] = null → Instagram-Ausschnitte (4:5),
-     * sonst die 9:16-Ausschnitte in Post-Reihenfolge.
+     * sonst die 9:16-Ausschnitte, je Bild unter seiner [PostPhotoWithPhoto.position].
      */
     suspend fun exportCollage(postId: Long, photos: List<PostPhotoWithPhoto>, tiktokFrames: List<SmartCrop.Rect>?): Uri =
         withContext(Dispatchers.IO) {
             cleanUp()
-            val sorted = photos.sortedBy { it.position }
+            val sorted = if (tiktokFrames == null) photos.sortedBy { it.position } else photos.inTikTokOrder()
             val aspect = if (tiktokFrames == null) PostRules.ASPECT else TikTokFrame.ASPECT
             val layout = CollageLayout.layout(sorted.size, aspect)
             val out = Bitmap.createBitmap(layout.width, layout.height, Bitmap.Config.ARGB_8888)
@@ -77,7 +78,7 @@ class PostExporter(private val context: Context) {
                 val tile = if (tiktokFrames == null) {
                     render(item, SmartCrop.Rect(item.cropLeft, item.cropTop, item.cropRight, item.cropBottom), t.width, t.height)
                 } else {
-                    val frame = tiktokFrames.getOrElse(i) { FULL }
+                    val frame = tiktokFrames.getOrElse(item.position) { FULL }
                     if (TikTokFrame.needsBackdrop(frame)) {
                         scaleTo(renderOnBackdrop(item, frame), t.width, t.height)
                     } else {

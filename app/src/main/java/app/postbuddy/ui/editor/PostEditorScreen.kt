@@ -52,7 +52,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.postbuddy.R
+import app.postbuddy.data.db.Platform
 import app.postbuddy.data.db.PostPhotoWithPhoto
+import app.postbuddy.data.db.inTikTokOrder
 import app.postbuddy.posts.PostRules
 import app.postbuddy.posts.SmartCrop
 import app.postbuddy.ui.common.CroppedPhoto
@@ -151,7 +153,7 @@ fun PostEditorScreen(postId: Long, onBack: () -> Unit, tiktok: Boolean = false) 
         },
     ) { padding ->
         ReorderableList(
-            photos = state.photos,
+            photos = if (tiktok) state.photos.inTikTokOrder() else state.photos,
             fixed = fixed,
             scoreOf = { state.rowsById[it]?.finalScore },
             tiktokFrameOf = if (tiktok) { position -> state.tiktokFrames.getOrNull(position) } else null,
@@ -182,7 +184,7 @@ fun PostEditorScreen(postId: Long, onBack: () -> Unit, tiktok: Boolean = false) 
                     }
                 }
             },
-            onReorder = vm::reorder,
+            onReorder = { vm.reorder(it, if (tiktok) Platform.TIKTOK else Platform.INSTAGRAM) },
             onCrop = { overlay = Overlay.Crop(it) },
             onSwap = { overlay = Overlay.Swap(it) },
             onRemove = vm::remove,
@@ -196,8 +198,9 @@ fun PostEditorScreen(postId: Long, onBack: () -> Unit, tiktok: Boolean = false) 
  */
 @Composable
 private fun ReorderableList(
+    /** In der Reihenfolge, in der sie gezeigt werden. */
     photos: List<PostPhotoWithPhoto>,
-    /** Schon veröffentlicht: nur noch der Ausschnitt lässt sich ändern. */
+    /** Andere Version schon veröffentlicht: Fotos nicht mehr austauschbar. */
     fixed: Boolean,
     scoreOf: (Long) -> Float?,
     /** TikTok: 9:16-Ausschnitt je Position; null = Instagram (4:5). */
@@ -218,7 +221,7 @@ private fun ReorderableList(
     LaunchedEffect(photos) {
         if (draggingId == null) {
             order.clear()
-            order.addAll(photos.sortedBy { it.position })
+            order.addAll(photos)
         }
     }
     val latestPhotos by rememberUpdatedState(photos)
@@ -227,7 +230,7 @@ private fun ReorderableList(
 
     LazyColumn(
         state = listState,
-        modifier = if (fixed) modifier else modifier.pointerInput(Unit) {
+        modifier = modifier.pointerInput(Unit) {
             detectDragGesturesAfterLongPress(
                 onDragStart = { offset ->
                     val hit = listState.layoutInfo.visibleItemsInfo.firstOrNull {
@@ -256,7 +259,7 @@ private fun ReorderableList(
                 },
                 onDragEnd = {
                     val newOrder = order.map { it.photo.id }
-                    if (newOrder != latestPhotos.sortedBy { it.position }.map { it.photo.id }) onReorder(newOrder)
+                    if (newOrder != latestPhotos.map { it.photo.id }) onReorder(newOrder)
                     draggingId = null
                     dragOffset = 0f
                 },
@@ -264,7 +267,7 @@ private fun ReorderableList(
                     draggingId = null
                     dragOffset = 0f
                     order.clear()
-                    order.addAll(latestPhotos.sortedBy { it.position })
+                    order.addAll(latestPhotos)
                 },
             )
         },
@@ -320,14 +323,12 @@ private fun EditorRow(
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (!fixed) {
-                Icon(
-                    painterResource(R.drawable.ic_drag_handle),
-                    contentDescription = stringResource(R.string.editor_drag),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.width(8.dp))
-            }
+            Icon(
+                painterResource(R.drawable.ic_drag_handle),
+                contentDescription = stringResource(R.string.editor_drag),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.width(8.dp))
             if (tiktok) {
                 TikTokPhoto(
                     item.photo,

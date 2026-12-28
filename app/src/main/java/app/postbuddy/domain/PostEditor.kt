@@ -61,12 +61,23 @@ class PostEditor(
         if (postDao.get(postId)?.own != true) learning.record(photoId, source)
     }
 
-    /** Neue Reihenfolge (Foto-IDs); Zuschnitte wandern mit. */
-    suspend fun reorder(postId: Long, photoIds: List<Long>) = edit(postId, { !it.photosFixed }) { photos ->
-        val byId = photos.associateBy { it.photoId }
-        val reordered = photoIds.mapNotNull(byId::get)
-        // Sicherheitsnetz: nichts verlieren, falls die Liste nicht passt.
-        reordered + photos.filter { it.photoId !in photoIds }
+    /**
+     * Neue Reihenfolge (Foto-IDs); Zuschnitte wandern mit. Sie gilt für beide
+     * Plattformen – außer eine ist schon gepostet: Dann behält diese ihre.
+     */
+    suspend fun reorder(postId: Long, photoIds: List<Long>, platform: Platform): Boolean {
+        val published = postDao.get(postId)?.photosFixed == true
+        return edit(postId, { !it.postedOn(platform) }) { photos ->
+            // Sicherheitsnetz: nichts verlieren, falls die Liste nicht passt.
+            val order = photoIds.filter { id -> photos.any { it.photoId == id } }
+                .let { known -> known + photos.map { it.photoId }.filter { it !in known } }
+            if (published && platform == Platform.TIKTOK) {
+                photos.map { it.copy(ttPosition = order.indexOf(it.photoId)) }
+            } else {
+                photos.sortedBy { order.indexOf(it.photoId) }
+                    .map { it.copy(ttPosition = if (published) it.ttPosition ?: it.position else null) }
+            }
+        }
     }
 
     suspend fun swap(postId: Long, position: Int, newPhotoId: Long) {
@@ -94,7 +105,10 @@ class PostEditor(
     suspend fun add(postId: Long, photoId: Long) {
         val crop = planner.autoCrop(photoId)
         val changed = edit(postId, { !it.photosFixed }) { photos ->
-            if (photos.any { it.photoId == photoId }) photos else photos + PostPhotoEntity(postId, 0, photoId, 0f, 0f, 1f, 1f).withCrop(crop)
+            if (photos.any { it.photoId == photoId }) photos else photos + PostPhotoEntity(
+                postId, 0, photoId, 0f, 0f, 1f, 1f,
+                ttPosition = photos.mapNotNull { it.ttPosition }.maxOrNull()?.plus(1), // ans Ende
+            ).withCrop(crop)
         }
         if (changed) learn(postId, photoId, FeedbackSource.ADDED)
     }
