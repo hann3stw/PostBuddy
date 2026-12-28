@@ -33,12 +33,22 @@ data class EventUiState(
     /** Im Editor geänderte oder auf TikTok gepostete Posts (bleiben beim Neubau erhalten). */
     val edited: List<PostUi> = emptyList(),
     val posted: List<PostUi> = emptyList(),
+    /** Alle Posts des Ereignisses, wie sie gerade gespeichert sind. */
+    val allPosts: List<PostEntity> = emptyList(),
     val scan: ScanState = ScanState.Idle,
     val analysis: AnalysisRunState = AnalysisRunState.Idle,
     val loaded: Boolean = false,
     /** KI an und Modell installiert (sonst gibt es keine Texte). */
     val aiReady: Boolean = true,
-)
+) {
+    /**
+     * Der aktuelle Stand eines vorhin gezeigten Posts. Ein Neubau der Vorschläge
+     * legt sie neu an; einer mit denselben Fotos gilt weiter als derselbe.
+     * null = gibt es nicht mehr.
+     */
+    fun current(post: PostEntity): PostEntity? =
+        allPosts.firstOrNull { it.id == post.id } ?: allPosts.firstOrNull { it.signature == post.signature && it.own == post.own }
+}
 
 /** Anzahl Posts und Fotos pro Post: wirksame Werte und Standard aus den Post-Regeln. */
 data class EventRulesUi(
@@ -94,6 +104,7 @@ class EventViewModel(private val container: AppContainer, private val eventId: L
     ) { summary, posts, scan, analysis, aiReady ->
         EventUiState(
             event = summary?.let { toItem(it) },
+            allPosts = posts.map { it.post },
             own = posts.filter { it.post.status == PostStatus.SUGGESTED && it.post.own && it.photos.isNotEmpty() }
                 .sortedByDescending { it.post.createdAt },
             edited = posts.filter { it.post.status == PostStatus.SUGGESTED && it.post.kept && !it.post.own && it.photos.isNotEmpty() },
@@ -117,10 +128,10 @@ class EventViewModel(private val container: AppContainer, private val eventId: L
 
     fun newSuggestions() = viewModelScope.launch { container.eventCoordinator.newSuggestions(eventId) }
 
-    suspend fun canReplace(postId: Long): Boolean = container.eventCoordinator.canReplacePost(postId)
+    suspend fun canReplace(post: PostEntity): Boolean = container.eventCoordinator.canReplacePost(post.id, post)
 
-    fun deletePost(postId: Long, replace: Boolean) =
-        viewModelScope.launch { container.eventCoordinator.deletePost(postId, replace) }
+    fun deletePost(post: PostEntity, replace: Boolean) =
+        viewModelScope.launch { container.eventCoordinator.deletePost(post.id, replace, post) }
 
     fun rename(name: String) = viewModelScope.launch { container.eventCoordinator.renameEvent(eventId, name) }
 

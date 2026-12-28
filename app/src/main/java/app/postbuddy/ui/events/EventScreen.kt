@@ -50,6 +50,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -257,11 +258,14 @@ fun EventScreen(eventId: Long, onBack: () -> Unit, onOpenPost: (Long) -> Unit, o
         }
     }
 
-    deleting?.let { post ->
+    // Wurden die Vorschläge inzwischen neu gebaut, geht es mit demselben Post weiter; ist er weg, schließt sich der Dialog.
+    val toDelete = deleting?.let(state::current)
+    LaunchedEffect(deleting, toDelete) { if (toDelete == null) deleting = null }
+    toDelete?.let { post ->
         DeletePostDialog(
             post = post,
-            canReplace = { vm.canReplace(post.id) },
-            onDelete = { replace -> vm.deletePost(post.id, replace); deleting = null },
+            canReplace = { vm.canReplace(post) },
+            onDelete = { replace -> vm.deletePost(post, replace); deleting = null },
             onDismiss = { deleting = null },
         )
     }

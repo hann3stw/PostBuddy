@@ -163,10 +163,17 @@ class PostPlanner(
 
     // --- Löschen --------------------------------------------------------------------
 
+    /**
+     * Der Post, den man gerade sieht. Wurden die Vorschläge inzwischen neu gebaut,
+     * hat derselbe Vorschlag (gleiche Fotos) eine neue Nummer.
+     */
+    private suspend fun find(postId: Long, shown: PostEntity?): PostEntity? = postDao.get(postId)
+        ?: shown?.let { s -> postDao.suggested(s.eventId, s.platform).firstOrNull { !it.own && it.signature == s.signature } }
+
     /** Lässt sich der Post durch einen neuen Vorschlag ersetzen (genug andere gute Fotos)? */
-    suspend fun canReplace(postId: Long): Boolean = lock.withLock {
+    suspend fun canReplace(postId: Long, shown: PostEntity? = null): Boolean = lock.withLock {
         withContext(Dispatchers.Default) {
-            val post = postDao.get(postId)
+            val post = find(postId, shown)
             val event = post?.let { eventDao.get(it.eventId) }
             event != null && findReplacement(event, post, learning.taste()) != null
         }
@@ -176,11 +183,12 @@ class PostPlanner(
      * Löscht einen Post – einen Vorschlag samt seinen Alternativen. Die
      * übrigen Vorschläge bleiben genau so, wie sie sind.
      * @param replace einen neuen Vorschlag an seine Stelle setzen
+     * @param shown der Post, wie er angezeigt wurde (siehe [find])
      * @return false, wenn es dafür nicht genug Fotos gibt (dann bleibt alles, wie es ist)
      */
-    suspend fun delete(postId: Long, replace: Boolean): Boolean = lock.withLock {
+    suspend fun delete(postId: Long, replace: Boolean, shown: PostEntity? = null): Boolean = lock.withLock {
         withContext(Dispatchers.Default) {
-            val post = postDao.get(postId) ?: return@withContext true
+            val post = find(postId, shown) ?: return@withContext true
             val event = eventDao.get(post.eventId) ?: return@withContext true
             val upToDate = currentSignature(event, post.platform) == event.planSignature
             val taste = learning.taste()

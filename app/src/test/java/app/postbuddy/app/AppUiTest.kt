@@ -8,6 +8,7 @@ import androidx.test.core.app.ActivityScenario
 import app.postbuddy.AppContainer
 import app.postbuddy.MainActivity
 import app.postbuddy.PostBuddyApp
+import kotlinx.coroutines.runBlocking
 import org.junit.Rule
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.shadows.ShadowDialog
@@ -27,6 +28,9 @@ abstract class AppUiTest {
     protected val container: AppContainer get() = (RuntimeEnvironment.getApplication() as PostBuddyApp).container
 
     protected fun launch() {
+        // Einmalige Arbeiten nach einem Update vorziehen: Sie bauen die Vorschläge
+        // neu und würden sonst je nach Rechner mitten in den Test fallen.
+        runBlocking { container.eventCoordinator.onAppForeground() }
         ActivityScenario.launch(MainActivity::class.java).onActivity { activity = it }
     }
 

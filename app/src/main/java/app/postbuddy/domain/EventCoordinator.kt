@@ -3,6 +3,7 @@ package app.postbuddy.domain
 import android.net.Uri
 import app.postbuddy.analysis.AnalysisRepository
 import app.postbuddy.data.db.PostBuddyDatabase
+import app.postbuddy.data.db.PostEntity
 import app.postbuddy.data.db.PostStatus
 import app.postbuddy.posts.PostPlanner
 import app.postbuddy.data.folder.PhotoFolderRepository
@@ -56,11 +57,11 @@ class EventCoordinator(
     }
 
     /** Lässt sich der Post durch einen neuen Vorschlag ersetzen? */
-    suspend fun canReplacePost(postId: Long): Boolean = planner.canReplace(postId)
+    suspend fun canReplacePost(postId: Long, shown: PostEntity? = null): Boolean = planner.canReplace(postId, shown)
 
     /** Post löschen; mit [replace] tritt ein neuer Vorschlag an seine Stelle. */
-    suspend fun deletePost(postId: Long, replace: Boolean): Boolean {
-        val done = planner.delete(postId, replace)
+    suspend fun deletePost(postId: Long, replace: Boolean, shown: PostEntity? = null): Boolean {
+        val done = planner.delete(postId, replace, shown)
         if (done && replace) scheduler.requestAnalysis(manual = true)
         return done
     }

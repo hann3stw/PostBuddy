@@ -82,6 +82,36 @@ class PostFlowTest : AppUiTest() {
     }
 
     @Test
+    fun `the delete dialog survives a rebuild of the suggestions`() {
+        val event = openEvent(60)
+        waitForText("Post 1")
+        fun openDialog() {
+            ui.onAllNodesWithContentDescription("Löschen").onFirst().performClick()
+            waitForText("Post löschen?")
+        }
+        // Neu gebaut mit denselben Fotos (z. B. beim Start nach einem Update): Der Dialog gilt weiter.
+        openDialog()
+        val before = ids(event)
+        runBlocking {
+            container.database.eventDao().setPlanSignature(event, null)
+            container.postPlanner.planAll()
+        }
+        val rebuilt = ids(event)
+        assertTrue("wirklich neu angelegt", rebuilt.none { it in before })
+        ui.onNodeWithText("Nur löschen").performClick()
+        waitGone("Post löschen?")
+        ui.waitUntil(10_000) { ids(event) == rebuilt.drop(1) }
+        ui.waitUntil(10_000) { !scrollTo("Post 3") } // Liste ist aktualisiert
+        assertTrue(scrollTo("Post 1"))
+
+        // Den Post gibt es gar nicht mehr: Der Dialog schließt sich.
+        openDialog()
+        runBlocking { container.postPlanner.delete(ids(event).first(), replace = false) }
+        waitGone("Post löschen?")
+        assertEquals(1, suggestions(event))
+    }
+
+    @Test
     fun `create an own post and delete it again`() {
         val event = openEvent(20)
         val before = suggestions(event)
