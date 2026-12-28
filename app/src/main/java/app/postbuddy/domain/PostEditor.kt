@@ -18,6 +18,7 @@ import app.postbuddy.work.WorkScheduler
  * Änderungen an einem Post im Editor: Reihenfolge, Fotos tauschen,
  * hinzufügen, entfernen, Zuschnitt. Ein geänderter Post wird als
  * "bearbeitet" markiert und beim Neubau der Vorschläge nicht überschrieben.
+ * Was veröffentlicht ist, ändert sich nicht mehr (siehe [PostEntity.photosFixed]).
  */
 class PostEditor(
     private val database: PostBuddyDatabase,
@@ -61,7 +62,7 @@ class PostEditor(
     }
 
     /** Neue Reihenfolge (Foto-IDs); Zuschnitte wandern mit. */
-    suspend fun reorder(postId: Long, photoIds: List<Long>) = edit(postId) { photos ->
+    suspend fun reorder(postId: Long, photoIds: List<Long>) = edit(postId, { !it.photosFixed }) { photos ->
         val byId = photos.associateBy { it.photoId }
         val reordered = photoIds.mapNotNull(byId::get)
         // Sicherheitsnetz: nichts verlieren, falls die Liste nicht passt.
@@ -71,7 +72,7 @@ class PostEditor(
     suspend fun swap(postId: Long, position: Int, newPhotoId: Long) {
         val crop = planner.autoCrop(newPhotoId)
         var oldPhotoId: Long? = null
-        val changed = edit(postId) { photos ->
+        val changed = edit(postId, { !it.photosFixed }) { photos ->
             if (photos.any { it.photoId == newPhotoId }) return@edit photos
             photos.map {
                 if (it.position == position) {
@@ -92,7 +93,7 @@ class PostEditor(
 
     suspend fun add(postId: Long, photoId: Long) {
         val crop = planner.autoCrop(photoId)
-        val changed = edit(postId) { photos ->
+        val changed = edit(postId, { !it.photosFixed }) { photos ->
             if (photos.any { it.photoId == photoId }) photos else photos + PostPhotoEntity(postId, 0, photoId, 0f, 0f, 1f, 1f).withCrop(crop)
         }
         if (changed) learn(postId, photoId, FeedbackSource.ADDED)
@@ -100,7 +101,7 @@ class PostEditor(
 
     suspend fun remove(postId: Long, position: Int) {
         var removed: Long? = null
-        val changed = edit(postId) { photos ->
+        val changed = edit(postId, { !it.photosFixed }) { photos ->
             if (photos.size <= 1) {
                 photos
             } else {
@@ -111,22 +112,32 @@ class PostEditor(
         if (changed) removed?.let { learn(postId, it, FeedbackSource.REMOVED) }
     }
 
-    suspend fun setCrop(postId: Long, position: Int, crop: SmartCrop.Rect) = edit(postId) { photos ->
-        photos.map { if (it.position == position) it.withCrop(crop) else it }
+    suspend fun setCrop(postId: Long, position: Int, crop: SmartCrop.Rect): Boolean {
+        // Der automatische TikTok-Ausschnitt folgt dem von Instagram. Ist die
+        // TikTok-Version schon gepostet, bleibt er so, wie er veröffentlicht wurde.
+        val published = if (postDao.get(postId)?.postedOnTikTok == true) {
+            planner.tiktokFrames(postDao.photosOf(postId)).getOrNull(position)
+        } else {
+            null
+        }
+        return edit(postId, { !it.postedOn(Platform.INSTAGRAM) }) { photos ->
+            photos.map { p ->
+                when {
+                    p.position != position -> p
+                    published != null -> p.withTikTokCrop(published).withCrop(crop)
+                    else -> p.withCrop(crop)
+                }
+            }
+        }
     }
 
     suspend fun autoCrop(photoId: Long): SmartCrop.Rect = planner.autoCrop(photoId)
 
     /** Eigener 9:16-Ausschnitt für TikTok; null = wieder automatisch. */
-    suspend fun setTikTokCrop(postId: Long, position: Int, crop: SmartCrop.Rect?) = edit(postId) { photos ->
-        photos.map {
-            if (it.position == position) {
-                it.copy(ttLeft = crop?.left, ttTop = crop?.top, ttRight = crop?.right, ttBottom = crop?.bottom)
-            } else {
-                it
-            }
+    suspend fun setTikTokCrop(postId: Long, position: Int, crop: SmartCrop.Rect?) =
+        edit(postId, { !it.postedOn(Platform.TIKTOK) }) { photos ->
+            photos.map { if (it.position == position) it.withTikTokCrop(crop) else it }
         }
-    }
 
     /** Automatischer 9:16-Ausschnitt eines Post-Bilds. */
     suspend fun autoTikTokCrop(postId: Long, position: Int): SmartCrop.Rect {
@@ -161,9 +172,17 @@ class PostEditor(
         scheduler.requestAnalysis(manual = true)
     }
 
-    /** @return true, wenn sich etwas geändert hat */
-    private suspend fun edit(postId: Long, change: (List<PostPhotoEntity>) -> List<PostPhotoEntity>): Boolean =
+    /**
+     * @param allowed darf der Post in seinem jetzigen Zustand so geändert werden?
+     * @return true, wenn sich etwas geändert hat
+     */
+    private suspend fun edit(
+        postId: Long,
+        allowed: (PostEntity) -> Boolean,
+        change: (List<PostPhotoEntity>) -> List<PostPhotoEntity>,
+    ): Boolean =
         database.withTransaction {
+            if (postDao.get(postId)?.let(allowed) != true) return@withTransaction false
             val photos = postDao.rawPhotos(postId)
             val changed = change(photos).mapIndexed { i, p -> p.copy(postId = postId, position = i) }
             if (changed == photos) return@withTransaction false
@@ -229,6 +248,9 @@ class PostEditor(
         /** Eigene Hashtags: Instagram erlaubt höchstens so viele. */
         const val MAX_OWN_HASHTAGS = PostRules.INSTAGRAM_MAX_HASHTAGS
     }
+
+    private fun PostPhotoEntity.withTikTokCrop(r: SmartCrop.Rect?) =
+        copy(ttLeft = r?.left, ttTop = r?.top, ttRight = r?.right, ttBottom = r?.bottom)
 
     private fun PostPhotoEntity.withCrop(r: SmartCrop.Rect) =
         copy(cropLeft = r.left, cropTop = r.top, cropRight = r.right, cropBottom = r.bottom)

@@ -104,6 +104,12 @@ data class PostEntity(
     val hasCaptions get() = captionShort != null
     val hasTikTokTexts get() = tiktokTitle != null
     val postedOnTikTok get() = tiktokPostedAt != null
+    fun postedOn(platform: Platform) = if (platform == Platform.TIKTOK) postedOnTikTok else status == PostStatus.POSTED
+    /**
+     * Auf mindestens einer Plattform veröffentlicht: Fotos und Reihenfolge
+     * stehen fest, die andere Version bekommt nur noch Ausschnitte und Texte.
+     */
+    val photosFixed get() = Platform.entries.any(::postedOn)
     /** Bleibt beim Neubau der Vorschläge erhalten. */
     val kept get() = edited || postedOnTikTok
     /** Die KI schreibt (demnächst) Texte für diesen Post. */

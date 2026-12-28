@@ -212,6 +212,8 @@ fun PostScreen(postId: Long, onBack: () -> Unit, onEdit: (tiktok: Boolean) -> Un
                         } else {
                             stringResource(R.string.post_title, (post?.slot ?: 0) + 1)
                         },
+                        // Der lange Titel passt neben zwei Symbolen nur kleiner in eine Zeile.
+                        style = if (post?.photosFixed == true) MaterialTheme.typography.titleMedium else MaterialTheme.typography.titleLarge,
                     )
                 },
                 navigationIcon = {
@@ -220,7 +222,8 @@ fun PostScreen(postId: Long, onBack: () -> Unit, onEdit: (tiktok: Boolean) -> Un
                     }
                 },
                 actions = {
-                    if (post?.status == PostStatus.SUGGESTED) {
+                    // Die eine Version ist veröffentlicht, die andere lässt sich weiter anpassen.
+                    if (post?.postedOn(state.platform) == false) {
                         IconButton(onClick = { onEdit(state.platform == Platform.TIKTOK) }) {
                             Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.post_edit))
                         }
@@ -349,13 +352,13 @@ fun PostScreen(postId: Long, onBack: () -> Unit, onEdit: (tiktok: Boolean) -> Un
 
                 // --- Prüfen und ändern ---------------------------------------
                 if (!tiktok) PostCheckCard(state.checks, state.rules)
-                if (post.status == PostStatus.SUGGESTED) {
+                if (!post.postedOn(state.platform)) {
                     OutlinedButton(onClick = { onEdit(tiktok) }, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Filled.Edit, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(if (tiktok) R.string.post_edit_tiktok else R.string.post_edit))
                     }
-                    if (post.edited && !post.own && !tiktok) {
+                    if (post.edited && !post.own && !tiktok && !post.photosFixed) {
                         TextButton(onClick = { confirmDiscard = true }) { Text(stringResource(R.string.post_discard_edits)) }
                     }
                 }

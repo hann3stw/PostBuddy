@@ -135,6 +135,7 @@ fun PostEditorScreen(postId: Long, onBack: () -> Unit, tiktok: Boolean = false) 
         null -> Unit
     }
 
+    val fixed = state.post?.photosFixed == true
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
@@ -151,6 +152,7 @@ fun PostEditorScreen(postId: Long, onBack: () -> Unit, tiktok: Boolean = false) 
     ) { padding ->
         ReorderableList(
             photos = state.photos,
+            fixed = fixed,
             scoreOf = { state.rowsById[it]?.finalScore },
             tiktokFrameOf = if (tiktok) { position -> state.tiktokFrames.getOrNull(position) } else null,
             modifier = Modifier.fillMaxSize().padding(padding),
@@ -158,14 +160,21 @@ fun PostEditorScreen(postId: Long, onBack: () -> Unit, tiktok: Boolean = false) 
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (!tiktok) PostCheckCard(state.checks, state.rules)
                     Text(
-                        stringResource(if (tiktok) R.string.editor_hint_tiktok else R.string.editor_hint),
+                        stringResource(
+                            when {
+                                fixed && tiktok -> R.string.editor_hint_fixed_tiktok
+                                fixed -> R.string.editor_hint_fixed
+                                tiktok -> R.string.editor_hint_tiktok
+                                else -> R.string.editor_hint
+                            },
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             },
             footer = {
-                if (state.photos.size < PostRules.INSTAGRAM_MAX_PHOTOS) {
+                if (!fixed && state.photos.size < PostRules.INSTAGRAM_MAX_PHOTOS) {
                     OutlinedButton(onClick = { overlay = Overlay.Add }, modifier = Modifier.fillMaxWidth()) {
                         Icon(Icons.Filled.Add, null, Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
@@ -188,6 +197,8 @@ fun PostEditorScreen(postId: Long, onBack: () -> Unit, tiktok: Boolean = false) 
 @Composable
 private fun ReorderableList(
     photos: List<PostPhotoWithPhoto>,
+    /** Schon veröffentlicht: nur noch der Ausschnitt lässt sich ändern. */
+    fixed: Boolean,
     scoreOf: (Long) -> Float?,
     /** TikTok: 9:16-Ausschnitt je Position; null = Instagram (4:5). */
     tiktokFrameOf: ((Int) -> SmartCrop.Rect?)?,
@@ -216,7 +227,7 @@ private fun ReorderableList(
 
     LazyColumn(
         state = listState,
-        modifier = modifier.pointerInput(Unit) {
+        modifier = if (fixed) modifier else modifier.pointerInput(Unit) {
             detectDragGesturesAfterLongPress(
                 onDragStart = { offset ->
                     val hit = listState.layoutInfo.visibleItemsInfo.firstOrNull {
@@ -267,6 +278,7 @@ private fun ReorderableList(
             EditorRow(
                 item = item,
                 index = index,
+                fixed = fixed,
                 score = scoreOf(item.photo.id),
                 tiktok = tiktokFrameOf != null,
                 tiktokFrame = tiktokFrameOf?.invoke(item.position),
@@ -292,6 +304,7 @@ private fun ReorderableList(
 private fun EditorRow(
     item: PostPhotoWithPhoto,
     index: Int,
+    fixed: Boolean,
     score: Float?,
     tiktok: Boolean,
     tiktokFrame: SmartCrop.Rect?,
@@ -307,12 +320,14 @@ private fun EditorRow(
         modifier = modifier.fillMaxWidth(),
     ) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                painterResource(R.drawable.ic_drag_handle),
-                contentDescription = stringResource(R.string.editor_drag),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.width(8.dp))
+            if (!fixed) {
+                Icon(
+                    painterResource(R.drawable.ic_drag_handle),
+                    contentDescription = stringResource(R.string.editor_drag),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.width(8.dp))
+            }
             if (tiktok) {
                 TikTokPhoto(
                     item.photo,
@@ -345,11 +360,13 @@ private fun EditorRow(
             IconButton(onClick = onCrop) {
                 Icon(painterResource(R.drawable.ic_crop), contentDescription = stringResource(R.string.editor_crop))
             }
-            IconButton(onClick = onSwap) {
-                Icon(painterResource(R.drawable.ic_swap), contentDescription = stringResource(R.string.editor_swap))
-            }
-            IconButton(onClick = onRemove, enabled = canRemove) {
-                Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.editor_remove))
+            if (!fixed) {
+                IconButton(onClick = onSwap) {
+                    Icon(painterResource(R.drawable.ic_swap), contentDescription = stringResource(R.string.editor_swap))
+                }
+                IconButton(onClick = onRemove, enabled = canRemove) {
+                    Icon(Icons.Filled.Delete, contentDescription = stringResource(R.string.editor_remove))
+                }
             }
         }
     }
