@@ -19,6 +19,8 @@ import androidx.compose.ui.unit.dp
 import app.postbuddy.R
 import app.postbuddy.data.db.PostEntity
 import app.postbuddy.data.db.PostStatus
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /**
  * Post löschen. Bei Vorschlägen und bearbeiteten Posts fragt der Dialog
@@ -46,7 +48,12 @@ fun DeletePostDialog(
     }
 
     /** null = wird noch geprüft. */
-    val replaceable by produceState<Boolean?>(null, post.id) { value = canReplace() }
+    val replaceable by produceState<Boolean?>(null, post.id) {
+        val result = canReplace()
+        // Ausdrücklich auf dem Haupt-Thread: In Klick-Tests käme das Ergebnis sonst direkt vom
+        // Hintergrund-Thread, und mitten im Bildaufbau ging die Änderung manchmal verloren.
+        withContext(Dispatchers.Main.immediate) { value = result }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.post_delete_title)) },
